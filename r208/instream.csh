@@ -166,6 +166,7 @@
 # jnlallocgrow_samevalue-ydb1408	[nars]	Test MUPIP CREATE does not issue JNLALLOCGROW if journal ALLOCATION equals AUTOSWITCHLIMIT
 # intrpt_readline_lost_input-ydb1270	[nars]	Test MUPIP INTRPT does not lose input typed at a readline direct mode prompt
 # encplugin_build_type-ydb1410		[nars]	Test the encryption and TLS plugin has asserts only with a Debug build of YottaDB
+# tls_io_after_peer_gone-ydb1409	[nars]	Test READ and WRITE on a TLS socket whose peer is gone return an error and do not terminate the process
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -326,6 +327,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic jnlallocgrow_samevalue-
 setenv subtest_list_non_replic	"$subtest_list_non_replic intrpt_readline_lost_input-ydb1270"
 setenv subtest_list_non_replic	"$subtest_list_non_replic encplugin_build_type-ydb1410"
 setenv subtest_list_non_replic	"$subtest_list_non_replic reorg_trunc_killed_gbls-ydb1415"
+setenv subtest_list_non_replic	"$subtest_list_non_replic tls_io_after_peer_gone-ydb1409"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic enospc_mupip_stop-ydb1300"
 

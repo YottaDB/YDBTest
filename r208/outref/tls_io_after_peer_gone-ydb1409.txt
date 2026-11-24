@@ -1,0 +1,77 @@
+#----------------------------------------------------------------------------------------------------#
+# [YDB#1409] READ and WRITE on a TLS socket whose peer is gone keep returning an error, and do       #
+# not terminate the process                                                                          #
+#----------------------------------------------------------------------------------------------------#
+
+# In each stage, a TLS server reads one line from a TLS client, waits for the client to be gone, and
+# then does 5 READs (after 3 WRITEs in stage 3). Each READ has to return an empty string, with
+# $ZEOF=1 and $DEVICE="1,Connection reset by peer". Each WRITE has to return an error in $DEVICE.
+#
+# Without the fix, once a READ or WRITE has failed, the TLS plugin goes on calling OpenSSL for later
+# READs and WRITEs on that connection. OpenSSL 3.0 and later then return an error that the plugin does
+# not expect, and the plugin terminates the process with an assert failure, leaving a core file. A
+# plugin built without asserts (make image=PRO) does not terminate the process, and the READs that
+# the lines below say terminated the process return $DEVICE="1,Success" instead.
+
+# This subtest needs TLS, so set it up if the test system did not
+# Create a database, which also creates the TLS configuration file gtmcrypt.cfg
+
+# Stage 1 : READs after the client got a kill -9 while data from the server was waiting to be read,
+#           which resets the TCP connection without a TLS close_notify
+# Command : $gtm_dist/mumps -run %XCMD 'do server^ydb1409("rst")'
+# Before the fix : READ 3 terminated the process with an assert failure in ssl_error()
+# With the fix   : expect all 5 READs to return the error
+PASS : the TLS handshake succeeded
+PASS : the server read [line from client]
+PASS : the client is gone
+PASS : READ 1 returned an empty string, $ZEOF=1 and $DEVICE=1,Connection reset by peer
+PASS : READ 2 returned an empty string, $ZEOF=1 and $DEVICE=1,Connection reset by peer
+PASS : READ 3 returned an empty string, $ZEOF=1 and $DEVICE=1,Connection reset by peer
+PASS : READ 4 returned an empty string, $ZEOF=1 and $DEVICE=1,Connection reset by peer
+PASS : READ 5 returned an empty string, $ZEOF=1 and $DEVICE=1,Connection reset by peer
+
+# Stage 2 : READs after the client got a kill -9 with no data from the server waiting to be read,
+#           which closes the TCP connection without a TLS close_notify
+# Command : $gtm_dist/mumps -run %XCMD 'do server^ydb1409("fin")'
+# Before the fix : READ 2 terminated the process with an assert failure in ssl_error()
+# With the fix   : expect all 5 READs to return the error
+PASS : the TLS handshake succeeded
+PASS : the server read [line from client]
+PASS : the client is gone
+PASS : READ 1 returned an empty string, $ZEOF=1 and $DEVICE=1,Connection reset by peer
+PASS : READ 2 returned an empty string, $ZEOF=1 and $DEVICE=1,Connection reset by peer
+PASS : READ 3 returned an empty string, $ZEOF=1 and $DEVICE=1,Connection reset by peer
+PASS : READ 4 returned an empty string, $ZEOF=1 and $DEVICE=1,Connection reset by peer
+PASS : READ 5 returned an empty string, $ZEOF=1 and $DEVICE=1,Connection reset by peer
+
+# Stage 3 : 3 WRITEs of 30000 bytes each and then READs, after the client got a kill -9 as in stage 1
+# Command : $gtm_dist/mumps -run %XCMD 'do server^ydb1409("write")'
+# Before the fix : the WRITEs returned an error and READ 1 terminated the process with an assert
+#                  failure in ssl_error()
+# With the fix   : expect all 3 WRITEs and all 5 READs to return an error
+PASS : the TLS handshake succeeded
+PASS : the server read [line from client]
+PASS : the client is gone
+PASS : WRITE 1 returned an error in $DEVICE
+PASS : WRITE 2 returned an error in $DEVICE
+PASS : WRITE 3 returned an error in $DEVICE
+PASS : READ 1 returned an empty string, $ZEOF=1 and $DEVICE=1,Connection reset by peer
+PASS : READ 2 returned an empty string, $ZEOF=1 and $DEVICE=1,Connection reset by peer
+PASS : READ 3 returned an empty string, $ZEOF=1 and $DEVICE=1,Connection reset by peer
+PASS : READ 4 returned an empty string, $ZEOF=1 and $DEVICE=1,Connection reset by peer
+PASS : READ 5 returned an empty string, $ZEOF=1 and $DEVICE=1,Connection reset by peer
+
+# Stage 4 : READs after the client did a CLOSE, which sends a TLS close_notify
+# Command : $gtm_dist/mumps -run %XCMD 'do server^ydb1409("close")'
+# Before the fix : the same result
+# With the fix   : expect all 5 READs to return the error
+PASS : the TLS handshake succeeded
+PASS : the server read [line from client]
+PASS : the client is gone
+PASS : READ 1 returned an empty string, $ZEOF=1 and $DEVICE=1,Connection reset by peer
+PASS : READ 2 returned an empty string, $ZEOF=1 and $DEVICE=1,Connection reset by peer
+PASS : READ 3 returned an empty string, $ZEOF=1 and $DEVICE=1,Connection reset by peer
+PASS : READ 4 returned an empty string, $ZEOF=1 and $DEVICE=1,Connection reset by peer
+PASS : READ 5 returned an empty string, $ZEOF=1 and $DEVICE=1,Connection reset by peer
+
+# Check that no JOBbed client reported an error
