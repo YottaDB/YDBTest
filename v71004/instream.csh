@@ -33,6 +33,7 @@
 # jnlbuf_stopkill-gtm10597		[nars]	Test a MUPIP STOP or kill -9 while a process advances the journal buffer does not make later updates loop
 # srcshut_waitjnlpool-gtm10587		[nars]	Test a Source Server shutdown waits for other processes to detach from the journal pool before removing the journal pool
 # ftokhalted_orlbk-gtm10541		[nars]	Test an online rollback does not remove the ftok semaphore of the instance file when the ftok counter is halted
+# reorgencr_keyfetch-gtm9839		[nars]	Test a process that opens a database while MUPIP REORG -ENCRYPT finishes loads the right encryption keys
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "v71004 test starts..."
@@ -57,6 +58,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic sleepstats_nonzero-gtm1
 setenv subtest_list_non_replic	"$subtest_list_non_replic jnlbuf_stopkill-gtm10597"
 setenv subtest_list_non_replic	"$subtest_list_non_replic srcshut_waitjnlpool-gtm10587"
 setenv subtest_list_non_replic	"$subtest_list_non_replic ftokhalted_orlbk-gtm10541"
+setenv subtest_list_non_replic	"$subtest_list_non_replic reorgencr_keyfetch-gtm9839"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic dollartext_dbrolledback-gtm10150"
 setenv subtest_list_replic	"$subtest_list_replic srcsrv_jnlfilemem-gtm9141"
@@ -77,6 +79,13 @@ if ("pro" == "$tst_image") then
 	setenv subtest_exclude_list "$subtest_exclude_list jnlbuf_stopkill-gtm10597"
 	# The below subtest needs gtm_db_counter_sem_incr, which only a debug build honors
 	setenv subtest_exclude_list "$subtest_exclude_list ftokhalted_orlbk-gtm10541"
+	# The below subtest uses gdb breakpoints and a watchpoint on a local variable, which need a debug build
+	setenv subtest_exclude_list "$subtest_exclude_list reorgencr_keyfetch-gtm9839"
+endif
+
+if ("NON_ENCRYPT" == "$test_encryption") then
+	# The below subtest needs an encrypted database
+	setenv subtest_exclude_list "$subtest_exclude_list reorgencr_keyfetch-gtm9839"
 endif
 
 if ("dbg" == "$tst_image") then

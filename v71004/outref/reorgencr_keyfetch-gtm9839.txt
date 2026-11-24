@@ -1,0 +1,36 @@
+# ********************************************************************************************
+# GTM-9839 - Test the following release note
+# ********************************************************************************************
+# 
+# Release note (from http://tinco.pair.com/bhaskar/gtm/doc/articles/GTM_V7.1-004_Release_Notes.html#GTM-DE197637839)
+# 
+# GT.M processes properly load the encryption keys when started at the same time as a REORG -ENCRYPT process. Previously, GT.M processes that started at the same time as a REORG -ENCRYPT, could fail to acquire the new key, and would exit with a CRYPTOPFAILED error. This was only seen in development and not reported by a customer. (GTM-9839)
+# 
+
+# A process that is not the first to open a database fetches its encryption key handles after it has released the
+# ftok semaphore, from the live database file header. Before V7.1-004, if MUPIP REORG -ENCRYPT finished while
+# the process was between its test for "a new key is in use" and its fetch of the handle of the new key, the
+# process fetched a key for a hash that MUPIP REORG -ENCRYPT had just zeroed and failed with CRYPTKEYFETCHFAILED.
+# This subtest uses gdb to produce that order of events :
+#   1. MUPIP REORG -ENCRYPT is stopped when it is done with the blocks and is about to change the file header.
+#   2. A process that reads ^x(1000) is stopped at its second key fetch (the fetch for the new key).
+#   3. MUPIP REORG -ENCRYPT is continued until it has changed the file header (the new key is the only key and
+#      the hash of the second key is zeroed) but has not yet incremented the cycle that tells other processes
+#      about the change, and is stopped there.
+#   4. The process is continued. Expect the process to read the right value of ^x(1000).
+#   5. MUPIP REORG -ENCRYPT is continued and finishes.
+
+# Create an encrypted database and set 2000 nodes
+# Create a second key, add the second key to the encryption configuration file and mark the database as encryptable
+# Start [mupip reorg -encrypt] under gdb in the background and wait for step 1
+MUPIP REORG -ENCRYPT is stopped before it changes the file header : PASS
+# Run [mumps -run reader^gtm9839 reader1.out] under gdb (steps 2 to 4)
+MUPIP REORG -ENCRYPT was stopped after it changed the file header : PASS
+# Output of the process (reader1.out) and any error of the process. Expect the right value of ^x(1000) and no error.
+^x(1000) is correct
+# Wait for MUPIP REORG -ENCRYPT to finish (step 5) and check that it said so
+MUPIP REORG -ENCRYPT finished : PASS
+# Run [mumps -run reader^gtm9839 reader2.out] once more, now with only the new key in use
+^x(1000) is correct
+
+# Check database integrity
