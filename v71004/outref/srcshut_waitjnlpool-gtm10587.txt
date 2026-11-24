@@ -1,0 +1,41 @@
+# ********************************************************************************************
+# GTM-10587 - Test the following release note
+# ********************************************************************************************
+# 
+# Release note (from http://tinco.pair.com/bhaskar/gtm/doc/articles/GTM_V7.1-004_Release_Notes.html#GTM-DE1959410587)
+# 
+# On replication shutdown GT.M allows sufficient time for all processes to terminate before attempting to clean up shared IPC resources. Previously running peer processes could prevent the resources from being released. This was seen only in internal testing and was not reported in production. Also for replication retries GT.M takes care to check the retry interval. Previously, if an operating system sleep operation returned slightly before expected, GT.M might delay connection retries. This was only seen in internal testing and not reported by any customer. (GTM-10587)
+# 
+
+# This subtest tests the first part of the release note. A Source Server shutdown removes the journal pool only if
+# no other process is attached to the journal pool. With V7.1-004, if another process is attached, the shutdown
+# command logs a "Waiting for sole jnlpool access" message and waits for up to 2 seconds for that process to go
+# away. Before V7.1-004, the shutdown command did not wait, issued a "Not deleting jnlpool ipcs" message and left
+# the journal pool behind.
+# So this subtest starts a process that attaches to the journal pool and that terminates only when the process
+# sees the "Waiting for sole jnlpool access" message in the output of the shutdown command, and checks that the
+# shutdown command then removes the journal pool.
+# The second part of the release note (connection retries) is not tested as that part needs a sleep system call
+# that returns early.
+
+# Create database
+# Create a replication instance file, turn replication on and start a passive Source Server.
+# -updok is needed for the instance to allow updates.
+
+# Run [mumps -run gtm10587] in the background. The process does an update (which attaches the process to the
+# journal pool) and then waits for the "Waiting for sole jnlpool access" message in srcshut.out.
+# Run [mupip replicate -source -shutdown -timeout=0]. Expect an exit status of 0.
+Exit status of the shutdown command : 0
+# Wait for the background process to terminate and show the output of that process
+Attached to the journal pool
+Process saw the "Waiting for sole jnlpool access" message : PASS
+# Show what the shutdown command said about the journal pool. Expect a "Waiting for sole jnlpool access" message
+# with 1 other process attached and then the removal of the shared memory and of the semaphore of the journal pool.
+# Do not expect a "Not deleting jnlpool ipcs" message.
+Waiting for sole jnlpool access (1 other processes still attached).
+Journal pool shared memory removed
+Journal pool semaphore removed
+# Run [mupip ftok -jnlpool mumps.repl] and check that the journal pool has no semaphore and no shared memory
+Journal pool has no semaphore and no shared memory : PASS
+
+# Check database integrity

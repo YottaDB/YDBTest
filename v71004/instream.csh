@@ -21,16 +21,17 @@
 # lkehash_regfile-gtm9653		[nars]	Test MLKREHASH and MLKHASHRESIZE messages have the region and database file names
 # jnlext_maxvalue-gtm10687		[nars]	Test GDE and MUPIP report the maximum journal file size as the maximum journal extension
 # ztrapexception_stpgcol-gtm10688	[nars]	Test SET $ZTRAP and EXCEPTION keep the right value if a garbage collection happens while they are validated
-# jnlbuf_stopkill-gtm10597		[nars]	Test a MUPIP STOP or kill -9 while a process advances the journal buffer does not make later updates loop
-# dbperms_umask-gtm9272		[jon]	Test create database files with permissions from umask
+# dbperms_umask-gtm9272			[jon]	Test create database files with permissions from umask
 # dollarstorage_rlimitdata-gtm9833	[jon]	Test $STORAGE reports the correct value when there is a restriction on the data segment limit (RLIMIT_DATA) of a process
 # readsocket_minusone-gtm9855		[jon]	Test READ * from a socket returns -1 if the read fails
 # zeditextcall_tpnotacid-gtm10099	[jon]	Check ZEDIT and external calls for TPNOTACID issues
-# incrstat-gtm10123	[jon]	Test add $INCREMENT() statistic
-# dollarref_zwrite-gtm10679	[jon]	Test maintain $REFERENCE to the last node it successfully processed for ZWRITE of a gvn
-# zmaxtptime_mseclim-gtm10603	[jon]	Test provide millisecond accuracy and 60 second limit for $ZMAXTPTIME
+# incrstat-gtm10123			[jon]	Test add $INCREMENT() statistic
+# dollarref_zwrite-gtm10679		[jon]	Test maintain $REFERENCE to the last node it successfully processed for ZWRITE of a gvn
+# zmaxtptime_mseclim-gtm10603		[jon]	Test provide millisecond accuracy and 60 second limit for $ZMAXTPTIME
 # tpnotacid_limitretries-gtm10098	[jon]	Test limit TPNOTACID retries
 # sleepstats_nonzero-gtm10554		[nars]	Test the JNS, JCS, WPCS and WFCS sleep time statistics increase when a process waits for a write by another process
+# jnlbuf_stopkill-gtm10597		[nars]	Test a MUPIP STOP or kill -9 while a process advances the journal buffer does not make later updates loop
+# srcshut_waitjnlpool-gtm10587		[nars]	Test a Source Server shutdown waits for other processes to detach from the journal pool before removing the journal pool
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "v71004 test starts..."
@@ -43,7 +44,6 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic epochtaper_loneupdater-
 setenv subtest_list_non_replic	"$subtest_list_non_replic lkehash_regfile-gtm9653"
 setenv subtest_list_non_replic	"$subtest_list_non_replic jnlext_maxvalue-gtm10687"
 setenv subtest_list_non_replic	"$subtest_list_non_replic ztrapexception_stpgcol-gtm10688"
-setenv subtest_list_non_replic	"$subtest_list_non_replic jnlbuf_stopkill-gtm10597"
 setenv subtest_list_non_replic	"$subtest_list_non_replic dbperms_umask-gtm9272"
 setenv subtest_list_non_replic	"$subtest_list_non_replic dollarstorage_rlimitdata-gtm9833"
 setenv subtest_list_non_replic	"$subtest_list_non_replic readsocket_minusone-gtm9855"
@@ -53,6 +53,8 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic dollarref_zwrite-gtm106
 setenv subtest_list_non_replic	"$subtest_list_non_replic zmaxtptime_mseclim-gtm10603"
 setenv subtest_list_non_replic	"$subtest_list_non_replic tpnotacid_limitretries-gtm10098"
 setenv subtest_list_non_replic	"$subtest_list_non_replic sleepstats_nonzero-gtm10554"
+setenv subtest_list_non_replic	"$subtest_list_non_replic jnlbuf_stopkill-gtm10597"
+setenv subtest_list_non_replic	"$subtest_list_non_replic srcshut_waitjnlpool-gtm10587"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic dollartext_dbrolledback-gtm10150"
 setenv subtest_list_replic	"$subtest_list_replic srcsrv_jnlfilemem-gtm9141"
