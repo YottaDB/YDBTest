@@ -1,0 +1,24 @@
+# ********************************************************************************************
+# GTM-9775 - Test the following release note
+# ********************************************************************************************
+# 
+# Release note (from http://tinco.pair.com/bhaskar/gtm/doc/articles/GTM_V7.1-004_Release_Notes.html#GTM-DE197637775)
+# 
+# GT.M appropriately handles a high rate of MUPIP interrupts. Previously, under rare circumstances where a process received many MUPIP INTRPTs in rapid succession, the process could fail with an GTMASSERT error. This issue was only seen in development and not reported by any customer. (GTM-9775)
+# 
+
+# The rare circumstance is a $ZINTERRUPT whose code does not compile. Each MUPIP INTRPT (a SIGUSR1) then ends in
+# the code that reports an ERRWZINTR error to the system log and then resets the state of the interrupt. A SIGUSR1
+# that arrived while that code reset the state left the state inconsistent, and the process then terminated with a
+# GTMASSERT2 fatal error. V7.1-004 shortened the time in which that can happen. YottaDB removed that time altogether
+# (both Debug and Release builds of YottaDB still failed after the V7.1-004 merge).
+# This subtest starts a process whose $ZINTERRUPT does not compile and that runs M code for 10 seconds (a FOR loop
+# for 5 seconds and then a FOR loop of XECUTE commands for 5 seconds), and two processes that each send a SIGUSR1
+# to that process in a loop, as fast as they can, for 12 seconds or until that process is gone. The
+# subtest checks that the process lasts the 10 seconds and that no fatal error file or core file is left behind.
+
+# Run [mumps -run gtm9775]
+All processes are done. Output of the interrupted process follows.
+Interrupted process ran for 10 seconds : PASS
+# Check that there is no fatal error file and no core file
+PASS
