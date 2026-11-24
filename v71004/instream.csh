@@ -21,6 +21,7 @@
 # lkehash_regfile-gtm9653		[nars]	Test MLKREHASH and MLKHASHRESIZE messages have the region and database file names
 # jnlext_maxvalue-gtm10687		[nars]	Test GDE and MUPIP report the maximum journal file size as the maximum journal extension
 # ztrapexception_stpgcol-gtm10688	[nars]	Test SET $ZTRAP and EXCEPTION keep the right value if a garbage collection happens while they are validated
+# jnlbuf_stopkill-gtm10597		[nars]	Test a MUPIP STOP or kill -9 while a process advances the journal buffer does not make later updates loop
 # dbperms_umask-gtm9272		[jon]	Test create database files with permissions from umask
 # dollarstorage_rlimitdata-gtm9833	[jon]	Test $STORAGE reports the correct value when there is a restriction on the data segment limit (RLIMIT_DATA) of a process
 # readsocket_minusone-gtm9855		[jon]	Test READ * from a socket returns -1 if the read fails
@@ -42,6 +43,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic epochtaper_loneupdater-
 setenv subtest_list_non_replic	"$subtest_list_non_replic lkehash_regfile-gtm9653"
 setenv subtest_list_non_replic	"$subtest_list_non_replic jnlext_maxvalue-gtm10687"
 setenv subtest_list_non_replic	"$subtest_list_non_replic ztrapexception_stpgcol-gtm10688"
+setenv subtest_list_non_replic	"$subtest_list_non_replic jnlbuf_stopkill-gtm10597"
 setenv subtest_list_non_replic	"$subtest_list_non_replic dbperms_umask-gtm9272"
 setenv subtest_list_non_replic	"$subtest_list_non_replic dollarstorage_rlimitdata-gtm9833"
 setenv subtest_list_non_replic	"$subtest_list_non_replic readsocket_minusone-gtm9855"
@@ -68,6 +70,7 @@ if ("pro" == "$tst_image") then
 	# The below subtests use white-box test cases, which only a debug build has
 	setenv subtest_exclude_list "$subtest_exclude_list ztrapexception_stpgcol-gtm10688"
 	setenv subtest_exclude_list "$subtest_exclude_list sleepstats_nonzero-gtm10554"
+	setenv subtest_exclude_list "$subtest_exclude_list jnlbuf_stopkill-gtm10597"
 endif
 
 if ("dbg" == "$tst_image") then

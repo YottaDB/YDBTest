@@ -1,0 +1,55 @@
+# ********************************************************************************************
+# GTM-10597 - Test the following release note
+# ********************************************************************************************
+# 
+# Release note (from http://tinco.pair.com/bhaskar/gtm/doc/articles/GTM_V7.1-004_Release_Notes.html#GTM-DE1959410597)
+# 
+# GT.M protects itself against a rare case where a MUPIP STOP or other process kills could occur in a vulnerable window of a handful of instructions and create an inconsistent state in the journal buffer which could cause GT.M processes to loop indefinitely while trying commit an update. This issue did not compromise database integrity. (GTM-10597)
+# 
+
+# The vulnerable window is in the code that advances the two fields of the journal buffer that record where the next
+# journal record goes (the SET_JBP_FREEADDR macro), while the process holds the phase2 commit latch of the journal
+# buffer. White-box test case 187 (WBTEST_JNL_CLEANUP), which V7.1-004 added, terminates the process inside that
+# window, after the first field is updated and before the second field is updated. A white-box count of 300 makes
+# the process send itself a MUPIP STOP (SIGTERM) five times and a count of 1 makes the process send itself a kill -9.
+# For each of the two, this subtest checks that
+#   1. a process that updates the database with the white-box test case enabled, and waits for the journal file
+#      to be written (VIEW "JNLWAIT", without holding crit) after each update, is terminated before the process
+#      finishes its updates (that is, the process was terminated inside the window),
+#   2. a second process (with no white-box test case) that first waits for the journal file to be written (VIEW
+#      "JNLFLUSH") then finishes 1000 updates instead of looping indefinitely,
+#   3. MUPIP JOURNAL -VERIFY finds the journal file to be good, and
+# at the end that MUPIP INTEG finds no errors in the database (done by dbcheck.csh).
+
+# Create database
+# Turn journaling on (NOBEFORE so that the subtest also works with the MM access method)
+
+# Stage 1 : MUPIP STOP inside the window (white-box count of 300)
+# Run [mumps -run start^gtm10597 stop first] with the white-box test case enabled
+The first process terminated
+# Expect the first process to have terminated with a FORCEDHALT error
+%YDB-F-FORCEDHALT, Image HALTed by MUPIP STOP
+# Run [mumps -run start^gtm10597 stop second] with no white-box test case
+The second process terminated
+# Run [mumps -run check^gtm10597 stop]
+The first process was terminated before finishing its updates : PASS
+The second process finished its 1000 updates : PASS
+# Run [mupip rundown] and [mupip rundown -relinkctl] as the terminated process could not run down the database
+# or (if the test framework chose auto-relink) the relinkctl shared memory
+# Run [mupip journal -verify -forward]. Expect a JNLSUCCESS message
+%YDB-S-JNLSUCCESS, Verify successful
+
+# Stage 2 : kill -9 inside the window (white-box count of 1)
+# Run [mumps -run start^gtm10597 kill first] with the white-box test case enabled
+The first process terminated
+# Run [mumps -run start^gtm10597 kill second] with no white-box test case
+The second process terminated
+# Run [mumps -run check^gtm10597 kill]
+The first process was terminated before finishing its updates : PASS
+The second process finished its 1000 updates : PASS
+# Run [mupip rundown] and [mupip rundown -relinkctl] as the terminated process could not run down the database
+# or (if the test framework chose auto-relink) the relinkctl shared memory
+# Run [mupip journal -verify -forward]. Expect a JNLSUCCESS message
+%YDB-S-JNLSUCCESS, Verify successful
+
+# Check database integrity
