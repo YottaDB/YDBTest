@@ -32,6 +32,7 @@
 # sleepstats_nonzero-gtm10554		[nars]	Test the JNS, JCS, WPCS and WFCS sleep time statistics increase when a process waits for a write by another process
 # jnlbuf_stopkill-gtm10597		[nars]	Test a MUPIP STOP or kill -9 while a process advances the journal buffer does not make later updates loop
 # srcshut_waitjnlpool-gtm10587		[nars]	Test a Source Server shutdown waits for other processes to detach from the journal pool before removing the journal pool
+# ftokhalted_orlbk-gtm10541		[nars]	Test an online rollback does not remove the ftok semaphore of the instance file when the ftok counter is halted
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "v71004 test starts..."
@@ -55,6 +56,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic tpnotacid_limitretries-
 setenv subtest_list_non_replic	"$subtest_list_non_replic sleepstats_nonzero-gtm10554"
 setenv subtest_list_non_replic	"$subtest_list_non_replic jnlbuf_stopkill-gtm10597"
 setenv subtest_list_non_replic	"$subtest_list_non_replic srcshut_waitjnlpool-gtm10587"
+setenv subtest_list_non_replic	"$subtest_list_non_replic ftokhalted_orlbk-gtm10541"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic dollartext_dbrolledback-gtm10150"
 setenv subtest_list_replic	"$subtest_list_replic srcsrv_jnlfilemem-gtm9141"
@@ -73,6 +75,8 @@ if ("pro" == "$tst_image") then
 	setenv subtest_exclude_list "$subtest_exclude_list ztrapexception_stpgcol-gtm10688"
 	setenv subtest_exclude_list "$subtest_exclude_list sleepstats_nonzero-gtm10554"
 	setenv subtest_exclude_list "$subtest_exclude_list jnlbuf_stopkill-gtm10597"
+	# The below subtest needs gtm_db_counter_sem_incr, which only a debug build honors
+	setenv subtest_exclude_list "$subtest_exclude_list ftokhalted_orlbk-gtm10541"
 endif
 
 if ("dbg" == "$tst_image") then

@@ -1,0 +1,57 @@
+# ********************************************************************************************
+# GTM-10541 - Test the following release note
+# ********************************************************************************************
+# 
+# Release note (from http://tinco.pair.com/bhaskar/gtm/doc/articles/GTM_V7.1-004_Release_Notes.html#GTM-DE1959410541)
+# 
+# GT.M appropriately manages the journal pool resource control (ftok semaphore IPC) after tracked events lose accuracy for example after simultaneous access of a journal pool by more than more than 32Ki processes. Previously, such a situation could cause inappropriate EINVAL errors when subsequently accessing the journal pool. This was only seen in development environments and was never reported by a customer. (GTM-10541)
+# 
+
+# The ftok semaphore of the replication instance file has a counter of the processes that use the journal pool. The
+# counter can hold 32767. A debug build adds gtm_db_counter_sem_incr (and not 1) to the counter for each process, so
+# with a value of 16384 the counter overflows at the second process and the journal pool is marked as "ftok counter
+# halted". After that, a count of 0 no longer means that no process uses the journal pool.
+# Before V7.1-004, a MUPIP JOURNAL -ROLLBACK -ONLINE that found the counter at 0 when done removed the ftok semaphore
+# even though a Source Server or Receiver Server was still running. A Source Server or Receiver Server that then
+# shut down on its own (for example because of a MUPIP STOP) got an EINVAL error on the removed semaphore.
+# This subtest does the following for a Source Server (steps 1 to 3) and then for a Receiver Server (steps 4 to 6)
+#   1. starts the server with gtm_db_counter_sem_incr set to 16384 and checks that the ftok counter is halted,
+#   2. runs an online rollback and checks that the ftok semaphore of the instance file still exists, and
+#   3. stops the server with a MUPIP STOP and checks that the log of the server has no error other than the
+#      FORCEDHALT of the MUPIP STOP.
+
+# Create database
+# Turn on before-image journaling, replication and QDBRUNDOWN, and create the replication instance file
+
+# Step 1 : Start an active Source Server (no Receiver Server is needed)
+# Check that the journal pool has the ftok counter halted
+Ftok counter is halted : PASS
+# Do 10 updates
+
+# Step 2 : Run [mupip journal -rollback -backward -online "*"]
+Online rollback succeeded : PASS
+# Check that the ftok semaphore of the replication instance file still exists
+Ftok semaphore of the instance file exists after the online rollback : PASS
+
+# Step 3 : Stop the Source Server with a MUPIP STOP and wait for the Source Server to terminate
+# Show the errors in the Source Server log. Expect only the FORCEDHALT of the MUPIP STOP.
+# Before V7.1-004, there was also an assert failure (EINVAL != save_errno).
+%YDB-F-FORCEDHALT, Image HALTed by MUPIP STOP
+
+# Step 4 : In the rcv subdirectory, create a database and a replication instance file INSTB the same way, and start
+#          a passive Source Server and a Receiver Server
+# Check that the journal pool has the ftok counter halted
+Ftok counter is halted : PASS
+
+# Step 5 : Run [mupip journal -rollback -backward -online "*"]
+Online rollback succeeded : PASS
+# Check that the ftok semaphore of the replication instance file still exists
+Ftok semaphore of the instance file exists after the online rollback : PASS
+
+# Step 6 : Stop the Receiver Server with a MUPIP STOP and wait for the Receiver Server to terminate
+# Show the errors in the Receiver Server log. Expect only the FORCEDHALT of the MUPIP STOP.
+# Before V7.1-004, there was also an assert failure (EINVAL != save_errno).
+%YDB-F-FORCEDHALT, Image HALTed by MUPIP STOP
+
+# Check database integrity in rcv
+# Check database integrity
