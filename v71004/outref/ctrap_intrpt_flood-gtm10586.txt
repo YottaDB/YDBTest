@@ -1,0 +1,27 @@
+# ********************************************************************************************
+# GTM-10586 - Test the following release note
+# ********************************************************************************************
+# 
+# Release note (from http://tinco.pair.com/bhaskar/gtm/doc/articles/GTM_V7.1-004_Release_Notes.html#GTM-DE1959410586)
+# 
+# Eliminate a rare issue with asynchronous events; previously such an event at in a window that widened in V7.1-003, could cause a process termination with a SIG6. (GTM-10586)
+# 
+
+# When the error handling of a CTRAP (or of a <CTRL-C>) was done with the event, that handling reset the variable that names
+# the event that is waiting to be recognized. If another asynchronous event (for example a MUPIP INTRPT) had arrived by
+# then, that reset took the other event out of that variable while the rest of the state of the other event stayed.
+# V7.1-004 removed that reset.
+# This subtest starts a process on a terminal that has <CTRL-C> as a CTRAP character, a $ETRAP that counts each CTRAP
+# error and goes on, and a $ZINTERRUPT that counts each interrupt. The process runs a FOR loop for 10 seconds while
+# an expect script types <CTRL-C> at the terminal about every millisecond and a second process sends SIGUSR1 (what
+# MUPIP INTRPT sends) to the process in a loop. The subtest checks that the process runs for the 10 seconds, that
+# more than one CTRAP and more than one interrupt were handled, and that no fatal error file or core file is left.
+
+# Run [expect ctrap_intrpt_flood-gtm10586.exp]
+# Expect no TEST-E-FAIL and no fatal error in the expect output
+# Show result.txt, which the process writes at the end
+Process ran for 10 seconds : PASS
+More than one CTRAP was handled : PASS
+More than one interrupt was handled : PASS
+# Check that there is no fatal error file and no core file
+PASS

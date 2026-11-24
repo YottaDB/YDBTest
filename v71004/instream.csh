@@ -34,6 +34,7 @@
 # srcshut_waitjnlpool-gtm10587		[nars]	Test a Source Server shutdown waits for other processes to detach from the journal pool before removing the journal pool
 # ftokhalted_orlbk-gtm10541		[nars]	Test an online rollback does not remove the ftok semaphore of the instance file when the ftok counter is halted
 # reorgencr_keyfetch-gtm9839		[nars]	Test a process that opens a database while MUPIP REORG -ENCRYPT finishes loads the right encryption keys
+# ctrap_intrpt_flood-gtm10586		[nars]	Test a CTRAP and a MUPIP INTRPT that arrive close together do not terminate the process
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "v71004 test starts..."
@@ -59,6 +60,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic jnlbuf_stopkill-gtm1059
 setenv subtest_list_non_replic	"$subtest_list_non_replic srcshut_waitjnlpool-gtm10587"
 setenv subtest_list_non_replic	"$subtest_list_non_replic ftokhalted_orlbk-gtm10541"
 setenv subtest_list_non_replic	"$subtest_list_non_replic reorgencr_keyfetch-gtm9839"
+setenv subtest_list_non_replic	"$subtest_list_non_replic ctrap_intrpt_flood-gtm10586"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic dollartext_dbrolledback-gtm10150"
 setenv subtest_list_replic	"$subtest_list_replic srcsrv_jnlfilemem-gtm9141"

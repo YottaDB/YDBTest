@@ -1,0 +1,71 @@
+#!/usr/bin/expect -f
+#################################################################
+#								#
+# Copyright (c) 2026 YottaDB LLC and/or its subsidiaries.	#
+# All rights reserved.						#
+#								#
+#	This source code contains the intellectual property	#
+#	of its copyright holder(s), and is made available	#
+#	under a license.  If you do not know the terms of	#
+#	the license, please stop and do not read further.	#
+#								#
+#################################################################
+# Helper script of the v71004/ctrap_intrpt_flood-gtm10586 subtest. See the subtest script for the test flow.
+
+set timeout 60
+spawn $env(gtm_dist)/mumps -run target^gtm10586
+# The process writes its pid to pid.txt and then creates pid.done, once CTRAP, $ETRAP and $ZINTERRUPT are set up
+set n 0
+while {![file exists pid.done] && ($n < 600)} {
+	after 100
+	incr n
+}
+if {![file exists pid.done]} {
+	puts "TEST-E-FAIL : the process did not start in 60 seconds"
+	exit 1
+}
+set fd [open pid.txt]
+gets $fd pid
+close $fd
+# Start the process that sends SIGUSR1 to the process in a loop for 12 seconds, or until the process is gone
+exec $env(gtm_dist)/mumps -run sender^gtm10586 $pid > sender.outx 2>@1 &
+# Type <CTRL-C> about every millisecond for 12 seconds, or until the process has written result.txt (or is gone). The
+# 12 seconds cover the 10 seconds of the FOR loop of the process, which started before this. The typing (and the sender)
+# do not go on until result.txt exists: interrupted at this rate on a loaded system, the process can spend all its time
+# on the CTRAPs and interrupts and not get back to the $ZUT check that ends its FOR loop, so it can write result.txt
+# only once the typing and the sender stop.
+set done 0
+set start [clock seconds]
+while {!$done && ![file exists result.txt] && (([clock seconds] - $start) < 12)} {
+	if {[catch {send -- "\003"}]} {
+		set done 1
+	} else {
+		expect {
+			-timeout 0 eof { set done 1 }
+			timeout {}
+		}
+		after 1
+	}
+}
+# Wait for result.txt for 300 seconds at most
+set n 0
+while {!$done && ![file exists result.txt] && ($n < 3000)} {
+	expect {
+		-timeout 0 eof { set done 1 }
+		timeout {}
+	}
+	after 100
+	incr n
+}
+if {!$done && ![file exists result.txt]} {
+	puts "TEST-E-FAIL : the process has not written result.txt 300 seconds after the typing stopped"
+} elseif {!$done} {
+	# Wait for the process to terminate
+	expect {
+		-timeout 60 eof {}
+		timeout { puts "TEST-E-FAIL : the process is still running 60 seconds after writing result.txt" }
+	}
+}
+# Closing the terminal ends a process that is still running, and the sender ends when the process is gone
+catch {close}
+catch {wait}
