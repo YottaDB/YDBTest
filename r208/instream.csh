@@ -167,6 +167,7 @@
 # intrpt_readline_lost_input-ydb1270	[nars]	Test MUPIP INTRPT does not lose input typed at a readline direct mode prompt
 # encplugin_build_type-ydb1410		[nars]	Test the encryption and TLS plugin has asserts only with a Debug build of YottaDB
 # tls_io_after_peer_gone-ydb1409	[nars]	Test READ and WRITE on a TLS socket whose peer is gone return an error and do not terminate the process
+# tptend_null_jnlpool-ydb1411		[nars]	Test a TP transaction whose first update of a replicated region happens during an online rollback commits
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -330,6 +331,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic reorg_trunc_killed_gbls
 setenv subtest_list_non_replic	"$subtest_list_non_replic tls_io_after_peer_gone-ydb1409"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic enospc_mupip_stop-ydb1300"
+setenv subtest_list_replic	"$subtest_list_replic tptend_null_jnlpool-ydb1411"
 
 if ($?test_replic == 1) then
 	setenv subtest_list "$subtest_list_common $subtest_list_replic"

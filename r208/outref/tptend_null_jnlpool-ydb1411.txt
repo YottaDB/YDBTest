@@ -1,0 +1,16 @@
+# [YDB#1411] Test a TP transaction whose first update of a replicated region happens during an online rollback
+# commits. A process attaches to the journal pool at its first update of a replicated region, and only if the
+# database file header in shared memory says the region is replicated. An online rollback marks the region as not
+# replicated in the file header for its duration, so a first update in that window does not attach the journal
+# pool. Before the fix, the TCOMMIT of such a TP transaction used the missing journal pool and the process
+# terminated with a SIG-11 (a Debug build failed an assert in tp_tend.c).
+# This subtest stops a MUPIP JOURNAL -ROLLBACK -BACKWARD -ONLINE in gdb right after it marks the region as not
+# replicated (at its call of dbfilop() from mur_open_files()), lets a process that already has the database open
+# do its first update in a TP transaction, and then lets the rollback finish.
+
+# Start a process that opens the database and then waits
+# Run the online rollback under gdb. While the rollback is stopped, the process does its first update in a TP transaction.
+# Result of the online rollback
+%YDB-I-ORLBKCMPLT,
+# Output of the process. Expect the TP transaction to commit.
+TP transaction committed, ^z=1
