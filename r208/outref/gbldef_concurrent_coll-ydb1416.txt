@@ -1,0 +1,110 @@
+#----------------------------------------------------------------------------------------------------#
+# [YDB#1416] No DBNONUMSUBS integrity error from a process that accessed a global before another     #
+# process changed its collation with $$set^%GBLDEF()                                                 #
+#----------------------------------------------------------------------------------------------------#
+
+# A process keeps the collation of a global that the process read when the process first found the root block
+# of the global. $$set^%GBLDEF() changes the collation but not the root block, so another process that had
+# accessed the global went on using the old collation. After $$set^%GBLDEF("^X",1,0) (numeric subscripts
+# collate as strings), that process stored ^X("%G",1) with the subscript 1 in numeric form, and MUPIP INTEG
+# reported DBNONUMSUBS. Now the other process reads the collation again before the process next commits, and an
+# operation whose key the process built with the old collation gets a COLLCHANGED error and can be repeated.
+# In each stage below, a second process sets and kills ^X (so the process has the collation of ^X), the first
+# process runs $$set^%GBLDEF("^X",1,0), and then the second process uses ^X, either directly or after accessing
+# another global. The second process waits for the first process through files, not globals, so that the use
+# of ^X is the first database access of the second process after the change.
+# Stage act runs $$set^%GBLDEF("^X",0,1) instead (see that stage).
+
+# Stage set : Run [mumps -run stage^ydb1416 set]
+# Before the fix : Try 1 : no error, and the second process stored the subscripts of ^X in numeric form,
+#                  so both ^X checks below failed, and MUPIP INTEG reported DBNONUMSUBS
+# With the fix   : expect COLLCHANGED on the first try and no error on the second try
+$$set^%GBLDEF("^X",1,0) returns 1 : PASS
+The second process finished : PASS
+# Output of the second process follows
+Try 1 : %YDB-E-COLLCHANGED
+Try 2 : no error
+^X("%G",1) is 1 : PASS
+^X("%G",10) collates before ^X("%G",9) : PASS
+# Stage set : Run [mupip integ -region DEFAULT]. Expect no integrity errors.
+No errors detected by integ.
+
+# Stage get : Run [mumps -run stage^ydb1416 get]
+# Before the fix : Try 1 : no error, and the second process stored the subscripts of ^X in numeric form,
+#                  so both ^X checks below failed, and MUPIP INTEG reported DBNONUMSUBS
+# With the fix   : expect COLLCHANGED on the first try and no error on the second try
+$$set^%GBLDEF("^X",1,0) returns 1 : PASS
+The second process finished : PASS
+# Output of the second process follows
+Try 1 : %YDB-E-COLLCHANGED
+Try 2 : no error
+^X("%G",1) is 1 : PASS
+^X("%G",10) collates before ^X("%G",9) : PASS
+# Stage get : Run [mupip integ -region DEFAULT]. Expect no integrity errors.
+No errors detected by integ.
+
+# Stage tp : Run [mumps -run stage^ydb1416 tp]
+# Before the fix : Try 1 : no error, but the second process stored the subscripts of ^X in numeric form,
+#                  so both ^X checks below failed, and MUPIP INTEG reported DBNONUMSUBS
+# With the fix   : expect no error, as the TP transaction restarts and builds the key with the new collation
+$$set^%GBLDEF("^X",1,0) returns 1 : PASS
+The second process finished : PASS
+# Output of the second process follows
+Try 1 : no error
+^X("%G",1) is 1 : PASS
+^X("%G",10) collates before ^X("%G",9) : PASS
+# Stage tp : Run [mupip integ -region DEFAULT]. Expect no integrity errors.
+No errors detected by integ.
+
+# Stage other : Run [mumps -run stage^ydb1416 other]
+# Before the fix : Try 1 : no error, but the second process stored the subscripts of ^X in numeric form,
+#                  so both ^X checks below failed, and MUPIP INTEG reported DBNONUMSUBS
+# With the fix   : expect no error, as the restart of the SET of ^Y makes the process read the collation of
+#                  ^X again before building the key
+$$set^%GBLDEF("^X",1,0) returns 1 : PASS
+The second process finished : PASS
+# Output of the second process follows
+Try 1 : no error
+^X("%G",1) is 1 : PASS
+^X("%G",10) collates before ^X("%G",9) : PASS
+# Stage other : Run [mupip integ -region DEFAULT]. Expect no integrity errors.
+No errors detected by integ.
+
+# Stage act : The same as stage set, but $$set^%GBLDEF("^X",0,1) gives ^X the alternative collation sequence 1
+# (a reverse collation, where "b" collates before "a"), which changes act and not nct.
+# Stage act : Run [mumps -run stage^ydb1416 act]
+# Before the fix : Try 1 : no error, and the second process stored ^X("%G","a") and ^X("%G","b") with the
+#                  default collation, so both ^X checks below failed. MUPIP INTEG still reported no errors.
+# With the fix   : expect COLLCHANGED on the first try and no error on the second try
+$$set^%GBLDEF("^X",0,1) returns 1 : PASS
+The second process finished : PASS
+# Output of the second process follows
+Try 1 : %YDB-E-COLLCHANGED
+Try 2 : no error
+^X("%G","a") is "a" : PASS
+^X("%G","b") collates before ^X("%G","a") : PASS
+# Stage act : Run [mupip integ -region DEFAULT]. Expect no integrity errors.
+No errors detected by integ.
+
+##SUSPEND_OUTPUT PRO
+# Stage newgvt : The second process has the database open but has not accessed ^X before the change. gdb makes
+# the search of the directory tree fail 3 times in the first root search of ^X in that process, so that the
+# process redoes the root search (gvcst_redo_root_search) in the final retry for a gv_target that has no
+# collation yet. The process built no key with an old collation, so expect no COLLCHANGED error.
+# Stage newgvt : Run [mumps -run stage^ydb1416 newgvt]
+# Before the fix : Try 1 : no error, but gvcst_redo_root_search was not invoked (0 instead of 1 below), as
+#                  $$set^%GBLDEF() did not change the root_search_cycle
+# With the fix   : expect no error, as the key has no subscripts when the root search is redone
+$$set^%GBLDEF("^X",1,0) returns 1 : PASS
+The second process finished : PASS
+# Output of the second process follows
+Try 1 : no error
+^X("%G",1) is 1 : PASS
+^X("%G",10) collates before ^X("%G",9) : PASS
+# Stage newgvt : Expect gdb to have made gvcst_search fail 3 times and gvcst_redo_root_search to have run once
+3
+1
+# Stage newgvt : Run [mupip integ -region DEFAULT]. Expect no integrity errors.
+No errors detected by integ.
+
+##ALLOW_OUTPUT PRO

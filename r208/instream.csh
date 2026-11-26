@@ -173,6 +173,7 @@
 # gbldef_blkidlen_err-ydb1414		[nars]	Test $$set^%GBLDEF() does not damage the database if an error occurs while it determines the block number size
 # pattern_dfa_overflow-ydb1418		[nars]	Test a pattern match with more than 25 different characters of one pattern code in a string literal
 # trollback_trestnot_lock-ydb1101	[nars]	Test TROLLBACK or process exit after a LOCK in a transaction that got a TRESTNOT error
+# gbldef_concurrent_coll-ydb1416	[nars]	Test a process that accessed a global before another process changed its collation does not store keys in the old collation
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -339,6 +340,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic ztrap_new_gcol-ydb1413"
 setenv subtest_list_non_replic	"$subtest_list_non_replic gbldef_blkidlen_err-ydb1414"
 setenv subtest_list_non_replic	"$subtest_list_non_replic pattern_dfa_overflow-ydb1418"
 setenv subtest_list_non_replic	"$subtest_list_non_replic trollback_trestnot_lock-ydb1101"
+setenv subtest_list_non_replic	"$subtest_list_non_replic gbldef_concurrent_coll-ydb1416"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic enospc_mupip_stop-ydb1300"
 setenv subtest_list_replic	"$subtest_list_replic tptend_null_jnlpool-ydb1411"
