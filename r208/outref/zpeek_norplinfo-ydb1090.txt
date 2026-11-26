@@ -1,0 +1,70 @@
+#----------------------------------------------------------------------------------------------------#
+# [YDB#1090] A $ZPEEK() of a journal pool structure before any global reference does not assert      #
+#----------------------------------------------------------------------------------------------------#
+
+# Each stage runs, in a new process with no global reference and no replication instance file, a
+# $ZPEEK() of one journal pool mnemonic, checks that the output has no fatal error, and checks the
+# lines that the stage writes. ydb1090zpeek.m writes "error=<mnemonic>" for an error, and each stage
+# writes "end" at the end.
+
+# The process must have no replication instance file, so unset the variables that name one
+# Command : unsetenv ydb_repl_instance gtm_repl_instance
+
+# Command for each stage : $gtm_dist/mumps -run %XCMD 'do stage^ydb1090zpeek("<mnemonic>")', where
+#   stage(mnemonic)
+#   	new x
+#   	set $etrap="do err^ydb1090zpeek"
+#   	do peek(mnemonic)
+#   	write "end",!
+#   	quit
+#   peek(mnemonic)	; the $ZPEEK() in a frame of its own, so that the stage goes on after the error
+#   	set x=$zpeek(mnemonic,0,4,"U")
+#   	write "value=",x,!
+#   	quit
+
+# Stage 1 : $ZPEEK("JPCREPL",0,4,"U")
+# Before the fix : a Release build wrote the lines expected. A Debug build failed an assert in
+#                  op_fnzpeek.c
+# With the fix   : expect each of these lines once : error=ZPEEKNORPLINFO end
+PASS : no fatal error in stage1.out
+PASS : stage1.out has error=ZPEEKNORPLINFO
+PASS : stage1.out has end
+PASS : stage1.out has no other line
+
+# Stage 2 : $ZPEEK("NLREPL",0,4,"U")
+# Before the fix : a Release build wrote the lines expected. A Debug build failed an assert in
+#                  op_fnzpeek.c
+# With the fix   : expect each of these lines once : error=ZPEEKNORPLINFO end
+PASS : no fatal error in stage2.out
+PASS : stage2.out has error=ZPEEKNORPLINFO
+PASS : stage2.out has end
+PASS : stage2.out has no other line
+
+# Stage 3 : $ZPEEK("RIHREPL",0,4,"U")
+# Before the fix : a Release build wrote the lines expected. A Debug build failed an assert in
+#                  op_fnzpeek.c
+# With the fix   : expect each of these lines once : error=ZPEEKNORPLINFO end
+PASS : no fatal error in stage3.out
+PASS : stage3.out has error=ZPEEKNORPLINFO
+PASS : stage3.out has end
+PASS : stage3.out has no other line
+
+# Stage 4 : $ZPEEK("GSLREPL:0",0,4,"U")
+# Before the fix : a Release build wrote the lines expected. A Debug build failed an assert in
+#                  op_fnzpeek.c
+# With the fix   : expect each of these lines once : error=ZPEEKNORPLINFO end
+PASS : no fatal error in stage4.out
+PASS : stage4.out has error=ZPEEKNORPLINFO
+PASS : stage4.out has end
+PASS : stage4.out has no other line
+
+# Stage 5 : $ZPEEK("GLFREPL:0",0,4,"U")
+# Before the fix : a Release build wrote the lines expected. A Debug build failed an assert in
+#                  op_fnzpeek.c
+# With the fix   : expect each of these lines once : error=ZPEEKNORPLINFO end
+PASS : no fatal error in stage5.out
+PASS : stage5.out has error=ZPEEKNORPLINFO
+PASS : stage5.out has end
+PASS : stage5.out has no other line
+
+# Done
