@@ -1,0 +1,85 @@
+#----------------------------------------------------------------------------------------------------#
+# [YDB#1413] A stringpool garbage collection after a second NEW $ZTRAP does not fail                 #
+#----------------------------------------------------------------------------------------------------#
+
+# Each stage runs, in a new process, a SET $ZTRAP, then 1 to 3 NEW $ZTRAP and a stringpool garbage
+# collection (VIEW "STP_GCOL") in a frame, with the sorting (VIEW "STP_GCOL_NOSORT":0) or the
+# non-sorting (VIEW "STP_GCOL_NOSORT":1) garbage collection. Each stage checks that the output has no
+# fatal error, and checks the lines that the stage writes. The second NEW $ZTRAP saves the explicitly
+# null $ZTRAP that the first NEW $ZTRAP left, and each stage writes "end" at the end.
+
+# Command for each stage : $gtm_dist/mumps -run %XCMD 'do stage^ydb1413ztrapnew(<n>,<nosort>)', where
+#   stage(n,nosort)
+#   	view "STP_GCOL_NOSORT":nosort
+#   	set $ztrap="write 1"
+#   	do new(n)
+#   	write "after quit: ztrap=",$ztrap,!
+#   	write "end",!
+#   	quit
+#   new(n)	; the NEWs in a frame of their own, so that the QUIT of the frame restores $ZTRAP
+#   	new $ztrap
+#   	new:n>1 $ztrap
+#   	new:n>2 $ztrap
+#   	view "STP_GCOL"
+#   	write "in frame: length=",$length($ztrap),!
+#   	quit
+
+# Stage 1 : 1 NEW $ZTRAP, VIEW "STP_GCOL_NOSORT":0
+# Before the fix : Debug and Release builds wrote the lines expected
+# With the fix   : expect each of these lines once : in frame: length=0 after quit: ztrap=write 1 end
+PASS : no fatal error in stage1.out
+PASS : stage1.out has in frame: length=0
+PASS : stage1.out has after quit: ztrap=write 1
+PASS : stage1.out has end
+PASS : stage1.out has no other line
+
+# Stage 2 : 2 NEW $ZTRAP, VIEW "STP_GCOL_NOSORT":0
+# Before the fix : a Release build wrote the lines expected. A Debug build failed an assert in
+#                  stp_gcol_src.h
+# With the fix   : expect each of these lines once : in frame: length=0 after quit: ztrap=write 1 end
+PASS : no fatal error in stage2.out
+PASS : stage2.out has in frame: length=0
+PASS : stage2.out has after quit: ztrap=write 1
+PASS : stage2.out has end
+PASS : stage2.out has no other line
+
+# Stage 3 : 3 NEW $ZTRAP, VIEW "STP_GCOL_NOSORT":0
+# Before the fix : a Release build wrote the lines expected. A Debug build failed an assert in
+#                  stp_gcol_src.h
+# With the fix   : expect each of these lines once : in frame: length=0 after quit: ztrap=write 1 end
+PASS : no fatal error in stage3.out
+PASS : stage3.out has in frame: length=0
+PASS : stage3.out has after quit: ztrap=write 1
+PASS : stage3.out has end
+PASS : stage3.out has no other line
+
+# Stage 4 : 1 NEW $ZTRAP, VIEW "STP_GCOL_NOSORT":1
+# Before the fix : Debug and Release builds wrote the lines expected
+# With the fix   : expect each of these lines once : in frame: length=0 after quit: ztrap=write 1 end
+PASS : no fatal error in stage4.out
+PASS : stage4.out has in frame: length=0
+PASS : stage4.out has after quit: ztrap=write 1
+PASS : stage4.out has end
+PASS : stage4.out has no other line
+
+# Stage 5 : 2 NEW $ZTRAP, VIEW "STP_GCOL_NOSORT":1
+# Before the fix : a Release build was killed by a signal. A Debug build failed an assert in
+#                  stp_gcol_src.h
+# With the fix   : expect each of these lines once : in frame: length=0 after quit: ztrap=write 1 end
+PASS : no fatal error in stage5.out
+PASS : stage5.out has in frame: length=0
+PASS : stage5.out has after quit: ztrap=write 1
+PASS : stage5.out has end
+PASS : stage5.out has no other line
+
+# Stage 6 : 3 NEW $ZTRAP, VIEW "STP_GCOL_NOSORT":1
+# Before the fix : a Release build was killed by a signal. A Debug build failed an assert in
+#                  stp_gcol_src.h
+# With the fix   : expect each of these lines once : in frame: length=0 after quit: ztrap=write 1 end
+PASS : no fatal error in stage6.out
+PASS : stage6.out has in frame: length=0
+PASS : stage6.out has after quit: ztrap=write 1
+PASS : stage6.out has end
+PASS : stage6.out has no other line
+
+# Done
