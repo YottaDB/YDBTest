@@ -170,6 +170,7 @@
 # tptend_null_jnlpool-ydb1411		[nars]	Test a TP transaction whose first update of a replicated region happens during an online rollback commits
 # zpeek_norplinfo-ydb1090		[nars]	Test a $ZPEEK() of a journal pool structure before any global reference issues ZPEEKNORPLINFO, not an assert
 # ztrap_new_gcol-ydb1413		[nars]	Test a stringpool garbage collection after a second NEW $ZTRAP does not fail
+# gbldef_blkidlen_err-ydb1414		[nars]	Test $$set^%GBLDEF() does not damage the database if an error occurs while it determines the block number size
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -333,6 +334,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic reorg_trunc_killed_gbls
 setenv subtest_list_non_replic	"$subtest_list_non_replic tls_io_after_peer_gone-ydb1409"
 setenv subtest_list_non_replic	"$subtest_list_non_replic zpeek_norplinfo-ydb1090"
 setenv subtest_list_non_replic	"$subtest_list_non_replic ztrap_new_gcol-ydb1413"
+setenv subtest_list_non_replic	"$subtest_list_non_replic gbldef_blkidlen_err-ydb1414"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic enospc_mupip_stop-ydb1300"
 setenv subtest_list_replic	"$subtest_list_replic tptend_null_jnlpool-ydb1411"

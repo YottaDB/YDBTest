@@ -1,0 +1,63 @@
+#----------------------------------------------------------------------------------------------------#
+# [YDB#1414] $$set^%GBLDEF() does not damage the database if an error occurs while it determines the    #
+# block number size (4 or 8 bytes)                                                                    #
+#----------------------------------------------------------------------------------------------------#
+
+# $$set^%GBLDEF() calls %PEEKBYNAME to find out whether a block number is 4 or 8 bytes long, and writes the
+# directory tree record of the global as that many bytes of the root block number followed by the collation
+# information. An error in %PEEKBYNAME made that length 0, so the record had no root block number, and
+# $$set^%GBLDEF() still returned 1. MUPIP INTEG then reported DBBADPNTR and DBRBNTOOLRG.
+# Stage 1 makes %PEEKBYNAME fail (%PEEKBYNAME reads $ydb_dist/gtmhelp.gld) and checks that $$set^%GBLDEF()
+# returns 0 and that the database has no integrity errors.
+# Stage 2 checks that VIEW "YDIRTREE", which %GBLDEF uses to write the record, now rejects a value whose
+# length is neither that of a root block number nor that of a root block number and collation information.
+# The database has 8-byte block numbers, so a value of 4 bytes, which would be a root block number with 4-byte
+# block numbers, is rejected.
+# Stage 3 does the same for a V6 format database, which has 4-byte block numbers. There a value of 12 bytes,
+# which would be a root block number and collation information with 8-byte block numbers, is rejected.
+
+# Stage 1 : Run [mumps -run stage1^ydb1414]
+$$set^%GBLDEF("abc",1,0) with %PEEKBYNAME failing returns 0 : PASS
+The directory tree record of ^abc is unchanged : PASS
+$$get^%GBLDEF("abc") is unchanged : PASS
+$GET(^abc) returns an empty string : PASS
+# With %PEEKBYNAME working, %GBLDEF works as before
+$$set^%GBLDEF("abc",1,0) returns 1 : PASS
+$$get^%GBLDEF("abc") returns 1,0,0 : PASS
+$$kill^%GBLDEF("abc") returns 1 : PASS
+$$get^%GBLDEF("abc") returns 0 : PASS
+# Stage 1 : Run [mupip integ -region DEFAULT]. Expect no integrity errors.
+No errors detected by integ.
+
+# Stage 2 : Run [mumps -run stage2^ydb1414]
+# Expect a YDIRTSZ error for a value of just collation information (4 bytes)
+Error : %YDB-E-YDIRTSZ, Improper size of YDIRT data: 4
+# Expect a YDIRTSZ error for a root block number followed by 1 byte (9 bytes)
+Error : %YDB-E-YDIRTSZ, Improper size of YDIRT data: 9
+# Expect no error for a root block number followed by collation information (12 bytes)
+No error
+$$get^%GBLDEF("abc") returns 1,0,0 : PASS
+# Expect no error for a root block number (8 bytes)
+No error
+The directory tree record of ^abc is 8 bytes : PASS
+$GET(^abc) returns an empty string : PASS
+# Stage 2 : Run [mupip integ -region DEFAULT]. Expect no integrity errors.
+No errors detected by integ.
+
+# Stage 3 : Create a V6 format database (4-byte block numbers) with [mupip create -v6]
+# Stage 3 : Run [mumps -run stage3^ydb1414]
+The directory tree record of ^abc has a 4-byte root block number : PASS
+# Expect a YDIRTSZ error for an 8-byte root block number followed by collation information (12 bytes)
+Error : %YDB-E-YDIRTSZ, Improper size of YDIRT data: 12
+# Expect a YDIRTSZ error for a root block number followed by 1 byte (5 bytes)
+Error : %YDB-E-YDIRTSZ, Improper size of YDIRT data: 5
+# Expect no error for a root block number followed by collation information (8 bytes)
+No error
+$$get^%GBLDEF("abc") returns 1,0,0 : PASS
+# Expect no error for a root block number (4 bytes)
+No error
+The directory tree record of ^abc is 4 bytes : PASS
+$GET(^abc) returns an empty string : PASS
+# Stage 3 : Run [mupip integ -region DEFAULT]. Expect no integrity errors.
+No errors detected by integ.
+
