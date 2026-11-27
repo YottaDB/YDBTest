@@ -1,0 +1,66 @@
+#----------------------------------------------------------------------------------------------------#
+# [YDB#1421] A long ATTACH handle of a SOCKET device is truncated in $KEY instead of overflowing $KEY  #
+#----------------------------------------------------------------------------------------------------#
+
+# $KEY holds at most 79 bytes, but an ATTACH handle can be up to 256 bytes long. A SOCKET device OPEN with
+# LISTEN or CONNECT, or a WRITE /WAIT, copied the whole handle into $KEY, which overflowed $KEY for a handle
+# longer than about 70 bytes, and a Release build terminated with "buffer overflow detected".
+#
+# Each check prints PASS or FAIL. Stage 1 fails without the fix (the first handle longer than about 70
+# bytes overflows $KEY). Stage 2 checks that a shorter $KEY that follows a 79-byte $KEY on the
+# same device does not show the end of the longer one; it fails without the fix (the first long handle
+# overflows $KEY) and also fails if $KEY is not null-terminated after the truncating copy. Stage 3 checks the
+# $KEY of a CONNECT and of a WRITE /WAIT for READ on the client socket, with a 100-byte handle.
+#
+# Each stage runs in its own process.
+
+# Stage 1 : OPEN LISTEN (LOCAL and TCP) with ATTACH handles of 1, 60, 64, 100, 200 and 250 bytes
+# Command : $gtm_dist/mumps -run long^ydb1421
+# Before the fix : a LISTEN with a handle of 100 bytes or more overflowed $KEY. Depending on the platform and
+#                  the build, the process terminated at the 100-byte handle (SIG-11, or "buffer overflow
+#                  detected"), or the 100-byte checks failed and the process got SIG-11 at the 200-byte handle
+#                  (r2.06 on x86_64).
+# With the fix   : expect each $KEY to be "LISTENING|<handle>|<socket file or port>" truncated to 79 bytes
+PASS : LOCAL LISTEN with a 1-byte handle gives the expected $KEY of 20 bytes
+PASS : TCP LISTEN with a 1-byte handle gives the expected $KEY
+PASS : LOCAL LISTEN with a 60-byte handle gives the expected $KEY of 79 bytes
+PASS : TCP LISTEN with a 60-byte handle gives the expected $KEY
+PASS : LOCAL LISTEN with a 64-byte handle gives the expected $KEY of 79 bytes
+PASS : TCP LISTEN with a 64-byte handle gives the expected $KEY of 79 bytes
+PASS : LOCAL LISTEN with a 100-byte handle gives the expected $KEY of 79 bytes
+PASS : TCP LISTEN with a 100-byte handle gives the expected $KEY of 79 bytes
+PASS : LOCAL LISTEN with a 200-byte handle gives the expected $KEY of 79 bytes
+PASS : TCP LISTEN with a 200-byte handle gives the expected $KEY of 79 bytes
+PASS : LOCAL LISTEN with a 250-byte handle gives the expected $KEY of 79 bytes
+PASS : TCP LISTEN with a 250-byte handle gives the expected $KEY of 79 bytes
+
+# Stage 2 : a CONNECT and a WRITE /WAIT for READ, each after a LISTEN with a long handle gave a 79-byte $KEY
+# Command : $gtm_dist/mumps -run stale^ydb1421
+# Before the fix : the first LISTEN with a long handle overflowed $KEY. The process terminated there (SIG-11,
+#                  or "buffer overflow detected"), or the two "79-byte $KEY" checks failed (r2.06 on x86_64).
+#                  With the bounded copies but without the terminating null, $KEY kept the end of the 79-byte
+#                  $KEY after the CONNECT and after the WRITE /WAIT, so those two checks failed.
+# With the fix   : expect $KEY to be exactly "ESTABLISHED|c|x.sock" after the CONNECT and
+#                  "READ|<accepted handle>|x.sock" after the WRITE /WAIT
+PASS : LISTEN with a 100-byte handle gives a 79-byte $KEY
+PASS : $KEY after CONNECT is [ESTABLISHED|c|x.sock]
+PASS : WRITE /WAIT accepts the connection
+PASS : LISTEN with a 101-byte handle gives a 79-byte $KEY
+PASS : $KEY after WRITE /WAIT for READ is [READ|<accepted handle>|x.sock]
+
+# Stage 3 : a CONNECT with a 100-byte handle and a WRITE /WAIT for READ on that client socket, LOCAL and TCP,
+#           and the same over TCP with a 1-byte handle, to show the address part of $KEY
+# Command : $gtm_dist/mumps -run client^ydb1421
+# Before the fix : the CONNECT with the 100-byte handle overflowed $KEY. On aarch64 (r2.06) the process got
+#                  SIG-11 there, so all lines are missing. On x86_64 (r2.06) the overflow went unnoticed and
+#                  the checks passed, as the strncpy() of glibc on x86_64 does not zero-fill a size that large.
+# With the fix   : expect "ESTABLISHED|<handle>|<socket file or 127.0.0.1>" after the CONNECT and
+#                  "READ|<handle>|<socket file or 127.0.0.1>" after the WRITE /WAIT, truncated to 79 bytes
+PASS : LOCAL CONNECT with a 100-byte handle gives the expected $KEY of 79 bytes
+PASS : LOCAL WRITE /WAIT for READ on the client socket with a 100-byte handle gives the expected $KEY of 79 bytes
+PASS : TCP CONNECT with a 100-byte handle gives the expected $KEY of 79 bytes
+PASS : TCP WRITE /WAIT for READ on the client socket with a 100-byte handle gives the expected $KEY of 79 bytes
+PASS : TCP CONNECT with a 1-byte handle gives the expected $KEY of 23 bytes
+PASS : TCP WRITE /WAIT for READ on the client socket with a 1-byte handle gives the expected $KEY of 16 bytes
+
+# Done

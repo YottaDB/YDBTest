@@ -178,6 +178,7 @@
 # trgtmp_fd_leak-ydb1420		[nars]	Test no file descriptor leak when writing the source file of a trigger fails
 # devparm_chset_len-ydb1419		[nars]	Test OPEN or USE with a CHSET value of 128 to 255 bytes issues BADCHSET with the whole value
 # devparm_key_len-ydb1419		[nars]	Test OPEN with a KEY, IKEY or OKEY value of 128 to 255 bytes encrypts or decrypts the file
+# socket_key_overflow-ydb1421		[nars]	Test a long ATTACH handle of a SOCKET device is truncated in $KEY instead of overflowing $KEY
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -349,6 +350,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic zyencode_malloccrit-ydb
 setenv subtest_list_non_replic	"$subtest_list_non_replic trgtmp_fd_leak-ydb1420"
 setenv subtest_list_non_replic	"$subtest_list_non_replic devparm_chset_len-ydb1419"
 setenv subtest_list_non_replic	"$subtest_list_non_replic devparm_key_len-ydb1419"
+setenv subtest_list_non_replic	"$subtest_list_non_replic socket_key_overflow-ydb1421"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic enospc_mupip_stop-ydb1300"
 setenv subtest_list_replic	"$subtest_list_replic tptend_null_jnlpool-ydb1411"
