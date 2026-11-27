@@ -1,0 +1,78 @@
+#----------------------------------------------------------------------------------------------#
+# [YDB#1101] TROLLBACK or process exit after a LOCK in a transaction that got a TRESTNOT error #
+#----------------------------------------------------------------------------------------------#
+
+# A TRESTNOT error leaves a transaction that is not restartable in the final retry with $TRESTART at 0,
+# so a LOCK in the transaction does not leave the final retry. Rolling the transaction back released crit
+# while still in the final retry, and a Debug build failed an assert in insert_region.c.
+
+Files Created in ##TEST_PATH##:
+Using: ##SOURCE_PATH##/mumps -run GDE
+mumps.gld
+Using: ##SOURCE_PATH##/mupip
+mumps.dat
+# Stage 1 : TROLLBACK of a LOCK after the TRESTNOT error
+# Command : $ydb_dist/yottadb -run trb^ydb1101trb, where
+#   trb	; a TRESTNOT error in a transaction that is not restartable, then a LOCK and a TROLLBACK
+#   	set $etrap="goto trbcont"
+#   	do trestnot
+#   	quit
+#   trbcont	do chkerr
+#   	lock ^l
+#   	trollback
+#   	write $select(0=$tlevel:"PASS",1:"FAIL")," : $TLEVEL is ",$tlevel," after the TROLLBACK",!
+#   	quit
+#   	;
+#   and trestnot^ydb1101trb is
+#   trestnot	; add a trigger named a4 twice in a transaction that is not restartable. The second $ZTRIGGER() finds the
+#   	; trigger of the first one, which takes it to the final retry through a TP restart, which is a TRESTNOT error
+#   	tstart
+#   	if $ztrigger("item","+^a -command=S -xecute=""set x=4"" -name=a4")
+#   	if $ztrigger("item","+^a -command=S -xecute=""set x=5"" -name=a4")
+#   	write "FAIL : no TRESTNOT error",!
+#   	quit
+# Before the fix : since the V7.1-004 merge, a Debug build failed an assert in insert_region.c at the
+#                  TROLLBACK, so the $TLEVEL line is missing and yottadb exited with a non-zero status. A
+#                  Release build, and builds from before that merge (e.g. r2.06), gave the result below.
+# With the fix   : expect the result below
+PASS : the error is TRESTNOT
+PASS : $TLEVEL is 0 after the TROLLBACK
+PASS : yottadb exited with status 0
+# Command : $ydb_dist/yottadb -run other^ydb1101trb
+PASS : another process gets the lock on ^l
+# Command : $MUPIP trigger -select trb.trg
+PASS : no trigger named a4 was committed
+
+# Stage 2 : process exit after a LOCK after the TRESTNOT error
+# Command : $ydb_dist/yottadb -run exit^ydb1101trb, where
+#   exit	; a TRESTNOT error in a transaction that is not restartable, then a LOCK and process exit
+#   	set $etrap="goto exitcont"
+#   	do trestnot
+#   	quit
+#   exitcont	do chkerr
+#   	lock ^l
+#   	write "# The process now exits, which rolls back the transaction",!
+#   	halt
+#   and trestnot^ydb1101trb is
+#   trestnot	; add a trigger named a4 twice in a transaction that is not restartable. The second $ZTRIGGER() finds the
+#   	; trigger of the first one, which takes it to the final retry through a TP restart, which is a TRESTNOT error
+#   	tstart
+#   	if $ztrigger("item","+^a -command=S -xecute=""set x=4"" -name=a4")
+#   	if $ztrigger("item","+^a -command=S -xecute=""set x=5"" -name=a4")
+#   	write "FAIL : no TRESTNOT error",!
+#   	quit
+# Before the fix : since the V7.1-004 merge, a Debug build failed the same assert at the process exit, so
+#                  yottadb exited with a non-zero status. A Release build, and builds from before that merge
+#                  (e.g. r2.06), gave the result below.
+# With the fix   : expect the result below
+PASS : the error is TRESTNOT
+# The process now exits, which rolls back the transaction
+PASS : yottadb exited with status 0
+# Command : $ydb_dist/yottadb -run other^ydb1101trb
+PASS : another process gets the lock on ^l
+# Command : $MUPIP trigger -select exit.trg
+PASS : no trigger named a4 was committed
+
+##SOURCE_PATH##/mupip
+##SOURCE_PATH##/mupip integ -REG *
+No errors detected by integ.
