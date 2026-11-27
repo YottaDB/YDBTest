@@ -175,6 +175,7 @@
 # trollback_trestnot_lock-ydb1101	[nars]	Test TROLLBACK or process exit after a LOCK in a transaction that got a TRESTNOT error
 # gbldef_concurrent_coll-ydb1416	[nars]	Test a process that accessed a global before another process changed its collation does not store keys in the old collation
 # zyencode_malloccrit-ydb1101		[nars]	Test ZYENCODE or ZYDECODE whose target subscript crosses $ZMALLOCLIM
+# trgtmp_fd_leak-ydb1420		[nars]	Test no file descriptor leak when writing the source file of a trigger fails
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -343,6 +344,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic pattern_dfa_overflow-yd
 setenv subtest_list_non_replic	"$subtest_list_non_replic trollback_trestnot_lock-ydb1101"
 setenv subtest_list_non_replic	"$subtest_list_non_replic gbldef_concurrent_coll-ydb1416"
 setenv subtest_list_non_replic	"$subtest_list_non_replic zyencode_malloccrit-ydb1101"
+setenv subtest_list_non_replic	"$subtest_list_non_replic trgtmp_fd_leak-ydb1420"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic enospc_mupip_stop-ydb1300"
 setenv subtest_list_replic	"$subtest_list_replic tptend_null_jnlpool-ydb1411"

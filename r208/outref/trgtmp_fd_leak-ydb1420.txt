@@ -1,0 +1,39 @@
+#--------------------------------------------------------------------------------------#
+# [YDB#1420] No file descriptor leak when writing the source file of a trigger fails  #
+#--------------------------------------------------------------------------------------#
+
+# YottaDB compiles a trigger by writing its code to a temporary file $ydb_tmp/trgtmpXXXXXX. If writing that
+# file failed (for example with ENOSPC because the file system is full), the file was removed but its file
+# descriptor was not closed, so every trigger compile leaked one file descriptor.
+#
+# This subtest LD_PRELOADs libydb1420_enospc, whose write() fails with ENOSPC for the trgtmp source files.
+
+# Use a $ydb_tmp of this subtest, to check that no trgtmp files are left in it
+# Command : compile and link ydb1420_enospc.c into libydb1420_enospc
+PASS : libydb1420_enospc was built
+
+# Command : $MUPIP trigger -triggerfile=c.trg, where c.trg has
+#   +^c -commands=S -xecute="set ^d=$ztvalue+1"
+PASS : the trigger was loaded
+
+# Stage 1 : 50 SETs of ^c, each of which compiles the trigger on ^c
+# Before the fix : one open file descriptor to a deleted trgtmp file for each compile (Debug and Release)
+# With the fix   : no open file descriptors to trgtmp files
+# Command : env LD_PRELOAD=$PWD/libydb1420_enospc.so $ydb_dist/yottadb -run fire^ydb1420trg
+PASS : each SET of ^c got the TRIGCOMPFAIL error (50 of 50)
+PASS : the process has no open file descriptors to trgtmp files (it has 0)
+PASS : 50 SYSCALL errors for write() with ENO28 were shown
+PASS : yottadb exited with status 0
+PASS : no trgtmp files are left in $ydb_tmp
+
+# Stage 2 : 20 $ZTRIGGER() loads of a trigger on ^e, each of which compiles the trigger
+# Before the fix : one open file descriptor to a deleted trgtmp file for each compile (Debug and Release)
+# With the fix   : no open file descriptors to trgtmp files
+# Command : env LD_PRELOAD=$PWD/libydb1420_enospc.so $ydb_dist/yottadb -run load^ydb1420trg
+PASS : each $ZTRIGGER() load returned 0 (20 of 20)
+PASS : the process has no open file descriptors to trgtmp files (it has 0)
+PASS : 20 lines about the failed parse of the XECUTE string were shown
+PASS : 20 SYSCALL errors for write() with ENO28 were shown
+PASS : yottadb exited with status 0
+PASS : no trgtmp files are left in $ydb_tmp
+
