@@ -1,0 +1,84 @@
+#---------------------------------------------------------------------------------------------------------#
+# [YDB#1418] Pattern match with more than 25 different characters of one pattern code in a string literal #
+#---------------------------------------------------------------------------------------------------------#
+
+# The DFA tables of a pattern have room for 25 different characters of each pattern code. A string
+# literal with more characters of one code overwrote the characters of the next code in the tables.
+# Each stage checks the result of pattern matches whose string literal has 26 or 27 such characters.
+
+# Stage 1 : 27 different punctuation characters after the string literal "a"
+# Command : $ydb_dist/yottadb -run ydb1418punct, where
+#   ydb1418punct	; Called by r208/u_inref/pattern_dfa_overflow-ydb1418.csh
+#   	; 27 different punctuation characters (class P) after the string literal "a" (class L)
+#   	new q
+#   	set q="!#$%&'()*+,-./:;<=>?@[\]^_`"
+#   	do chk^ydb1418pat("""a""_q?1""a""1.q",("a"_q)?1"a"1."!#$%&'()*+,-./:;<=>?@[\]^_`",1)
+#   	do chk^ydb1418pat("""a""_q_q?1""a""1.q",("a"_q_q)?1"a"1."!#$%&'()*+,-./:;<=>?@[\]^_`",1)
+#   	do chk^ydb1418pat("""a""?1""a""1.q","a"?1"a"1."!#$%&'()*+,-./:;<=>?@[\]^_`",0)
+#   	do chk^ydb1418pat("""b""_q?1""a""1.q",("b"_q)?1"a"1."!#$%&'()*+,-./:;<=>?@[\]^_`",0)
+#   	do chk^ydb1418pat("""a""_$extract(q,1,26)?1""a""1.q",("a"_$extract(q,1,26))?1"a"1."!#$%&'()*+,-./:;<=>?@[\]^_`",0)
+#   	do chk^ydb1418pat("""a""_q_""!""?1""a""1.q",("a"_q_"!")?1"a"1."!#$%&'()*+,-./:;<=>?@[\]^_`",0)
+#   	quit
+# Before the fix : compiling the patterns of the routine failed an assert (line 131) in
+#                  dfa_calc.c in a Debug build and got SIG-11 in a Release build, so there are no PASS lines
+# With the fix   : expect the results below and yottadb exit status 0
+PASS : "a"_q?1"a"1.q returns 1
+PASS : "a"_q_q?1"a"1.q returns 1
+PASS : "a"?1"a"1.q returns 0
+PASS : "b"_q?1"a"1.q returns 0
+PASS : "a"_$extract(q,1,26)?1"a"1.q returns 0
+PASS : "a"_q_"!"?1"a"1.q returns 0
+PASS : yottadb exited with status 0
+
+# Stage 2 : all 26 upper-case letters
+# Command : $ydb_dist/yottadb -run ydb1418upper, where
+#   ydb1418upper	; Called by r208/u_inref/pattern_dfa_overflow-ydb1418.csh
+#   	; all 26 upper-case letters (class U)
+#   	new u
+#   	set u="ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+#   	do chk^ydb1418pat("u?1.u",u?1."ABCDEFGHIJKLMNOPQRSTUVWXYZ",1)
+#   	do chk^ydb1418pat("u_u?1.u",(u_u)?1."ABCDEFGHIJKLMNOPQRSTUVWXYZ",1)
+#   	do chk^ydb1418pat("""ABC""?1.u","ABC"?1."ABCDEFGHIJKLMNOPQRSTUVWXYZ",0)
+#   	quit
+# Before the fix : compiling the patterns of the routine failed an assert (line 309) in dfa_calc.c in a
+#                  Debug build, so there are no PASS lines. A Release build gave the results below.
+# With the fix   : expect the results below and yottadb exit status 0
+PASS : u?1.u returns 1
+PASS : u_u?1.u returns 1
+PASS : "ABC"?1.u returns 0
+PASS : yottadb exited with status 0
+
+# Stage 3 : the patterns of stages 1 and 2, compiled at run time through indirection
+# Command : $ydb_dist/yottadb -run indir^ydb1418pat, where
+#   indir	; the same patterns, compiled at run time through indirection
+#   	new q,u,pq,pu
+#   	set q="!#$%&'()*+,-./:;<=>?@[\]^_`",u="ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+#   	set pq="1""a""1."""_q_"""",pu="1."""_u_""""
+#   	do chk("""a""_q?@pq",("a"_q)?@pq,1)
+#   	do chk("""b""_q?@pq",("b"_q)?@pq,0)
+#   	do chk("u_u?@pu",(u_u)?@pu,1)
+#   	do chk("""ABC""?@pu","ABC"?@pu,0)
+#   	quit
+# Before the fix : compiling the first pattern through indirection failed an assert (line 131) in
+#                  dfa_calc.c in a Debug build and got SIG-11 in a Release build, so there are no PASS lines
+# With the fix   : expect the results below and yottadb exit status 0
+PASS : "a"_q?@pq returns 1
+PASS : "b"_q?@pq returns 0
+PASS : u_u?@pu returns 1
+PASS : "ABC"?@pu returns 0
+PASS : yottadb exited with status 0
+
+# Stage 4 : a control, 25 different punctuation characters, which fit in the DFA tables
+# Command : $ydb_dist/yottadb -run fits^ydb1418pat, where
+#   fits	; a control: 25 different punctuation characters fit in the DFA tables
+#   	new q
+#   	set q="!#$%&'()*+,-./:;<=>?@[\]^"
+#   	do chk("""a""_q?1""a""1.q",("a"_q)?1"a"1."!#$%&'()*+,-./:;<=>?@[\]^",1)
+#   	do chk("""b""_q?1""a""1.q",("b"_q)?1"a"1."!#$%&'()*+,-./:;<=>?@[\]^",0)
+#   	quit
+# Before the fix : the same result
+# With the fix   : expect the results below and yottadb exit status 0
+PASS : "a"_q?1"a"1.q returns 1
+PASS : "b"_q?1"a"1.q returns 0
+PASS : yottadb exited with status 0
+
