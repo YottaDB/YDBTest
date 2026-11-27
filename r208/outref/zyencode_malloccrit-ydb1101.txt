@@ -1,0 +1,57 @@
+#---------------------------------------------------------------------------#
+# [YDB#1101] ZYENCODE or ZYDECODE whose target subscript crosses $ZMALLOCLIM #
+#---------------------------------------------------------------------------#
+
+# ZYENCODE and ZYDECODE allocate memory for the subscripts of the target. If this allocation crosses $ZMALLOCLIM,
+# the MALLOCCRIT warning is still pending when ydb_encode_s() or ydb_decode_s() handles it, and a Debug build
+# failed an assert in outofband_action.c.
+
+# Stage 1 : ZYENCODE whose target subscript crosses $ZMALLOCLIM
+# Before the fix : a Debug build fails an assert in outofband_action.c, and
+#                  a Release build has MALLOCCRIT, but not ZYENCODEINCOMPL, in $ZSTATUS
+# With the fix   : ZYENCODEINCOMPL and MALLOCCRIT with the size and the address of the failed allocation
+# Command : $ydb_dist/yottadb -run enc^ydb1101zy, where
+#   enc	; ZYENCODE
+#   	set m(1)=3
+#   	set $etrap="do err(""ZYENCODE"")"
+#   	do fill
+#   	zyencode j($justify(1,500000))=m
+#   	write "FAIL : the ZYENCODE did not issue an error",!
+#   	quit
+#   and fill^ydb1101zy is
+#   fill	; Use more memory than the 2.5MB minimum of $ZMALLOCLIM, then set $ZMALLOCLIM to that minimum
+#   	for i=1:1:20000 set x(i)=$justify(i,100)
+#   	set $zmalloclim=1
+#   	quit
+# $ZSTATUS : 151028224,enc+4^ydb1101zy,%YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-W-MALLOCCRIT, Memory allocation critical due to request for <size> bytes from 0x<address>
+PASS : $ZSTATUS has the MALLOCCRIT warning
+PASS : MALLOCCRIT shows the size and the address of the failed allocation (they are not 0)
+PASS : the ZYENCODE did not create j ($data(j) is 0)
+PASS : a later ZYENCODE works ($data(k) is 11)
+PASS : yottadb exited with status 0
+
+# Stage 2 : ZYDECODE whose target subscript crosses $ZMALLOCLIM
+# Before the fix : a Debug build fails an assert in outofband_action.c, and
+#                  a Release build has MALLOCCRIT, but not ZYDECODEINCOMPL, in $ZSTATUS
+# With the fix   : ZYDECODEINCOMPL and MALLOCCRIT with the size and the address of the failed allocation
+# Command : $ydb_dist/yottadb -run dec^ydb1101zy, where
+#   dec	; ZYDECODE
+#   	set m(1)=3
+#   	zyencode n=m
+#   	set $etrap="do err(""ZYDECODE"")"
+#   	do fill
+#   	zydecode j($justify(1,500000))=n
+#   	write "FAIL : the ZYDECODE did not issue an error",!
+#   	quit
+#   and fill^ydb1101zy is
+#   fill	; Use more memory than the 2.5MB minimum of $ZMALLOCLIM, then set $ZMALLOCLIM to that minimum
+#   	for i=1:1:20000 set x(i)=$justify(i,100)
+#   	set $zmalloclim=1
+#   	quit
+# $ZSTATUS : 151028200,dec+5^ydb1101zy,%YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-W-MALLOCCRIT, Memory allocation critical due to request for <size> bytes from 0x<address>
+PASS : $ZSTATUS has the MALLOCCRIT warning
+PASS : MALLOCCRIT shows the size and the address of the failed allocation (they are not 0)
+PASS : the ZYDECODE did not create j ($data(j) is 0)
+PASS : a later ZYENCODE works ($data(k) is 11)
+PASS : yottadb exited with status 0
+
