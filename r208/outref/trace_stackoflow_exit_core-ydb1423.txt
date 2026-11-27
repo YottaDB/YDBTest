@@ -1,0 +1,41 @@
+#--------------------------------------------------------------------------------------------------------#
+# [YDB#1423] A process that gets STACKOFLOW with VIEW "TRACE" on exits with status 116 and without a core #
+#--------------------------------------------------------------------------------------------------------#
+
+# When a process exits because of a STACKOFLOW error with VIEW "TRACE" on, the exit handler writes the trace data
+# to the trace global. In a database that has had triggers, that update starts an implicit transaction to read the
+# triggers, which needs an M stack entry. If the M stack had no room left, the update got a second STACKOFLOW,
+# and the exit handler dumped a core (exit status 131) instead of exiting with the STACKOFLOW status (116).
+# How much room is left depends on the run mode and the platform, so the test runs the same program with
+# "mumps -run" and from direct mode.
+
+# Give the database a trigger history: add a trigger and delete the trigger
+# Command : $gtm_dist/mumps -run trig^ydb1423
+Added SET trigger on ^zzb named zzt1
+Deleted trigger named 'zzt1' for global ^zzb (region DEFAULT)
+
+# Stage 1 : so^ydb1423 (VIEW "TRACE", then recursion until STACKOFLOW) with gtm_mstack_size=25, run mode
+# Command : $gtm_dist/mumps -run clean^ydb1423
+# Command : env gtm_mstack_size=25 $gtm_dist/mumps -run so^ydb1423 >& so_run.out
+# Before the fix : the trace data update got a second STACKOFLOW, and the exit handler dumped a core (the
+#                  shell reported "Quit (core dumped)"), so the process exited with status 131. The first
+#                  and the third check failed (two STACKOFLOW errors and no MPROFRUNDOWN).
+# With the fix   : expect exit status 116 and no core, with one STACKOFLOW and the trace data written, or with
+#                  a second STACKOFLOW in the trace data update and MPROFRUNDOWN
+# Command : $gtm_dist/mumps -run check^ydb1423 so_run.out <exit status>
+PASS : the process exits with the STACKOFLOW status 116 (status 116)
+PASS : no message other than STACKOFLOW and MPROFRUNDOWN (0 other)
+PASS : either one STACKOFLOW and the trace data written, or a second STACKOFLOW in the trace data update and MPROFRUNDOWN
+
+# Stage 2 : so^ydb1423 (VIEW "TRACE", then recursion until STACKOFLOW) with gtm_mstack_size=25, dir mode
+# Command : $gtm_dist/mumps -run clean^ydb1423
+# Command : echo ' do so^ydb1423' | env gtm_mstack_size=25 $gtm_dist/mumps -dir >& so_dir.out
+# Before the fix : the same result, as in direct mode the M stack still had room for the trace data update
+# With the fix   : expect exit status 116 and no core, with one STACKOFLOW and the trace data written, or with
+#                  a second STACKOFLOW in the trace data update and MPROFRUNDOWN
+# Command : $gtm_dist/mumps -run check^ydb1423 so_dir.out <exit status>
+PASS : the process exits with the STACKOFLOW status 116 (status 116)
+PASS : no message other than STACKOFLOW and MPROFRUNDOWN (0 other)
+PASS : either one STACKOFLOW and the trace data written, or a second STACKOFLOW in the trace data update and MPROFRUNDOWN
+
+# Done
