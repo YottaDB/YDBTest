@@ -1,0 +1,30 @@
+#################################################################
+#								#
+# Copyright (c) 2026 YottaDB LLC and/or its subsidiaries.	#
+# All rights reserved.						#
+#								#
+#	This source code contains the intellectual property	#
+#	of its copyright holder(s), and is made available	#
+#	under a license.  If you do not know the terms of	#
+#	the license, please stop and do not read further.	#
+#								#
+#################################################################
+# Runs term^ydb1419chset with a terminal as the principal device. The routine writes its results to term.txt.
+set timeout 60
+spawn -noecho /usr/local/bin/tcsh -f
+log_user 1
+source $::env(gtm_tst)/com/expectinit.exp
+
+send -- "\$ydb_dist/yottadb -run term^ydb1419chset\r"
+# The shell prompt comes back without the line if the process dies (for example with SIG-11)
+expect {
+	-exact "TERM DONE" {
+		expect -exact "SHELL"
+	}
+	-exact "SHELL" { }
+	timeout {
+		puts "timeout waiting for the routine to end"
+	}
+}
+send -- "exit\r"
+expect eof

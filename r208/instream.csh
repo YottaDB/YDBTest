@@ -176,6 +176,8 @@
 # gbldef_concurrent_coll-ydb1416	[nars]	Test a process that accessed a global before another process changed its collation does not store keys in the old collation
 # zyencode_malloccrit-ydb1101		[nars]	Test ZYENCODE or ZYDECODE whose target subscript crosses $ZMALLOCLIM
 # trgtmp_fd_leak-ydb1420		[nars]	Test no file descriptor leak when writing the source file of a trigger fails
+# devparm_chset_len-ydb1419		[nars]	Test OPEN or USE with a CHSET value of 128 to 255 bytes issues BADCHSET with the whole value
+# devparm_key_len-ydb1419		[nars]	Test OPEN with a KEY, IKEY or OKEY value of 128 to 255 bytes encrypts or decrypts the file
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -345,6 +347,8 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic trollback_trestnot_lock
 setenv subtest_list_non_replic	"$subtest_list_non_replic gbldef_concurrent_coll-ydb1416"
 setenv subtest_list_non_replic	"$subtest_list_non_replic zyencode_malloccrit-ydb1101"
 setenv subtest_list_non_replic	"$subtest_list_non_replic trgtmp_fd_leak-ydb1420"
+setenv subtest_list_non_replic	"$subtest_list_non_replic devparm_chset_len-ydb1419"
+setenv subtest_list_non_replic	"$subtest_list_non_replic devparm_key_len-ydb1419"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic enospc_mupip_stop-ydb1300"
 setenv subtest_list_replic	"$subtest_list_replic tptend_null_jnlpool-ydb1411"
@@ -386,13 +390,14 @@ if ($perf_missing || $gtm_test_libyottadb_asan_enabled || ("pro" != "$tst_image"
 	setenv subtest_exclude_list "$subtest_exclude_list reorg_many_gbls-ydb1240"
 endif
 
-# qsubscript_badchar-ydb1311, recsize_utf_min-ydb1331, invdlrcval_value-ydb1343 and utf8_read_cr_badchar-ydb1364 test UTF-8
-# mode, so exclude them where UTF-8 mode is not supported
+# qsubscript_badchar-ydb1311, recsize_utf_min-ydb1331, invdlrcval_value-ydb1343, utf8_read_cr_badchar-ydb1364 and
+# devparm_chset_len-ydb1419 test UTF-8 mode, so exclude them where UTF-8 mode is not supported
 if ("TRUE" != "$gtm_test_unicode_support") then
 	setenv subtest_exclude_list "$subtest_exclude_list qsubscript_badchar-ydb1311"
 	setenv subtest_exclude_list "$subtest_exclude_list recsize_utf_min-ydb1331"
 	setenv subtest_exclude_list "$subtest_exclude_list invdlrcval_value-ydb1343"
 	setenv subtest_exclude_list "$subtest_exclude_list utf8_read_cr_badchar-ydb1364"
+	setenv subtest_exclude_list "$subtest_exclude_list devparm_chset_len-ydb1419"
 endif
 
 # zcompile_object_badchar-ydb1345 tests UTF-8 mode, so exclude it where UTF-8 mode is not supported
@@ -424,9 +429,11 @@ if ("pro" == "$tst_image") then
 	setenv subtest_exclude_list "$subtest_exclude_list dse_cache_hole_bml-ydb1358"
 endif
 
-# recload_encr_index-ydb1310 needs an encrypted database, so run it only when the test runs with encryption
+# recload_encr_index-ydb1310 needs an encrypted database, and devparm_key_len-ydb1419 the encryption setup of the test
+# system, so run them only when the test runs with encryption
 if ("ENCRYPT" != $test_encryption) then
 	setenv subtest_exclude_list "$subtest_exclude_list recload_encr_index-ydb1310"
+	setenv subtest_exclude_list "$subtest_exclude_list devparm_key_len-ydb1419"
 endif
 
 if ("dbg" == "$tst_image") then

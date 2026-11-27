@@ -1,0 +1,53 @@
+#-------------------------------------------------------------------------------------------------------------#
+# [YDB#1419] OPEN with a KEY, IKEY or OKEY value of 128 to 255 bytes encrypts or decrypts the sequential file #
+#-------------------------------------------------------------------------------------------------------------#
+
+# The length of a device parameter value is stored in one byte, and a length of 128 to 255 was read as
+# a negative number. A KEY, IKEY or OKEY value of that length was then treated as an empty key, and the
+# file was written, or read, in plain text with no error. Each stage writes a line with a key name of a
+# length, checks that the file does not hold the line in plain text, and reads the line back with a key.
+
+# Stage 1 : KEY with a key name of 100 bytes (a control)
+# Before the fix : the same result
+# With the fix   : expect both checks to pass
+# Command : $ydb_dist/yottadb -run write^ydb1419key ydb1419_key_100.txt key 100
+PASS : the file does not hold the line in plain text
+# Command : $ydb_dist/yottadb -run read^ydb1419key ydb1419_key_100.txt key 100
+PASS : the line read back with the KEY is the line written
+
+# Stage 2 : KEY with a key name of 130 bytes
+# Before the fix : the KEY was ignored, so the file held the line in plain text (the first check
+#                  failed). The read check passed, as the KEY of the read was ignored too.
+# With the fix   : expect both checks to pass
+# Command : $ydb_dist/yottadb -run write^ydb1419key ydb1419_key_130.txt key 130
+PASS : the file does not hold the line in plain text
+# Command : $ydb_dist/yottadb -run read^ydb1419key ydb1419_key_130.txt key 130
+PASS : the line read back with the KEY is the line written
+
+# Stage 3 : KEY with a key name of 255 bytes
+# Before the fix : the KEY was ignored, so the file held the line in plain text (the first check
+#                  failed). The read check passed, as the KEY of the read was ignored too.
+# With the fix   : expect both checks to pass
+# Command : $ydb_dist/yottadb -run write^ydb1419key ydb1419_key_255.txt key 255
+PASS : the file does not hold the line in plain text
+# Command : $ydb_dist/yottadb -run read^ydb1419key ydb1419_key_255.txt key 255
+PASS : the line read back with the KEY is the line written
+
+# Stage 4 : OKEY with a key name of 130 bytes
+# Before the fix : the OKEY was ignored, so the file held the line in plain text (the first check
+#                  failed). The read check passed, as the KEY of the read was ignored too.
+# With the fix   : expect both checks to pass
+# Command : $ydb_dist/yottadb -run write^ydb1419key ydb1419_okey_130.txt okey 130
+PASS : the file does not hold the line in plain text
+# Command : $ydb_dist/yottadb -run read^ydb1419key ydb1419_okey_130.txt key 130
+PASS : the line read back with the KEY is the line written
+
+# Stage 5 : IKEY with a key name of 130 bytes, for a file written with a KEY of 100 bytes
+# Before the fix : the IKEY was ignored, so the read returned the encrypted bytes (the read check
+#                  failed, or the read got BADCHAR in UTF-8 mode)
+# With the fix   : expect both checks to pass
+# Command : $ydb_dist/yottadb -run write^ydb1419key ydb1419_ikey_130.txt key 100
+PASS : the file does not hold the line in plain text
+# Command : $ydb_dist/yottadb -run read^ydb1419key ydb1419_ikey_130.txt ikey 130
+PASS : the line read back with the IKEY is the line written
+

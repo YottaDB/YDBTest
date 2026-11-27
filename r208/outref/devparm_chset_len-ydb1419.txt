@@ -1,0 +1,83 @@
+#---------------------------------------------------------------------------------------------#
+# [YDB#1419] OPEN or USE with a CHSET, ICHSET or OCHSET value of 128 to 255 bytes in UTF-8 mode #
+#---------------------------------------------------------------------------------------------#
+
+# The length of a device parameter value is stored in one byte, and a length of 128 to 255 was read as
+# a negative number. For a CHSET value that is not valid, the BADCHSET message then read past the end of
+# the value (garbage in the message, or SIG-11). Each check expects BADCHSET with the whole value.
+
+# Stage 1 : a sequential file, values of 127 (a control), 128 and 255 bytes
+# Command : $ydb_dist/yottadb -run seq^ydb1419chset, where
+#   seq	; CHSET, ICHSET and OCHSET values of 127, 128 and 255 bytes in the OPEN and USE of a sequential file
+#   	new len,param
+#   	for len=127,128,255 for param="chset","ichset","ochset" do chk("open",param,len)
+#   	for len=128,255 do chk("use","chset",len)
+#   	quit
+# Before the fix : the checks of 127 bytes passed. Then the first value of 128 bytes got SIG-11 or SIGBUS
+#                  (so the lines for 128 and 255 bytes are missing), or the BADCHSET message had garbage
+#                  after the value (FAIL lines)
+# With the fix   : expect BADCHSET with the whole value for every length, and yottadb exit status 0
+PASS : OPEN of a sequential file with a CHSET value of 127 bytes issues BADCHSET with the value in the message
+PASS : OPEN of a sequential file with an ICHSET value of 127 bytes issues BADCHSET with the value in the message
+PASS : OPEN of a sequential file with an OCHSET value of 127 bytes issues BADCHSET with the value in the message
+PASS : OPEN of a sequential file with a CHSET value of 128 bytes issues BADCHSET with the value in the message
+PASS : OPEN of a sequential file with an ICHSET value of 128 bytes issues BADCHSET with the value in the message
+PASS : OPEN of a sequential file with an OCHSET value of 128 bytes issues BADCHSET with the value in the message
+PASS : OPEN of a sequential file with a CHSET value of 255 bytes issues BADCHSET with the value in the message
+PASS : OPEN of a sequential file with an ICHSET value of 255 bytes issues BADCHSET with the value in the message
+PASS : OPEN of a sequential file with an OCHSET value of 255 bytes issues BADCHSET with the value in the message
+PASS : USE of a sequential file with a CHSET value of 128 bytes issues BADCHSET with the value in the message
+PASS : USE of a sequential file with a CHSET value of 255 bytes issues BADCHSET with the value in the message
+PASS : yottadb exited with status 0
+
+# Stage 2 : a socket device, values of 127 (a control), 128 and 255 bytes
+# Command : $ydb_dist/yottadb -run sock^ydb1419chset, where
+#   sock	; CHSET values of 127, 128 and 255 bytes in the OPEN of a socket device
+#   	new len
+#   	for len=127,128,255 do chk("socket","chset",len)
+#   	quit
+# Before the fix : the checks of 127 bytes passed. Then the first value of 128 bytes got SIG-11 or SIGBUS
+#                  (so the lines for 128 and 255 bytes are missing), or the BADCHSET message had garbage
+#                  after the value (FAIL lines)
+# With the fix   : expect BADCHSET with the whole value for every length, and yottadb exit status 0
+PASS : OPEN of a socket device with a CHSET value of 127 bytes issues BADCHSET with the value in the message
+PASS : OPEN of a socket device with a CHSET value of 128 bytes issues BADCHSET with the value in the message
+PASS : OPEN of a socket device with a CHSET value of 255 bytes issues BADCHSET with the value in the message
+PASS : yottadb exited with status 0
+
+# Stage 3 : the principal device, a terminal (through expect), values of 127 (a control), 128 and 255 bytes
+# Command : $ydb_dist/yottadb -run term^ydb1419chset in a terminal, where
+#   term	; CHSET, ICHSET and OCHSET values of 127, 128 and 255 bytes in the OPEN and USE of the principal device, a terminal
+#   	; The results go to term.txt, as the expect script that runs this entry does not show the terminal output
+#   	new len,param,out
+#   	set out="term.txt"
+#   	open out:newversion
+#   	for len=127,128,255 for param="chset","ichset","ochset" do chk("termopen",param,len)
+#   	for len=127,128,255 for param="chset","ichset","ochset" do chk("termuse",param,len)
+#   	close out
+#   	write "TERM DONE",!
+#   	quit
+# Before the fix : the checks of 127 bytes passed. Then the first value of 128 bytes got SIG-11 or SIGBUS
+#                  (so the lines for 128 and 255 bytes are missing), or the BADCHSET message had garbage
+#                  after the value (FAIL lines)
+# With the fix   : expect BADCHSET with the whole value for every length, and yottadb to finish
+PASS : OPEN of a terminal with a CHSET value of 127 bytes issues BADCHSET with the value in the message
+PASS : OPEN of a terminal with an ICHSET value of 127 bytes issues BADCHSET with the value in the message
+PASS : OPEN of a terminal with an OCHSET value of 127 bytes issues BADCHSET with the value in the message
+PASS : OPEN of a terminal with a CHSET value of 128 bytes issues BADCHSET with the value in the message
+PASS : OPEN of a terminal with an ICHSET value of 128 bytes issues BADCHSET with the value in the message
+PASS : OPEN of a terminal with an OCHSET value of 128 bytes issues BADCHSET with the value in the message
+PASS : OPEN of a terminal with a CHSET value of 255 bytes issues BADCHSET with the value in the message
+PASS : OPEN of a terminal with an ICHSET value of 255 bytes issues BADCHSET with the value in the message
+PASS : OPEN of a terminal with an OCHSET value of 255 bytes issues BADCHSET with the value in the message
+PASS : USE of a terminal with a CHSET value of 127 bytes issues BADCHSET with the value in the message
+PASS : USE of a terminal with an ICHSET value of 127 bytes issues BADCHSET with the value in the message
+PASS : USE of a terminal with an OCHSET value of 127 bytes issues BADCHSET with the value in the message
+PASS : USE of a terminal with a CHSET value of 128 bytes issues BADCHSET with the value in the message
+PASS : USE of a terminal with an ICHSET value of 128 bytes issues BADCHSET with the value in the message
+PASS : USE of a terminal with an OCHSET value of 128 bytes issues BADCHSET with the value in the message
+PASS : USE of a terminal with a CHSET value of 255 bytes issues BADCHSET with the value in the message
+PASS : USE of a terminal with an ICHSET value of 255 bytes issues BADCHSET with the value in the message
+PASS : USE of a terminal with an OCHSET value of 255 bytes issues BADCHSET with the value in the message
+PASS : yottadb finished in the terminal
+
