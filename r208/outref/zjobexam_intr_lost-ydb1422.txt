@@ -1,0 +1,122 @@
+#-------------------------------------------------------------------------------------------------------#
+# [YDB#1422] A job interrupt pending at $ZJOBEXAM() is not lost, and later interrupts and TP restarts work #
+#-------------------------------------------------------------------------------------------------------#
+
+# If a job interrupt was pending when $ZJOBEXAM() was called, the ZSHOW that $ZJOBEXAM() does recognized the
+# interrupt, and the condition handler of the ZSHOW discarded the interrupt: $ZINTERRUPT did not run and $ZININTERRUPT
+# stayed 1. After that, the process ignored later job interrupts, a TP restart failed GTMASSERT2, and in Debug
+# builds the next check for events failed an assert or dumped a core.
+#
+# Each check prints PASS or FAIL. $ZINTERRUPT counts its invocations. Each stage runs in its own process, so
+# the update in stages 4 to 11 is the first update of a global in that process.
+#
+# Stages 1 to 3 send the process a SIGUSR1 (the signal that MUPIP INTRPT sends) from a ZSYSTEM on the same line
+# as the $ZJOBEXAM(). The process sends the signal only to its own $JOB, after checking that $JOB is positive.
+# Stages 4 to 11 need no signal: with $ZTEXIT true, the first update of a global in a database that has had
+# triggers runs an implicit transaction to read the triggers, and the end of that transaction queues a job
+# interrupt. Stages 6 to 11 run in direct mode, where that interrupt is still pending at the $ZJOBEXAM() on the
+# next line, and then do one thing that, without the fix, recognized the lost interrupt a second time. Stages
+# 4 to 11 need YottaDB, as they use YottaDB behavior of $ZTEXIT.
+
+# Give the database a trigger history: add a trigger and delete the trigger
+# Command : $gtm_dist/mumps -run trig^ydb1422
+Added SET trigger on ^zzb named zzt1
+Deleted trigger named 'zzt1' for global ^zzb (region DEFAULT)
+
+# Stage 1 : sig^ydb1422
+# a job interrupt (SIGUSR1) on the same line as $ZJOBEXAM(); then a second job interrupt
+# Command : $gtm_dist/mumps -run sig^ydb1422
+PASS : $ZININTERRUPT is 0 after the $ZJOBEXAM()
+PASS : $ZINTERRUPT ran once for the interrupt that arrived before the $ZJOBEXAM() (ran 1)
+PASS : $ZINTERRUPT ran for a second interrupt too (ran 2 times in all)
+
+# Stage 2 : trestart^ydb1422
+# a job interrupt on the same line as $ZJOBEXAM(); then a TRESTART
+# Command : $gtm_dist/mumps -run trestart^ydb1422
+PASS : $ZININTERRUPT is 0 after the $ZJOBEXAM()
+PASS : $ZINTERRUPT ran 1 time(s) after the $ZJOBEXAM() (ran 1)
+PASS : a TSTART/TRESTART transaction restarts once and commits ($TRESTART values 01)
+
+# Stage 3 : implicit^ydb1422
+# a job interrupt on the same line as $ZJOBEXAM(); then a transaction restart caused by another process
+# Command : $gtm_dist/mumps -run implicit^ydb1422
+PASS : $ZININTERRUPT is 0 after the $ZJOBEXAM()
+PASS : the transaction restarts once because of the update by the other process ($TRESTART values 01)
+PASS : ^x is 101 after the restarted transaction (is 101)
+
+# Stage 4 : ztset^ydb1422
+# $ZTEXIT true; the first SET of a global in this process queues a job interrupt before the $ZJOBEXAM()
+# Command : $gtm_dist/mumps -run seta^ydb1422
+# Command : $gtm_dist/mumps -run ztset^ydb1422
+PASS : $ZININTERRUPT is 0 after the $ZJOBEXAM()
+PASS : $ZINTERRUPT ran 1 time(s) after the $ZJOBEXAM() (ran 1)
+PASS : a TSTART/TRESTART transaction restarts once and commits ($TRESTART values 01)
+
+# Stage 5 : ztkill^ydb1422
+# the same with a KILL
+# Command : $gtm_dist/mumps -run seta^ydb1422
+# Command : $gtm_dist/mumps -run ztkill^ydb1422
+PASS : $ZININTERRUPT is 0 after the $ZJOBEXAM()
+PASS : $ZINTERRUPT ran 1 time(s) after the $ZJOBEXAM() (ran 1)
+PASS : a TSTART/TRESTART transaction restarts once and commits ($TRESTART values 01)
+
+# Stage 6 : nextline^ydb1422 in direct mode
+# the next line start
+# Command : $gtm_dist/mumps -run seta^ydb1422
+# Command : $gtm_dist/mumps -run dm^ydb1422 nextline
+# Command : $gtm_dist/mumps -dir < nextline.dm
+PASS : $ZININTERRUPT is 0 after the $ZJOBEXAM()
+PASS : $ZINTERRUPT ran 1 time(s) after the $ZJOBEXAM() (ran 1)
+PASS : a TSTART/TRESTART transaction restarts once and commits ($TRESTART values 01)
+
+# Stage 7 : gzwrite^ydb1422 in direct mode
+# a ZWRITE of a global
+# Command : $gtm_dist/mumps -run seta^ydb1422
+# Command : $gtm_dist/mumps -run dm^ydb1422 gzwrite
+# Command : $gtm_dist/mumps -dir < gzwrite.dm
+^g(1)=1
+PASS : $ZININTERRUPT is 0 after the $ZJOBEXAM()
+PASS : $ZINTERRUPT ran 1 time(s) after the $ZJOBEXAM() (ran 1)
+PASS : a TSTART/TRESTART transaction restarts once and commits ($TRESTART values 01)
+
+# Stage 8 : zjobexam2^ydb1422 in direct mode
+# a second $ZJOBEXAM()
+# Command : $gtm_dist/mumps -run seta^ydb1422
+# Command : $gtm_dist/mumps -run dm^ydb1422 zjobexam2
+# Command : $gtm_dist/mumps -dir < zjobexam2.dm
+PASS : $ZININTERRUPT is 0 after the $ZJOBEXAM()
+PASS : $ZINTERRUPT ran 1 time(s) after the $ZJOBEXAM() (ran 1)
+PASS : a TSTART/TRESTART transaction restarts once and commits ($TRESTART values 01)
+
+# Stage 9 : query^ydb1422 in direct mode
+# a $QUERY() loop over a global
+# Command : $gtm_dist/mumps -run seta^ydb1422
+# Command : $gtm_dist/mumps -run dm^ydb1422 query
+# Command : $gtm_dist/mumps -dir < query.dm
+^q(1)=1
+^q(2)=2
+PASS : $ZININTERRUPT is 0 after the $ZJOBEXAM()
+PASS : $ZINTERRUPT ran 1 time(s) after the $ZJOBEXAM() (ran 1)
+PASS : a TSTART/TRESTART transaction restarts once and commits ($TRESTART values 01)
+
+# Stage 10 : tpztimeout^ydb1422 in direct mode
+# a TSTART, a ZWRITE in the transaction, then setting $ZTIMEOUT (the TROLLBACK with $ZTEXIT true runs $ZINTERRUPT again)
+# Command : $gtm_dist/mumps -run seta^ydb1422
+# Command : $gtm_dist/mumps -run dm^ydb1422 tpztimeout
+# Command : $gtm_dist/mumps -dir < tpztimeout.dm
+y=1
+PASS : $ZININTERRUPT is 0 after the $ZJOBEXAM()
+PASS : $ZINTERRUPT ran 2 time(s) after the $ZJOBEXAM() (ran 2)
+PASS : a TSTART/TRESTART transaction restarts once and commits ($TRESTART values 01)
+
+# Stage 11 : ztimeout^ydb1422 in direct mode
+# setting a $ZTIMEOUT that expires at once, then a ZWRITE
+# Command : $gtm_dist/mumps -run seta^ydb1422
+# Command : $gtm_dist/mumps -run dm^ydb1422 ztimeout
+# Command : $gtm_dist/mumps -dir < ztimeout.dm
+y=1
+PASS : $ZININTERRUPT is 0 after the $ZJOBEXAM()
+PASS : $ZINTERRUPT ran 1 time(s) after the $ZJOBEXAM() (ran 1)
+PASS : a TSTART/TRESTART transaction restarts once and commits ($TRESTART values 01)
+
+# Done
