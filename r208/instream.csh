@@ -183,6 +183,7 @@
 # trace_stackoflow_exit_core-ydb1423	[nars]	Test a STACKOFLOW with VIEW "TRACE" on exits with the STACKOFLOW status and without a core
 # goto_missing_label_location-ydb1424	[nars]	Test a LABELNOTFND error from a GOTO reports the line of the GOTO, not the last line of the routine
 # etrap_position_next_line-ydb1425	[nars]	Test $ZPOSITION and ZSHOW "S" in a $ETRAP name the line with the error, not the next line
+# goto_label_naked-ydb1412		[nars]	Test a global reference at a label entered by a local GOTO uses the right node
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -359,6 +360,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic zjobexam_intr_lost-ydb1
 setenv subtest_list_non_replic	"$subtest_list_non_replic trace_stackoflow_exit_core-ydb1423"
 setenv subtest_list_non_replic	"$subtest_list_non_replic goto_missing_label_location-ydb1424"
 setenv subtest_list_non_replic	"$subtest_list_non_replic etrap_position_next_line-ydb1425"
+setenv subtest_list_non_replic	"$subtest_list_non_replic goto_label_naked-ydb1412"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic enospc_mupip_stop-ydb1300"
 setenv subtest_list_replic	"$subtest_list_replic tptend_null_jnlpool-ydb1411"

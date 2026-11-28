@@ -1,0 +1,143 @@
+#----------------------------------------------------------------------------------------------------#
+# [YDB#1412] A global reference at a label entered by a local GOTO uses the right node               #
+#----------------------------------------------------------------------------------------------------#
+
+# Each stage creates a database in its own directory, runs a label of ydb1412.m in a new process, and
+# checks the output of the label, the nodes of ^x and ^y that a new process sees (with ZWRITE), and
+# MUPIP INTEG.
+
+# Stage 1 : $DATA() at a label entered by GOTO, after a skipped line that references the same global
+#           at a different depth
+# Command : $gtm_dist/mumps -run stage1^ydb1412, where the label has these lines
+#   stage1	; $DATA() at a label entered by GOTO, after a skipped line that references the same global at a different depth
+#   	new t,q,r
+#   	set ^x(77,0)="h",^x(77,"B","X",1)="",t=1
+#   	set q=$data(^x(77,"B","X")) if t goto stage1a
+#   	set r=$order(^x(77,0))
+#   stage1a	write "$data=",$data(^x(77,"B","X")),!
+#   	write "$reference=",$reference,!
+#   	quit
+# Before the fix : $DATA() returned 0 for a node that exists ($REFERENCE was ^x(77,"B","B","X"))
+# With the fix   : expect each of these lines once :
+#                  $data=10 $reference=^x(77,"B","X")
+#                  a new process sees only these nodes of ^x and ^y : ^x(77,0)="h" ^x(77,"B","X",1)=""
+#                  and MUPIP INTEG reports no error
+PASS : no error in stage1.out
+PASS : stage1.out has $data=10
+PASS : stage1.out has $reference=^x(77,"B","X")
+PASS : stage1.out has no other line
+PASS : a new process sees only the 2 node(s) of ^x and ^y expected
+PASS : MUPIP INTEG reports no error
+
+# Stage 2 : $GET() with a local subscript at a label entered by GOTO, after a reference to another
+#           global
+# Command : $gtm_dist/mumps -run stage2^ydb1412, where the label has these lines
+#   stage2	; $GET() with a local subscript at a label entered by GOTO, after a reference to another global
+#   	new t,q,i
+#   	set ^x(77,5,0)="a^b^C",^y(1)="",t=1,i=5
+#   	set q=$data(^y(1)) if t goto stage2a
+#   	write $get(^x(77,i,0))
+#   stage2a	write "$get=",$get(^x(77,i,0)),!
+#   	write "$reference=",$reference,!
+#   	quit
+# Before the fix : $GET() returned an empty string and $REFERENCE was ^y(0), a different global
+# With the fix   : expect each of these lines once :
+#                  $get=a^b^C $reference=^x(77,5,0)
+#                  a new process sees only these nodes of ^x and ^y : ^x(77,5,0)="a^b^C" ^y(1)=""
+#                  and MUPIP INTEG reports no error
+PASS : no error in stage2.out
+PASS : stage2.out has $get=a^b^C
+PASS : stage2.out has $reference=^x(77,5,0)
+PASS : stage2.out has no other line
+PASS : a new process sees only the 2 node(s) of ^x and ^y expected
+PASS : MUPIP INTEG reports no error
+
+# Stage 3 : a SET at a label entered by GOTO, after a reference to another global
+# Command : $gtm_dist/mumps -run stage3^ydb1412, where the label has these lines
+#   stage3	; a SET at a label entered by GOTO, after a reference to another global
+#   	new t,q
+#   	set ^x(77,0)="h",^y(1)="",t=1
+#   	set q=$data(^y(1)) if t goto stage3a
+#   	set ^x(77,0)="h"
+#   stage3a	set ^x(77,"B","X",2)="W"
+#   	write "$reference=",$reference,!
+#   	quit
+# Before the fix : the SET stored the value in a different global ($REFERENCE was ^y("B","X",2)),
+#                  and a new process saw ^y("B","X",2)="W" and no ^x(77,"B","X",2)
+# With the fix   : expect each of these lines once :
+#                  $reference=^x(77,"B","X",2)
+#                  a new process sees only these nodes of ^x and ^y : ^x(77,0)="h" ^x(77,"B","X",2)="W" ^y(1)=""
+#                  and MUPIP INTEG reports no error
+PASS : no error in stage3.out
+PASS : stage3.out has $reference=^x(77,"B","X",2)
+PASS : stage3.out has no other line
+PASS : a new process sees only the 3 node(s) of ^x and ^y expected
+PASS : MUPIP INTEG reports no error
+
+# Stage 4 : a loop that finds the next free entry by re-entering its own label with GOTO
+# Command : $gtm_dist/mumps -run stage4^ydb1412, where the label has these lines
+#   stage4	; a loop that finds the next free entry by re-entering its own label with GOTO
+#   	new z
+#   	set ^x(52,0)="F^52^1^1",^x(52,1,0)="a",^x(52,2,0)="b",^x(52,3,0)="c"
+#   	set z=$piece(^x(52,0),"^",3)
+#   stage4a	set z=z+1 if $data(^x(52,z,0)) goto stage4a
+#   	write "z=",z,!
+#   	write "$reference=",$reference,!
+#   	quit
+# Before the fix : the loop stopped at entry 3, which exists ($REFERENCE was ^x(52,2,3,0))
+# With the fix   : expect each of these lines once :
+#                  z=4 $reference=^x(52,4,0)
+#                  a new process sees only these nodes of ^x and ^y : ^x(52,0)="F^52^1^1" ^x(52,1,0)="a" ^x(52,2,0)="b" ^x(52,3,0)="c"
+#                  and MUPIP INTEG reports no error
+PASS : no error in stage4.out
+PASS : stage4.out has z=4
+PASS : stage4.out has $reference=^x(52,4,0)
+PASS : stage4.out has no other line
+PASS : a new process sees only the 4 node(s) of ^x and ^y expected
+PASS : MUPIP INTEG reports no error
+
+# Stage 5 : stage 1 with an indirect GOTO (GOTO @lab) to the label
+# Command : $gtm_dist/mumps -run stage5^ydb1412, where the label has these lines
+#   stage5	; stage 1 with an indirect GOTO to the label
+#   	new t,q,r,lab
+#   	set ^x(77,0)="h",^x(77,"B","X",1)="",t=1,lab="stage5a"
+#   	set q=$data(^x(77,"B","X")) if t goto @lab
+#   	set r=$order(^x(77,0))
+#   stage5a	write "$data=",$data(^x(77,"B","X")),!
+#   	write "$reference=",$reference,!
+#   	quit
+# Before the fix : $DATA() returned 0 for a node that exists ($REFERENCE was ^x(77,"B","B","X"))
+# With the fix   : expect each of these lines once :
+#                  $data=10 $reference=^x(77,"B","X")
+#                  a new process sees only these nodes of ^x and ^y : ^x(77,0)="h" ^x(77,"B","X",1)=""
+#                  and MUPIP INTEG reports no error
+PASS : no error in stage5.out
+PASS : stage5.out has $data=10
+PASS : stage5.out has $reference=^x(77,"B","X")
+PASS : stage5.out has no other line
+PASS : a new process sees only the 2 node(s) of ^x and ^y expected
+PASS : MUPIP INTEG reports no error
+
+# Stage 6 : stage 1 with a postconditional GOTO (GOTO:t) to the label
+# Command : $gtm_dist/mumps -run stage6^ydb1412, where the label has these lines
+#   stage6	; stage 1 with a postconditional GOTO to the label
+#   	new t,q,r
+#   	set ^x(77,0)="h",^x(77,"B","X",1)="",t=1
+#   	set q=$data(^x(77,"B","X")) goto:t stage6a
+#   	set r=$order(^x(77,0))
+#   stage6a	write "$data=",$data(^x(77,"B","X")),!
+#   	write "$reference=",$reference,!
+#   	quit
+# Before the fix : $DATA() returned 0 for a node that exists ($REFERENCE was ^x(77,"B","B","X"))
+# With the fix   : expect each of these lines once :
+#                  $data=10 $reference=^x(77,"B","X")
+#                  a new process sees only these nodes of ^x and ^y : ^x(77,0)="h" ^x(77,"B","X",1)=""
+#                  and MUPIP INTEG reports no error
+PASS : no error in stage6.out
+PASS : stage6.out has $data=10
+PASS : stage6.out has $reference=^x(77,"B","X")
+PASS : stage6.out has no other line
+PASS : a new process sees only the 2 node(s) of ^x and ^y expected
+PASS : MUPIP INTEG reports no error
+
+# Done
