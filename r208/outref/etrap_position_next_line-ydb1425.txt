@@ -1,0 +1,61 @@
+#------------------------------------------------------------------------------------------------------------#
+# [YDB#1425] $ZPOSITION and ZSHOW "S" in a $ETRAP name the line with the error, not the next line         #
+#------------------------------------------------------------------------------------------------------------#
+
+# In a $ETRAP, $ZPOSITION and the first line of ZSHOW "S" named the line after the error when the error came
+# from a DO or ZGOTO that failed before the called code ran (for example a DO of a routine or label that does
+# not exist), and that DO or ZGOTO was the last code of the line. $ZSTATUS named the right line, and so did a
+# $ZTRAP.
+#
+# gen^ydb1425 writes one routine for each case of the "routines" table in ydb1425.m. run^ydb1425 calls each
+# routine with a $ETRAP, then with a $ZTRAP, that records $ZSTATUS, $ZPOSITION and ZSHOW "S", and checks the M
+# position of the error. The routines dortn, dolab and zgrtn are the cases that used to name the next line with
+# a $ETRAP. The routines dolast, domore, extfn and divzero check cases whose position was already right.
+
+# Command : $gtm_dist/mumps -run gen^ydb1425
+# Command : $gtm_dist/mumps <routines> >& compile.out
+# Command : $gtm_dist/mumps -run run^ydb1425
+PASS : $ETRAP : dortn : $ZSTATUS has the position dortn+1^dortn
+PASS : $ETRAP : dortn : $ZPOSITION in the error trap is dortn+1^dortn
+PASS : $ETRAP : dortn : ZSHOW "S" in the error trap starts with dortn+1^dortn ($ZTRAP)
+PASS : $ETRAP : dolab : $ZSTATUS has the position dolab+1^dolab
+PASS : $ETRAP : dolab : $ZPOSITION in the error trap is dolab+1^dolab
+PASS : $ETRAP : dolab : ZSHOW "S" in the error trap starts with dolab+1^dolab ($ZTRAP)
+PASS : $ETRAP : zgrtn : $ZSTATUS has the position zgrtn+1^zgrtn
+PASS : $ETRAP : zgrtn : $ZPOSITION in the error trap is zgrtn+1^zgrtn
+PASS : $ETRAP : zgrtn : ZSHOW "S" in the error trap starts with zgrtn+1^zgrtn ($ZTRAP)
+PASS : $ETRAP : dolast : $ZSTATUS has the position dolast+1^dolast
+PASS : $ETRAP : dolast : $ZPOSITION in the error trap is dolast+1^dolast
+PASS : $ETRAP : dolast : ZSHOW "S" in the error trap starts with dolast+1^dolast ($ZTRAP)
+PASS : $ETRAP : domore : $ZSTATUS has the position domore+1^domore
+PASS : $ETRAP : domore : $ZPOSITION in the error trap is domore+1^domore
+PASS : $ETRAP : domore : ZSHOW "S" in the error trap starts with domore+1^domore ($ZTRAP)
+PASS : $ETRAP : extfn : $ZSTATUS has the position extfn+1^extfn
+PASS : $ETRAP : extfn : $ZPOSITION in the error trap is extfn+1^extfn
+PASS : $ETRAP : extfn : ZSHOW "S" in the error trap starts with extfn+1^extfn ($ZTRAP)
+PASS : $ETRAP : divzero : $ZSTATUS has the position divzero+1^divzero
+PASS : $ETRAP : divzero : $ZPOSITION in the error trap is divzero+1^divzero
+PASS : $ETRAP : divzero : ZSHOW "S" in the error trap starts with divzero+1^divzero ($ZTRAP)
+PASS : $ZTRAP : dortn : $ZSTATUS has the position dortn+1^dortn
+PASS : $ZTRAP : dortn : $ZPOSITION in the error trap is dortn+1^dortn
+PASS : $ZTRAP : dortn : ZSHOW "S" in the error trap starts with dortn+1^dortn ($ZTRAP)
+PASS : $ZTRAP : dolab : $ZSTATUS has the position dolab+1^dolab
+PASS : $ZTRAP : dolab : $ZPOSITION in the error trap is dolab+1^dolab
+PASS : $ZTRAP : dolab : ZSHOW "S" in the error trap starts with dolab+1^dolab ($ZTRAP)
+PASS : $ZTRAP : zgrtn : $ZSTATUS has the position zgrtn+1^zgrtn
+PASS : $ZTRAP : zgrtn : $ZPOSITION in the error trap is zgrtn+1^zgrtn
+PASS : $ZTRAP : zgrtn : ZSHOW "S" in the error trap starts with zgrtn+1^zgrtn ($ZTRAP)
+PASS : $ZTRAP : dolast : $ZSTATUS has the position dolast+1^dolast
+PASS : $ZTRAP : dolast : $ZPOSITION in the error trap is dolast+1^dolast
+PASS : $ZTRAP : dolast : ZSHOW "S" in the error trap starts with dolast+1^dolast ($ZTRAP)
+PASS : $ZTRAP : domore : $ZSTATUS has the position domore+1^domore
+PASS : $ZTRAP : domore : $ZPOSITION in the error trap is domore+1^domore
+PASS : $ZTRAP : domore : ZSHOW "S" in the error trap starts with domore+1^domore ($ZTRAP)
+PASS : $ZTRAP : extfn : $ZSTATUS has the position extfn+1^extfn
+PASS : $ZTRAP : extfn : $ZPOSITION in the error trap is extfn+1^extfn
+PASS : $ZTRAP : extfn : ZSHOW "S" in the error trap starts with extfn+1^extfn ($ZTRAP)
+PASS : $ZTRAP : divzero : $ZSTATUS has the position divzero+1^divzero
+PASS : $ZTRAP : divzero : $ZPOSITION in the error trap is divzero+1^divzero
+PASS : $ZTRAP : divzero : ZSHOW "S" in the error trap starts with divzero+1^divzero ($ZTRAP)
+
+# Done
