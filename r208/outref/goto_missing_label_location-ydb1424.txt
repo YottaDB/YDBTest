@@ -1,0 +1,76 @@
+#-------------------------------------------------------------------------------------------------------------#
+# [YDB#1424] A LABELNOTFND error from a GOTO to a label that does not exist reports the line of the GOTO #
+#-------------------------------------------------------------------------------------------------------------#
+
+# The compiler turns a GOTO to a label that does not exist into a jump to code that issues LABELNOTFND. That
+# code was at the end of the routine, so $ZSTATUS, $ZPOSITION and ZSHOW "S" in an error trap reported the last
+# line of the routine instead of the line of the GOTO. When the GOTO was the last code of the routine, $ZPOSITION
+# in an error trap was the empty string on some platforms, ZSHOW "S" left out the frame of the routine, and a
+# Debug build failed an assert.
+#
+# gen^ydb1424 writes one routine for each case of the "routines" table in ydb1424.m. The last line of each
+# routine has the label "last", which is where the errors used to be reported. run^ydb1424 calls each routine
+# with an error trap that records $ZSTATUS, $ZPOSITION and ZSHOW "S", and checks the M position of the error.
+# The routines dolab and extfn (a DO and an extrinsic function of a label that does not exist) check that
+# $ZSTATUS stays right for these.
+
+# Command : $gtm_dist/mumps -run gen^ydb1424
+# Stage 1 : compile the routines with "mumps -line_entry", then run^ydb1424
+# Command : $gtm_dist/mumps -line_entry <routines> >& compile1.out
+# Before the fix : most of the GOTO routines reported the last line of the routine (last^...) instead of the
+#                  line of the GOTO. Depending on the platform and the build, some had an empty $ZPOSITION and no
+#                  frame in ZSHOW "S", or a Debug build failed an assert in get_symb_line.c and the process ended.
+#                  dolab and extfn were right.
+# With the fix   : expect each position to be the line of the GOTO, DO or extrinsic function
+# Command : $gtm_dist/mumps -run run^ydb1424
+PASS : gtmid : $ZSTATUS has the position gtmid+2^gtmid
+PASS : gtmid : $ZPOSITION in the error trap is gtmid+2^gtmid
+PASS : gtmid : ZSHOW "S" in the error trap starts with gtmid+2^gtmid ($ZTRAP)
+PASS : gtonly : $ZSTATUS has the position +1^gtonly
+PASS : gtonly : $ZPOSITION in the error trap is +1^gtonly
+PASS : gtonly : ZSHOW "S" in the error trap starts with +1^gtonly ($ZTRAP)
+PASS : gtfor : $ZSTATUS has the position gtfor^gtfor
+PASS : gtfor : $ZPOSITION in the error trap is gtfor^gtfor
+PASS : gtfor : ZSHOW "S" in the error trap starts with gtfor^gtfor ($ZTRAP)
+PASS : gtdot : $ZSTATUS has the position gtdot+2^gtdot
+PASS : gtdot : $ZPOSITION in the error trap is gtdot+2^gtdot
+PASS : gtdot : ZSHOW "S" in the error trap starts with gtdot+2^gtdot ($ZTRAP)
+PASS : gtargpc : $ZSTATUS has the position gtargpc+1^gtargpc
+PASS : gtargpc : $ZPOSITION in the error trap is gtargpc+1^gtargpc
+PASS : gtargpc : ZSHOW "S" in the error trap starts with gtargpc+1^gtargpc ($ZTRAP)
+PASS : gtmore : $ZSTATUS has the position gtmore+1^gtmore
+PASS : gtmore : $ZPOSITION in the error trap is gtmore+1^gtmore
+PASS : gtmore : ZSHOW "S" in the error trap starts with gtmore+1^gtmore ($ZTRAP)
+PASS : dolab : $ZSTATUS has the position dolab+1^dolab
+PASS : extfn : $ZSTATUS has the position extfn^extfn
+
+# Stage 2 : compile the routines with "mumps -noline_entry", then run^ydb1424
+# Command : $gtm_dist/mumps -noline_entry <routines> >& compile2.out
+# Before the fix : most of the GOTO routines reported the last line of the routine (last^...) instead of the
+#                  line of the GOTO. Depending on the platform and the build, some had an empty $ZPOSITION and no
+#                  frame in ZSHOW "S", or a Debug build failed an assert in get_symb_line.c and the process ended.
+#                  dolab and extfn were right.
+# With the fix   : expect each position to be the line of the GOTO, DO or extrinsic function
+# Command : $gtm_dist/mumps -run run^ydb1424
+PASS : gtmid : $ZSTATUS has the position gtmid+2^gtmid
+PASS : gtmid : $ZPOSITION in the error trap is gtmid+2^gtmid
+PASS : gtmid : ZSHOW "S" in the error trap starts with gtmid+2^gtmid ($ZTRAP)
+PASS : gtonly : $ZSTATUS has the position +1^gtonly
+PASS : gtonly : $ZPOSITION in the error trap is +1^gtonly
+PASS : gtonly : ZSHOW "S" in the error trap starts with +1^gtonly ($ZTRAP)
+PASS : gtfor : $ZSTATUS has the position gtfor^gtfor
+PASS : gtfor : $ZPOSITION in the error trap is gtfor^gtfor
+PASS : gtfor : ZSHOW "S" in the error trap starts with gtfor^gtfor ($ZTRAP)
+PASS : gtdot : $ZSTATUS has the position gtdot+2^gtdot
+PASS : gtdot : $ZPOSITION in the error trap is gtdot+2^gtdot
+PASS : gtdot : ZSHOW "S" in the error trap starts with gtdot+2^gtdot ($ZTRAP)
+PASS : gtargpc : $ZSTATUS has the position gtargpc+1^gtargpc
+PASS : gtargpc : $ZPOSITION in the error trap is gtargpc+1^gtargpc
+PASS : gtargpc : ZSHOW "S" in the error trap starts with gtargpc+1^gtargpc ($ZTRAP)
+PASS : gtmore : $ZSTATUS has the position gtmore+1^gtmore
+PASS : gtmore : $ZPOSITION in the error trap is gtmore+1^gtmore
+PASS : gtmore : ZSHOW "S" in the error trap starts with gtmore+1^gtmore ($ZTRAP)
+PASS : dolab : $ZSTATUS has the position dolab+1^dolab
+PASS : extfn : $ZSTATUS has the position extfn^extfn
+
+# Done
