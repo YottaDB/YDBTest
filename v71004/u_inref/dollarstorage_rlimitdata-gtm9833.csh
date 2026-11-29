@@ -25,8 +25,11 @@ echo
 echo '# $STORAGE is the data segment size limit (RLIMIT_DATA) minus the memory YottaDB has allocated,'
 echo '# which $ZREALSTOR reports, so $STORAGE+$ZREALSTOR should equal the limit in bytes.'
 
+# The smallest limit is 32 MiB. With a limit of 16 MiB, a process fails to start on rare occasions on aarch64
+# (DLLNOOPEN, "cannot make segment writable for relocation: Cannot allocate memory"), because libyottadb.so has text
+# relocations there, so the dynamic loader makes the 13 MiB text segment writable, which counts against RLIMIT_DATA.
 set i = 1
-foreach size (16384 32768 65536 131072)
+foreach size (32768 65536 131072 262144)
 	@ bytes = $size * 1024
 	echo
 	echo "# Case ${i}: Set the data segment size limit (RLIMIT_DATA) to $size KiB"

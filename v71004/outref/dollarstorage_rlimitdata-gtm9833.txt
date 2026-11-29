@@ -10,22 +10,22 @@
 # $STORAGE is the data segment size limit (RLIMIT_DATA) minus the memory YottaDB has allocated,
 # which $ZREALSTOR reports, so $STORAGE+$ZREALSTOR should equal the limit in bytes.
 
-# Case 1: Set the data segment size limit (RLIMIT_DATA) to 16384 KiB
-# Run [$gtm_dist/mumps -run %XCMD 'write "$STORAGE+$ZREALSTOR=",$storage+$zrealstor,!']
-# Expect 16777216. Previously, 2147483647.
-$STORAGE+$ZREALSTOR=16777216
-
-# Case 2: Set the data segment size limit (RLIMIT_DATA) to 32768 KiB
+# Case 1: Set the data segment size limit (RLIMIT_DATA) to 32768 KiB
 # Run [$gtm_dist/mumps -run %XCMD 'write "$STORAGE+$ZREALSTOR=",$storage+$zrealstor,!']
 # Expect 33554432. Previously, 2147483647.
 $STORAGE+$ZREALSTOR=33554432
 
-# Case 3: Set the data segment size limit (RLIMIT_DATA) to 65536 KiB
+# Case 2: Set the data segment size limit (RLIMIT_DATA) to 65536 KiB
 # Run [$gtm_dist/mumps -run %XCMD 'write "$STORAGE+$ZREALSTOR=",$storage+$zrealstor,!']
 # Expect 67108864. Previously, 2147483647.
 $STORAGE+$ZREALSTOR=67108864
 
-# Case 4: Set the data segment size limit (RLIMIT_DATA) to 131072 KiB
+# Case 3: Set the data segment size limit (RLIMIT_DATA) to 131072 KiB
 # Run [$gtm_dist/mumps -run %XCMD 'write "$STORAGE+$ZREALSTOR=",$storage+$zrealstor,!']
 # Expect 134217728. Previously, 2147483647.
 $STORAGE+$ZREALSTOR=134217728
+
+# Case 4: Set the data segment size limit (RLIMIT_DATA) to 262144 KiB
+# Run [$gtm_dist/mumps -run %XCMD 'write "$STORAGE+$ZREALSTOR=",$storage+$zrealstor,!']
+# Expect 268435456. Previously, 2147483647.
+$STORAGE+$ZREALSTOR=268435456
