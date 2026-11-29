@@ -4,7 +4,7 @@
 # Copyright (c) 2016 Fidelity National Information		#
 # Services, Inc. and/or its subsidiaries. All rights reserved.	#
 #								#
-# Copyright (c) 2018 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2018-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -35,6 +35,9 @@ echo "Generate enough updates to cause autoswitch in GT.M and kill the process"
 $GTM << GTM_EOF
 	do ^autoswitch
 GTM_EOF
+# The process that runs "do ^autoswitch" ends itself with kill -9, so that process did not run down the statistics
+# database files or the relinkctl file that the process had open (if any)
+$gtm_tst/com/rundown_statsdb_relinkctl.csh
 
 echo "# Take backup of db and mjl for backward recover"
 $gtm_tst/com/backup_dbjnl.csh bak "*.gld *.repl *.dat *.mjl*" cp nozip

@@ -1,7 +1,7 @@
 #!/usr/local/bin/tcsh -f
 #################################################################
 #								#
-# Copyright (c) 2019-2023 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2019-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -104,4 +104,7 @@ else
 	echo "FAIL"
 endif
 
+# gdb kills the mumps process at the end of each gdb run, so that process did not run down the statistics database
+# files or relinkctl files that the process had open (if any)
+$gtm_tst/com/rundown_statsdb_relinkctl.csh
 $gtm_tst/com/dbcheck.csh

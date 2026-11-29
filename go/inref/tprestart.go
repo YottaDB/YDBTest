@@ -36,6 +36,7 @@ func main() {
 	var errStr yottadb.BufferT
 	var err error
 
+	defer yottadb.Exit()
 	defer errStr.Free()
 	mainrtn := os.Args[1]  // Is this the main routine (Y or N)
 	testfunc := os.Args[2] // Which of the tests we run (1, or 2) (ignored for main = Y)

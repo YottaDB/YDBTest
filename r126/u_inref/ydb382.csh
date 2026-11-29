@@ -134,4 +134,7 @@ set ydbPID = `cat mumpsE.pid`
 $gtm_dist/mupip stop $ydbPID # stop YDB M process in a long HANG command
 $gtm_tst/com/wait_for_proc_to_die.csh $ydbPID
 
+# Each process that sets a lock and then sends itself signal 9 ($zsigproc($job,9)) did not run down the statistics
+# database files or relinkctl files that the process had open (if any)
+$gtm_tst/com/rundown_statsdb_relinkctl.csh
 $gtm_tst/com/dbcheck.csh

@@ -72,3 +72,7 @@ $gtm_dist/yottadb -r %XCMD 'write "# $data of ^a,^b,^c is ",$data(^a)," ",$data(
 echo "# Killing off Flask process"
 kill $flaskpid
 $gtm_tst/com/wait_for_proc_to_die.csh $flaskpid
+# kill $flaskpid ends the Flask process without a rundown, so run down the database files, and the statistics
+# database files and relinkctl files (if any), that the process had open
+$MUPIP rundown -region "*" -override >& rundown.outx
+$gtm_tst/com/rundown_statsdb_relinkctl.csh

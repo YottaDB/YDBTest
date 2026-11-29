@@ -1,7 +1,7 @@
 #!/usr/local/bin/tcsh -f
 #################################################################
 #								#
-# Copyright (c) 2024 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2024-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -59,4 +59,7 @@ cat > ydb1083.m << CAT_EOF
 CAT_EOF
 
 $gtm_dist/mumps -run ydb1083
-
+# The process that gdb killed did not run down the relinkctl file of the current directory or the statistics
+# database files that the process had open (if any). This runs last, as [mumps -run ydb1083] needs the latch that
+# the killed process left in the relinkctl file.
+$gtm_tst/com/rundown_statsdb_relinkctl.csh
