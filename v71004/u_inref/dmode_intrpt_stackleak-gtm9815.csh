@@ -25,7 +25,7 @@ echo
 echo '# The leak happens each time a signal interrupts a process that waits for input at the Direct Mode prompt of a'
 echo '# terminal. This subtest starts such a process with the smallest M stack (gtm_mstack_size=25, in KiB), and'
 echo '# interrupts the process 1000 times with SIGUSR1 (what MUPIP INTRPT sends) and then 1000 times with <CTRL-C>'
-echo '# (SIGINT). Each SIGUSR1 runs $ZINTERRUPT code that increments ^cnt.'
+echo '# (SIGINT). Each SIGUSR1 runs $ZINTERRUPT code that copies the number of that SIGUSR1 (^sig) to ^cnt.'
 echo '# Before the fix : STACKCRIT after about 250 SIGUSR1 signals, and a fatal STACKOFLOW error in the <CTRL-C> stage.'
 echo '# With the fix   : the process handles all 2000 interrupts and $ZSTATUS is empty at the end.'
 echo

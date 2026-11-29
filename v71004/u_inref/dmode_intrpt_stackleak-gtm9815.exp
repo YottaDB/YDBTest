@@ -28,7 +28,7 @@ expect {
 	-re $prompt {}
 	timeout { fail "no Direct Mode prompt at startup" }
 }
-send "set \$zinterrupt=\"set ^cnt=\$get(^cnt)+1\"\r"
+send "set \$zinterrupt=\"set ^cnt=^sig\"\r"
 expect -re $prompt
 send "write \"pid=\",\$job,!\r"
 expect {
@@ -37,7 +37,7 @@ expect {
 }
 expect -re $prompt
 
-# Stage 1 : SIGUSR1. The helper routine returns after the $ZINTERRUPT code has run <count> times.
+# Stage 1 : SIGUSR1. The helper routine returns after the $ZINTERRUPT code has run for each of <count> signals.
 puts "\n# Sending SIGUSR1"
 set status [catch {exec $env(gtm_dist)/mumps -run intrpt^gtm9815 $pid $count} output]
 puts "\n$output"
@@ -61,7 +61,7 @@ for {set i 1} {$i <= $count} {incr i} {
 
 send "set file=\"result.txt\" open file:newversion use file\r"
 expect -re $prompt
-send "write \"Number of times the \$ZINTERRUPT code ran : \",^cnt,! write \"\$ZSTATUS : \",\$zstatus,! close file\r"
+send "write \"Number of the last SIGUSR1 that ran the \$ZINTERRUPT code : \",^cnt,! write \"\$ZSTATUS : \",\$zstatus,! close file\r"
 expect {
 	-re $prompt {}
 	timeout { fail "no Direct Mode prompt after writing result.txt" }
