@@ -45,7 +45,9 @@ echo '# Before the fix : the updater tapered, so some samples had a non-zero epo
 echo '# With the fix   : expect zero such samples, and 1 process seen in epoch_taper_last_pid'
 ($gtm_dist/mumps -run updater^gtm10623 >& updater1.out &) >& /dev/null
 $gtm_dist/mumps -run sample^gtm10623 25
-$gtm_dist/mumps -run %XCMD 'for i=1:1:600 quit:$$^%PEEKBYNAME("node_local.ref_cnt","DEFAULT")<2  hang 0.1'
+# Wait for the updater to terminate. Do not use the reference count of the database (node_local.ref_cnt) for this,
+# because a process decrements the count early in the rundown, while the process still has the database file open.
+$gtm_dist/mumps -run waitdead^gtm10623
 $gtm_dist/mumps -run %XCMD 'kill ^stop,^pid,^a'
 echo
 
@@ -54,7 +56,7 @@ echo '# Expect more than zero samples with a non-zero epoch_taper_start_dbuffs, 
 ($gtm_dist/mumps -run updater^gtm10623 >& updater2a.out &) >& /dev/null
 ($gtm_dist/mumps -run updater^gtm10623 >& updater2b.out &) >& /dev/null
 $gtm_dist/mumps -run sample^gtm10623 25
-$gtm_dist/mumps -run %XCMD 'for i=1:1:600 quit:$$^%PEEKBYNAME("node_local.ref_cnt","DEFAULT")<2  hang 0.1'
+$gtm_dist/mumps -run waitdead^gtm10623
 echo
 
 $gtm_tst/com/dbcheck.csh >& dbcheck.out
