@@ -107,6 +107,16 @@ foreach stage (1 2 3 4 5 6)
 	else
 		echo "FAIL : stage$stage.out has $expect $n times"
 	endif
+	if (4 == $stage) then
+		# The search stops at the root block of ^a, so there is no block that the key would be in. FIND -KEY used
+		# to report one anyway, from an entry before the start of the array of blocks in the path.
+		set n = `$grep -a -c "would be in block" stage$stage.out`
+		if ((0 == $n) && (1 == `$grep -a -c -x "Key not found." stage$stage.out`)) then
+			echo "PASS : stage$stage.out has Key not found. and no block that the key would be in"
+		else
+			echo "FAIL : stage$stage.out has would be in block $n times, or not Key not found. once"
+		endif
+	endif
 	# FIND -BLOCK=2 (the directory tree data block) reports the directory path 1:10, which is the last part of the output
 	if (`$grep -a -c "1:10," stage$stage.out` >= 2) then
 		echo "PASS : FIND -BLOCK=2 ran after FIND -KEY"
