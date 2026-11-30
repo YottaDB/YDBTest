@@ -52,6 +52,10 @@ $gtm_dist/mumps -run split^gtmf135414
 echo "# Confirm Data blocks is 1, indicating that PROBLKSPLIT is non-zero in the database file"
 echo "# but proactive block splitting was nevertheless disabled."
 $MUPIP integ -reg "*" |& grep "Data" | cut -b 1-21 | sed 's/$/    '1'/;'
+# With a counter semaphore bump (gtm_db_counter_sem_incr), the 5 processes above overflow the counter of T2.dat, so the
+# last process to detach leaves the shared memory for a MUPIP RUNDOWN. The dbcreate.csh of Test 3 below then removes
+# T2.dat, which would leave the shared memory and semaphores of T2.dat behind for good. Run T2.dat down first.
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0
 echo
 
 echo "## Test 3: Upgrading the database to V7.1-001 resets the Proactive Block Split value in the database file header to the default value of 0"

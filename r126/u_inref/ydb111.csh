@@ -1,7 +1,7 @@
 #!/usr/local/bin/tcsh -f
 #################################################################
 #								#
-# Copyright (c) 2019-2023 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2019-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -33,5 +33,8 @@ $ydb_dist/mumps -run %XCMD 'for i=1:1:80 set ^x=$justify(i,20)'
 echo '# Disabling whitebox testcase and doing rundown'
 unsetenv ydb_white_box_test_case_enable
 $ydb_dist/mupip rundown -reg "*" -override
+# White box test case 145 ends the updating process abnormally, so the process did not run down the statistics
+# database files and the relinkctl files of the auto-relink directories that the process had open. Run them down.
+$gtm_tst/com/rundown_statsdb_relinkctl.csh
 
 $gtm_tst/com/dbcheck.csh
