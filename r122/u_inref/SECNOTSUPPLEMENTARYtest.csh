@@ -1,7 +1,7 @@
 #!/usr/local/bin/tcsh -f
 #################################################################
 #								#
-# Copyright (c) 2018-2022 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2018-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -32,7 +32,7 @@ echo '' >> $outputFile
 
 echo "# Start INST1 server " >> $outputFile
 if ($terminalNoKill == 1) then
-       	$MSR STARTSRC INST1 INST2 >>& $outputFile
+	$MSR STARTSRC INST1 INST2 >>& $outputFile
 	get_msrtime
 	setenv srcLog "SRC_$time_msr.log"
 else
@@ -69,7 +69,7 @@ get_msrtime
 # would see the connection reset on the source server side before receiving the history record and hence we skip that check.
 
 $MSR RUN INST2 "cat RCVR_$time_msr.log" >> INST2_RCVR.log
-setenv RCVR_PID `$grep -e "Replication Source Server with Pid" INST2_RCVR.log | $tst_awk '{ print substr($14,2,length($14)-2)}'`
+setenv RCVR_PID `$grep -e "Replication Receiver Server with Pid" INST2_RCVR.log | $tst_awk '{ print substr($14,2,length($14)-2)}'`
 echo '' >>& $outputFile
 
 echo '# Wait for INST1 source server to die'
@@ -94,3 +94,6 @@ echo '' >>& $outputFile
 
 echo '# Wait for INST2 reciever server to die' >>& $outputFile
 source $gtm_tst/com/wait_for_proc_to_die.csh $RCVR_PID 60 ./wait_for_proc_to_die.logx >> $outputFile
+# The INST1 source server exited with the SECNOTSUPPLEMENTARY error, so nothing shuts down INST1. Run down INST1 so that
+# the journal pool and receive pool of INST1 are not left behind.
+$MUPIP rundown -region "*" >& rundown_INST1.out

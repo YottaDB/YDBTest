@@ -1,7 +1,7 @@
 #!/usr/local/bin/tcsh -f
 #################################################################
 #								#
-# Copyright (c) 2018 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2018-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -66,7 +66,8 @@ foreach testDir ("NULLCOLLtest" "REPLOFFJNLONtest" "REPLINSTNOHISTtest" "SECNOTS
 	#Move all of this error tests respective files to $testDir
 	foreach file (`ls`)
 		#directories and the main log remain in the top directory
-		if ( !( -d $file) && !($file == "ydb210.log") && !($file == "start_time_syslog.txt") ) then
+		# settings.csh stays, as the test framework saves settings.csh of the subtest directory at the end of the subtest
+		if ( !( -d $file) && !($file == "ydb210.log") && !($file == "start_time_syslog.txt") && !($file == "settings.csh") ) then
 			mv ./$file $testDir/
 		endif
 	end
