@@ -162,6 +162,10 @@ else
 		# gtmhelp.dat files that were potentially open (these are not recorded in any db file header and have to be
 		# examined using "ipcs -s") and clean them up as otherwise they would be orphaned and accumulate in the system.
 		$gtm_tst/com/imptp_crash_helpdb_semclean.csh $KILL_LOG "$pidall"
+	else
+		# The private semaphores that JOBbed processes created for gtmhelp.dat are not recorded in any db file header,
+		# so the MUPIP RUNDOWN that NO_IPCRM leaves to the caller does not remove them. Remove them here.
+		$gtm_tst/com/imptp_crash_helpdb_semclean.csh $KILL_LOG "$pidall" no_ipcrm
 	endif
 endif
 # Automatic unfreeze does not take place in two cases: 1) The passive source server is killed after setting fake ENOSPC flag.
