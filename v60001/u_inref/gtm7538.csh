@@ -4,7 +4,7 @@
 # Copyright (c) 2012-2016 Fidelity National Information		#
 # Services, Inc. and/or its subsidiaries. All rights reserved.	#
 #								#
-# Copyright (c) 2025 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2025-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -104,3 +104,7 @@ $MUPIP rundown -region "*" -override >&! rundown2.out
 
 $MSR STOPRCV INST1 INST2
 $gtm_tst/com/dbcheck.csh
+# The background mumps above ends with a kill -9, so the process did not run down the statistics database files and
+# the relinkctl files of the auto-relink directories that the process had open. Run them down now that dbcheck.csh has
+# stopped the replication servers, the last processes that use the database.
+$gtm_tst/com/rundown_statsdb_relinkctl.csh
