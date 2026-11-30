@@ -77,13 +77,15 @@ endif
 
 # IPCS
 set db_ftok_key = `$MUPIP ftok -id=43 *.dat |& $grep -E "dat" | $tst_awk '{printf("%s ", substr($10, 2, 10))}'`
-set repl_ftok_key = `$MUPIP ftok -id=44 $gtm_repl_instance |& $grep -E "$gtm_repl_instance" | $tst_awk '{printf("%s ", substr($10, 2, 10))}'`
+# -only, as without -only MUPIP FTOK reports DBNOTGDS for the instance file and prints the key in the -only layout anyway
+set repl_ftok_key = `$MUPIP ftok -id=44 $gtm_repl_instance -only |& $tst_awk '{printf("%s ", $5);}'`
 setenv ftok_key "$db_ftok_key $repl_ftok_key"
 set dbipc_private = `$gtm_tst/com/db_ftok.csh`
 set jnlipc_private = `$gtm_tst/com/jnlpool_ftok.csh`
 set ipc_private = "$dbipc_private $jnlipc_private $rcvipc_private"
 
 set stat = 0
+set ipcs_removed = 0
 set pidcheck = ""
 date >>& $KILL_LOG
 #################################
@@ -149,6 +151,7 @@ else
 	endif
 	if ($1 != "NO_IPCRM") then
 		echo "ipcrm <ipc_private> $ipc_private" >>& $KILL_LOG
+		set ipcs_removed = 1
 		echo "ipcrm <ftok_key> $ftok_key" >>& $KILL_LOG
 		echo "MUPIP rundown -relinkctl" >>& $KILL_LOG
 		$gtm_tst/com/ipcrm $ipc_private >>& $KILL_LOG
@@ -167,6 +170,14 @@ if ($?test_replic && $?gtm_test_fake_enospc) then
 	if (1 == $gtm_test_fake_enospc) then
 		echo "# Unfreezing. REPLREQROLLBACK error may occur." >>& $KILL_LOG
 		$MUPIP replicate -source -freeze=off >>& $KILL_LOG
+		if ($ipcs_removed) then
+			# The cleanup above removed the journal pool, but the instance file header still names the pool, so the
+			# MUPIP above creates the ftok semaphore of the instance file again and leaves the semaphore behind when
+			# exiting with REPLREQROLLBACK (a process does not remove that semaphore while the header names a journal
+			# pool, as live processes might still be using the semaphore). Remove the semaphore again.
+			setenv ftok_key "$repl_ftok_key"
+			$gtm_tst/com/rem_ftok_sem.csh
+		endif
 	endif
 endif
 #################################

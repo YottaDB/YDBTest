@@ -1,7 +1,7 @@
 #!/usr/local/bin/tcsh -f
 #################################################################
 #								#
-# Copyright (c) 2018-2024 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2018-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -61,3 +61,15 @@ if ($status) then
 	echo "dbcheck failed"
 endif
 
+# temp/mumps.repl is a copy of the live instance file, so the header of the copy names the journal pool of the original.
+# When instance freeze is on (gtm_custom_errors is defined), the MUPIP FREEZE -OFF in the temp folder opens the copy and
+# creates the ftok semaphore of the copy, and leaves the semaphore behind (a process does not remove that semaphore
+# while the instance file header names a journal pool, as live processes might still be using the semaphore). Remove
+# the semaphore here. rem_ftok_sem.csh only removes a semaphore whose counter is 0, and logs to the KILL_LOG file. That
+# file is a .logx, as rem_ftok_sem.csh writes the output of MUPIP SEMAPHORE there, which is an error if another process
+# removes the semaphore first, and the error scan at the end of the test would report such an error in a .log file.
+if (-e temp/mumps.repl) then
+	setenv ftok_key `$MUPIP ftok -id=44 temp/mumps.repl -only |& $tst_awk '{print $5}'`
+	setenv KILL_LOG rem_ftok_sem_temp.logx
+	$gtm_tst/com/rem_ftok_sem.csh
+endif
