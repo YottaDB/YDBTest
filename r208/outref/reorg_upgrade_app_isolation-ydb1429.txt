@@ -1,0 +1,21 @@
+#-----------------------------------------------------------------------------------------------------------#
+# [YDB#1429] MUPIP REORG -UPGRADE works when ydb_app_ensures_isolation names a global that spans regions     #
+#-----------------------------------------------------------------------------------------------------------#
+
+# Stage 1 : create a V6 database with a prior V6 version, with ^x(1:50) in AREG and the rest of ^x in BREG
+# Command : $GDE @gde.cmd   (with the prior version)
+# Command : $MUPIP create   (with the prior version)
+PASS : the global directory and the 3 database files were created
+# Command : $gtm_exe/mumps -run %XCMD 'for i=1:1:100 set ^x(i)=$justify(i,200)'   (with the prior version)
+PASS : ^x(1) to ^x(100) were set, so ^x has nodes in both AREG and BREG
+
+# Stage 2 : run MUPIP UPGRADE with this version
+# Command : $GDE exit   (converts the global directory)
+# Command : $MUPIP upgrade -region "*"
+PASS : MUPIP UPGRADE completed for all 3 regions
+
+# Stage 3 : run MUPIP REORG -UPGRADE with ydb_app_ensures_isolation naming ^x
+# Command : env ydb_app_ensures_isolation="^x" $MUPIP reorg -upgrade -region "*"
+PASS : MUPIP REORG -UPGRADE upgraded all 3 regions (MUPGRDSUCC for each), with no other message
+
+PASS : dbcheck.csh found no integrity errors
