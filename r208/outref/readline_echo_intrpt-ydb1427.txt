@@ -1,0 +1,31 @@
+#---------------------------------------------------------------------------------------------------------------------#
+# [YDB#1427] Test a line typed at a readline direct mode prompt is echoed as usual after a MUPIP INTRPT               #
+# Direct mode reads through the readline library when ydb_readline is set. After a MUPIP INTRPT that arrived while a   #
+# line was being typed, the rest of the line used to be echoed by the terminal instead of by readline, or not at all. #
+# Each stage below starts mumps -direct, sends a MUPIP INTRPT while a line is being typed, and checks the exact bytes   #
+# that the process writes to the terminal for the rest of the line.                                                   #
+#---------------------------------------------------------------------------------------------------------------------#
+
+# Run [expect readline_echo_intrpt-ydb1427.exp]
+# Stage 1 : stop the process at the prompt (kill -STOP), type 'write 1+1' and <CR>, send a MUPIP INTRPT and
+#           continue the process (kill -CONT). The typed line is then already waiting to be read when the process
+#           handles the interrupt. Expect the line to be echoed before its output 2
+PASS: the terminal shows exactly the expected bytes
+
+# Stage 2 : send a MUPIP INTRPT at the prompt, then type 'write 1+1' and <CR>. Expect the line to be echoed once,
+#           with no empty line before its output 2
+PASS: the terminal shows exactly the expected bytes
+
+# Stage 3 : run 'write 5', send a MUPIP INTRPT at the next prompt, then type the up arrow key and <CR>. Expect
+#           the recalled line 'write 5' to be displayed before its output 5
+PASS: the terminal shows exactly the expected bytes
+
+# Stage 4 : type 'write 1', send a MUPIP INTRPT, then type '+1' and <CR>. Expect the rest of the line to be
+#           echoed, with no empty line before its output 2
+PASS: the terminal shows exactly the expected bytes
+
+# Stage 5 : run mumps -direct under gdb, stop the process at the start of readline_read_mval(), before the first
+#           prompt, send a MUPIP INTRPT and continue the process. The interrupt then reaches readline_read_mval()
+#           without interrupting the readline library, so nothing is saved and there is no line to resume. Then
+#           type 'write 1+1' and <CR>. Expect the line to be echoed once, with no empty line before its output 2
+PASS: the terminal shows exactly the expected bytes

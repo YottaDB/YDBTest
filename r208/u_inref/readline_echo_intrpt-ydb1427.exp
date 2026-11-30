@@ -1,0 +1,167 @@
+#################################################################
+#								#
+# Copyright (c) 2026 YottaDB LLC and/or its subsidiaries.	#
+# All rights reserved.						#
+#								#
+#	This source code contains the intellectual property	#
+#	of its copyright holder(s), and is made available	#
+#	under a license.  If you do not know the terms of	#
+#	the license, please stop and do not read further.	#
+#								#
+#################################################################
+
+# Each stage starts mumps -direct, sends it a MUPIP INTRPT while a line is being typed at the direct mode prompt, and
+# checks the bytes that the process writes to the terminal for the rest of the line. The spawned session is kept quiet
+# (log_user 0); only the stage descriptions and the PASS/FAIL lines below are written.
+
+set timeout 60
+log_user 0
+
+# Start mumps -direct and wait for its first prompt. Sets the global "pid" to the pid of the process.
+proc start {} {
+	global pid spawn_id
+	spawn $::env(gtm_dist)/mumps -direct
+	set pid [exp_pid]
+	if {$pid < 2} {
+		puts "FAIL: pid $pid is not a process this script started"
+		exit 1
+	}
+	expect {
+		"YDB>" {}
+		timeout { puts "FAIL: no YDB> prompt" ; exit 1 }
+	}
+}
+
+# Send a MUPIP INTRPT to the process (only to a process this script started)
+proc sendintrpt {} {
+	global pid
+	if {$pid < 2} {
+		puts "FAIL: pid $pid is not a process this script started"
+		exit 1
+	}
+	file delete zint.done
+	catch {exec $::env(gtm_dist)/mupip intrpt $pid} msg
+}
+
+# Wait until the $ZINTERRUPT code of the process has created zint.done
+proc waitzint {} {
+	for {set n 0} {(![file exists zint.done]) && ($n < 600)} {incr n} {
+		after 100
+	}
+	if {![file exists zint.done]} {
+		puts "FAIL: \$ZINTERRUPT did not run within 60 seconds of the MUPIP INTRPT"
+	}
+}
+
+# Send a MUPIP INTRPT to the process and wait until the process has handled it
+proc intrpt {} {
+	sendintrpt
+	waitzint
+}
+
+# Check that the bytes written since the last match, up to and including the regular expression "re", match "want"
+# exactly, then end the process
+proc check {re want} {
+	global spawn_id
+	expect {
+		-re $re {
+			if {$expect_out(buffer) == $want} {
+				puts "PASS: the terminal shows exactly the expected bytes"
+			} else {
+				puts "FAIL: the terminal shows [string map {"\r" "\\r" "\n" "\\n" "\033" "\\033"} $expect_out(buffer)]"
+				puts "      expected            [string map {"\r" "\\r" "\n" "\\n" "\033" "\\033"} $want]"
+			}
+		}
+		timeout { puts "FAIL: timed out waiting for the output of the line" }
+	}
+	send "halt\r"
+	expect eof
+	catch {wait}
+}
+
+puts "# Stage 1 : stop the process at the prompt (kill -STOP), type 'write 1+1' and <CR>, send a MUPIP INTRPT and"
+puts "#           continue the process (kill -CONT). The typed line is then already waiting to be read when the process"
+puts "#           handles the interrupt. Expect the line to be echoed before its output 2"
+start
+exec kill -STOP $pid
+send "write 1+1\r"
+after 500
+sendintrpt
+after 500
+exec kill -CONT $pid
+waitzint
+check "2\r\n" "write 1+1\r\n2\r\n"
+puts ""
+
+puts "# Stage 2 : send a MUPIP INTRPT at the prompt, then type 'write 1+1' and <CR>. Expect the line to be echoed once,"
+puts "#           with no empty line before its output 2"
+start
+intrpt
+send "write 1+1\r"
+check "2\r\n" "write 1+1\r\n2\r\n"
+puts ""
+
+puts "# Stage 3 : run 'write 5', send a MUPIP INTRPT at the next prompt, then type the up arrow key and <CR>. Expect"
+puts "#           the recalled line 'write 5' to be displayed before its output 5"
+start
+send "write 5\r"
+expect "YDB>"
+intrpt
+send "\033\[A\r"
+check "\r\n5\r\n" "write 5\r\n5\r\n"
+puts ""
+
+puts "# Stage 4 : type 'write 1', send a MUPIP INTRPT, then type '+1' and <CR>. Expect the rest of the line to be"
+puts "#           echoed, with no empty line before its output 2"
+start
+send "write 1"
+expect "write 1"
+intrpt
+send "+1\r"
+check "2\r\n" "+1\r\n2\r\n"
+puts ""
+
+puts "# Stage 5 : run mumps -direct under gdb, stop the process at the start of readline_read_mval(), before the first"
+puts "#           prompt, send a MUPIP INTRPT and continue the process. The interrupt then reaches readline_read_mval()"
+puts "#           without interrupting the readline library, so nothing is saved and there is no line to resume. Then"
+puts "#           type 'write 1+1' and <CR>. Expect the line to be echoed once, with no empty line before its output 2"
+# gdb passes the SIGUSR1 of the MUPIP INTRPT (and the timer and terminal signals of the process) to the process without
+# stopping. The breakpoint is deleted at its first stop, so the later prompts run without gdb stopping.
+spawn gdb -q -nx -ex "set breakpoint pending on" -ex "set pagination off" -ex "set confirm off" \
+	-ex "handle SIGUSR1 SIGALRM SIGCHLD SIGWINCH SIGCONT nostop noprint pass" -ex "break readline_read_mval" \
+	-ex "run" --args $::env(gtm_dist)/mumps -direct
+expect {
+	-re "Breakpoint 1, .*\\(gdb\\) " {}
+	timeout { puts "FAIL: gdb did not stop at readline_read_mval()" ; exit 1 }
+}
+send "delete\r"
+expect "(gdb) "
+send "info inferiors\r"
+expect {
+	-re "process (\[0-9\]+).*\\(gdb\\) " { set pid $expect_out(1,string) }
+	timeout { puts "FAIL: no pid from gdb" ; exit 1 }
+}
+sendintrpt
+send "continue\r"
+waitzint
+expect {
+	"YDB>" {}
+	timeout { puts "FAIL: no YDB> prompt after the MUPIP INTRPT" ; exit 1 }
+}
+send "write 1+1\r"
+expect {
+	-re "2\r\n" {
+		if {$expect_out(buffer) == "write 1+1\r\n2\r\n"} {
+			puts "PASS: the terminal shows exactly the expected bytes"
+		} else {
+			puts "FAIL: the terminal shows [string map {"\r" "\\r" "\n" "\\n" "\033" "\\033"} $expect_out(buffer)]"
+			puts "      expected            write 1+1\\r\\n2\\r\\n"
+		}
+	}
+	timeout { puts "FAIL: timed out waiting for the output of the line" }
+}
+send "halt\r"
+expect "(gdb) "
+send "quit\r"
+expect eof
+catch {wait}
