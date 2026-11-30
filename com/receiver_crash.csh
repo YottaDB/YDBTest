@@ -147,6 +147,11 @@ else
 		$gtm_tst/com/rem_ftok_sem.csh # arguments $ftok_key
 		# Collecting the IDs of relinkctl shared memory segments from the RCTLDUMP is prohibitive, so clean directly.
 		$MUPIP rundown -relinkctl >>& $KILL_LOG
+	else
+		# The killed processes did not run down the statistics database files and the relinkctl files of the auto-relink
+		# directories that they had open, and the MUPIP RUNDOWN -REGION that NO_IPCRM leaves to the caller does not run
+		# those down either, so run them down here.
+		$gtm_tst/com/rundown_statsdb_relinkctl.csh
 	endif
 endif
 # Automatic unfreeze does not take place in two cases: 1) The passive source server is killed after setting fake ENOSPC flag.

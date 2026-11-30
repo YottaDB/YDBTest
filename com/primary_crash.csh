@@ -166,6 +166,10 @@ else
 		# The private semaphores that JOBbed processes created for gtmhelp.dat are not recorded in any db file header,
 		# so the MUPIP RUNDOWN that NO_IPCRM leaves to the caller does not remove them. Remove them here.
 		$gtm_tst/com/imptp_crash_helpdb_semclean.csh $KILL_LOG "$pidall" no_ipcrm
+		# The killed processes did not run down the statistics database files and the relinkctl files of the auto-relink
+		# directories that they had open, and the MUPIP RUNDOWN -REGION that NO_IPCRM leaves to the caller does not run
+		# those down either, so run them down here.
+		$gtm_tst/com/rundown_statsdb_relinkctl.csh
 	endif
 endif
 # Automatic unfreeze does not take place in two cases: 1) The passive source server is killed after setting fake ENOSPC flag.

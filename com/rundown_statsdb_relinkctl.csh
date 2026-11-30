@@ -30,7 +30,9 @@ else if ($?gtm_statsdir) then
 endif
 # Run down the statistics database files only if they are in the current directory. In a directory that other tests
 # share (for example /tmp), *.gst also matches statistics database files of other tests, which may still be in use.
-if (`realpath $statsdir` != `realpath .`) then
+set curdir = "$PWD"
+set curdir_real = `realpath .`
+if (`realpath $statsdir` != "$curdir_real") then
 	echo "# $statsdir is not the current directory, so no statistics database file is run down"	>>! $outfile
 else
 	set nonomatch
@@ -39,15 +41,28 @@ else
 			echo "# $MUPIP rundown -file $file"		>>! $outfile
 			$MUPIP rundown -file $file			>&! rundown_statsdb_file.outx
 			cat rundown_statsdb_file.outx			>>! $outfile
-			# MUUSERECOV, and with it MUNOTALLSEC, is expected for a journaled database file that is not yet
-			# recovered. Print any other error or warning, so that the test framework finds it in the output of
-			# the subtest.
-			$grep -q MUUSERECOV rundown_statsdb_file.outx
+			# These are expected, each with MUNOTALLSEC :
+			# - MUUSERECOV for a journaled database file that is not yet recovered
+			# - MUUSERLBK for a replication-enabled database file that is not yet rolled back
+			# - "File already open by another process" for a statistics database file that a live process still
+			#   has open (for example a process of the other side of a replication test on the same host, whose
+			#   statistics database files are in this directory too); the last process to close the file runs
+			#   it down
+			# This is expected on its own:
+			# - CRYPTKEYFETCHFAILED for an encrypted database file in another directory (for example a database file of
+			#   the other side of a replication test on the same host). The rundown of a statistics database file also
+			#   runs down its database file, which needs the encryption key, and the encryption configuration of this
+			#   directory has no key for that database file. The rundown still removes the shared memory and the
+			#   semaphore of the statistics database file.
+			# Print any other error or warning, so that the test framework finds it in the output of the subtest.
+			$grep -qE "MUUSERECOV|MUUSERLBK|File already open by another process" rundown_statsdb_file.outx
 			if ($status) then
-				$grep -E -- "-[EW]-" rundown_statsdb_file.outx
+				set expected = '^$'
 			else
-				$grep -E -- "-[EW]-" rundown_statsdb_file.outx | $grep -vE "MUUSERECOV|MUNOTALLSEC"
+				set expected = "MUUSERECOV|MUUSERLBK|MUNOTALLSEC"
 			endif
+			$grep -E -- "-[EW]-" rundown_statsdb_file.outx | $grep -vE "$expected"				\
+				| $tst_awk -v d1="$curdir/" -v d2="$curdir_real/" '{if (/CRYPTKEYFETCHFAILED/ && (0 == index($0, "file " d1)) && (0 == index($0, "file " d2))) next; print}'
 		endif
 	end
 	unset nonomatch
