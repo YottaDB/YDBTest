@@ -1,6 +1,6 @@
 //////////////////////////////////////////////////////////////////
 //								//
-// Copyright (c) 2020 YottaDB LLC and/or its subsidiaries.      //
+// Copyright (c) 2020-2026 YottaDB LLC and/or its subsidiaries.      //
 // All rights reserved.						//
 //								//
 //	This source code contains the intellectual property	//
@@ -28,6 +28,8 @@ func main() {
 	var boolval bool
 	var flt32val float32
 	var flt64val float64
+
+	defer yottadb.Exit() // Without this, the process exits without running down the relinkctl and routine object shared memory
 
 	fmt.Println("**Test we can pass various types of read-only parms either by value or by reference")
 	fmt.Println("* First test integer types first by value then by reference")

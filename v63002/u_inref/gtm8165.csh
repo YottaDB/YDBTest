@@ -52,13 +52,21 @@ foreach arg ($testlist)
 	if (("writeslashtls" == $arg) && ("TRUE" == "$gtm_test_tls")) then
 		# With TLS on, the TLS handshake completes, so this process finishes on its own after its child
 		# (tlschild^gtm8165) does. With TLS off, the child has no TLS configuration and does not answer the
-		# handshake, so the else below kills both.
+		# handshake, so the else below stops both.
 		$gtm_tst/com/wait_for_proc_to_die.csh $pid 300
 	else
-		kill -9 $pid
+		# Stop the process with MUPIP STOP, not kill -9, so the process runs down the databases that the process has
+		# open on its way out. A process killed with kill -9 leaves behind the private semaphore of the read-only help
+		# database (gtmhelp.dat, opened through %PEEKBYNAME), as no database file header records that semaphore.
+		$MUPIP stop $pid >>& mupip_stop.log
+		$gtm_tst/com/wait_for_proc_to_die.csh $pid 300
+		# check_errors.outx and not .out, as check_error_exist.csh prints the expected FORCEDHALT lines
+		$gtm_tst/com/check_error_exist.csh tpnotacid2_$arg.out FORCEDHALT >>&! check_errors.outx
+		if ($status) echo "TEST-E-FORCEDHALT not seen in tpnotacid2_$arg.out"
 		if ( "writeslashwait" != $arg && "opentimeout" != $arg) then
 			set pid2=`cat $arg.txt`
-			kill -9 $pid2
+			$MUPIP stop $pid2 >>& mupip_stop.log
+			$gtm_tst/com/wait_for_proc_to_die.csh $pid2 300
 		endif
 	endif
 	# Sleep included to avoid 1 iteration reading the message from a previous one
@@ -70,4 +78,7 @@ foreach arg ($testlist)
 end
 
 $gtm_tst/com/portno_release.csh	# Release the portno allocated above by portno_acquire.csh
+# The last child stopped above (lockchild^gtm8165, in the locktimeout round) wrote its FORCEDHALT to gtm8165.mje
+$gtm_tst/com/check_error_exist.csh gtm8165.mje FORCEDHALT >>&! check_errors.outx
+if ($status) echo "TEST-E-FORCEDHALT not seen in gtm8165.mje"
 $gtm_tst/com/dbcheck.csh >>& dbcheck.out

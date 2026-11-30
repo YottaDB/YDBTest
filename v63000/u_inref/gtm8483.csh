@@ -4,7 +4,7 @@
 # Copyright (c) 2015-2016 Fidelity National Information		#
 # Services, Inc. and/or its subsidiaries. All rights reserved.	#
 #								#
-# Copyright (c) 2018-2023 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2018-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -46,5 +46,9 @@ setenv gtm_white_box_test_case_number 29
 
 echo "# Make sure a recover goes just fine"
 $MUPIP journal -recover -back -noverify "*"
+
+# The process killed with kill -9 above did not run down the statistics database files or relinkctl files that the
+# process had open (if any)
+$gtm_tst/com/rundown_statsdb_relinkctl.csh
 
 $gtm_tst/com/dbcheck.csh
