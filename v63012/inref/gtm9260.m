@@ -1,6 +1,6 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;								;
-; Copyright (c) 2022 YottaDB LLC and/or its subsidiaries.	;
+; Copyright (c) 2022-2026 YottaDB LLC and/or its subsidiaries.	;
 ; All rights reserved.						;
 ;								;
 ;	This source code contains the intellectual property	;
@@ -16,7 +16,7 @@
 ; lock hashtable shared segment is cleaned up. Prior to gtm9260 (V63012), MUPIP RUNDOWN would leave this segment
 ; and did not clean it up. Note this routine requires $ydb_lockhash_n_bits set to 10 to function correctly.
 gtm9260
-	new stoploop,loop,shmid,shmidfile
+	new stoploop,loop,shmid,shmidfile,pidfile
 	write "Starting gtm9260 - trying to create an MLock hashtable expansion",!
 	set stoploop=0
 	for loop=1:1 do  quit:stoploop
@@ -32,6 +32,11 @@ gtm9260
 	use shmidfile
 	write shmid
 	close shmidfile
+	set pidfile="gtm9260_pid.txt"	; Read by gtm9260.csh to clean up what the kill -9 leaves behind
+	open pidfile:new
+	use pidfile
+	write $job
+	close pidfile
 	write "Completed gtm9260 - segment created (shmid=",shmid,") after ",loop," iterations - terminating via kill -9",!
 	zsystem "kill -9 "_$job
 	hang 9999			; Wait for kill -9 to terminate us and orphan our IPCs.

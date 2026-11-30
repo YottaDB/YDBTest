@@ -1,7 +1,7 @@
 #!/usr/local/bin/tcsh -f
 #################################################################
 #								#
-# Copyright (c) 2022-2023 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2022-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -40,9 +40,9 @@ echo "# Step 2 - verify the shmid created for the lock hashtab extension was pro
 set shmid = `cat ydblckhshshmid.txt`
 set rslt = `$gtm_tst/com/ipcs -m | $tst_awk '{print $2}' | $grep -w $shmid`
 if ("" == "$rslt") then
-    echo "Fail - shmid created for the lock hashtab extension was not orphaned properly"
+	echo "Fail - shmid created for the lock hashtab extension was not orphaned properly"
 else
-    echo "Verified - the shmid created for the lock hashtab extension was properly orphaned and still exists"
+	echo "Verified - the shmid created for the lock hashtab extension was properly orphaned and still exists"
 endif
 $echoline
 echo "# Step 3 - run MUPIP RUNDOWN on the DEFAULT region"
@@ -51,10 +51,15 @@ $echoline
 echo "# Step 4 - verify the shmid created for the lock hashtab extension has been removed"
 set rslt = `$gtm_tst/com/ipcs -m | $tst_awk '{print $2}' | $grep -w $shmid`
 if ("" == "$rslt") then
-    echo "Success - created M Lock shm was removed"
+	echo "Success - created M Lock shm was removed"
 else
-    echo "Fail - we still see the created M Lock shm - was not cleaned up by MUPIP RUNDOWN"
+	echo "Fail - we still see the created M Lock shm - was not cleaned up by MUPIP RUNDOWN"
 endif
 $echoline
+# The killed process also did not run down the statistics database files and the relinkctl files of the auto-relink
+# directories that the process had open, and leaves behind the private semaphore of the read-only help database that
+# %PEEKBYNAME opened. None of that is part of what this test checks, so run those down and remove the semaphore.
+$gtm_tst/com/rundown_statsdb_relinkctl.csh
+$gtm_tst/com/imptp_crash_helpdb_semclean.csh helpdb_semclean.log "`cat gtm9260_pid.txt`" not_imptp
 echo "# Run dbcheck"
 $gtm_tst/com/dbcheck.csh

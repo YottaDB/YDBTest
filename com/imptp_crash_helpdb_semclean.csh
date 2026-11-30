@@ -16,7 +16,9 @@
 # $1 points to the log file to write ipc cleanup messages to
 # $2 holds the list of pids (most of which are expected to be imptp jobbed off processes) that were killed
 #    and that need to be cross checked for orphaned helpdb semaphores and clean those from the system.
-# $3, if "no_ipcrm", the caller killed the processes without removing their IPCs (NO_IPCRM) and runs down the databases
+# $3, if "not_imptp", skips the check below that returns if the caller is not an imptp test. Callers that pass
+#    "not_imptp" must not run "mupip journal -rollback -online" afterwards (see the comment on v62000/gtm8121 below).
+#    If "no_ipcrm", the caller killed the processes without removing their IPCs (NO_IPCRM) and runs down the databases
 #    later. The db file headers are then not read (DSE would attach to the databases and, as the last process to
 #    detach, run them down), and only semaphores that cannot be recorded in a db file header or an instance file are
 #    removed (see below).
@@ -38,7 +40,7 @@ set filepat="impjob*.*mjo*"
 set nonomatch
 set filereal=$filepat
 unset nonomatch
-if ("$filereal" == "$filepat") then
+if (("$filereal" == "$filepat") && ("not_imptp" != "$3")) then
 	# Files of the form *.done do not exist. This is not an imptp test. Just return.
 	exit
 endif
