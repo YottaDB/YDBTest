@@ -53,7 +53,7 @@ BEGIN "Start source and receiver servers and make some updates on source server"
 $MSR START INST1 INST2 RP
 $MSR RUN INST1 '$MUPIP backup -replinstance=mumps.repl.orig' >&! repl_backup.out
 $GTM << GTM_EOF
-        for i=1:1:10 set ^x(i)=i
+	for i=1:1:10 set ^x(i)=i
 	write ^x(i)
 GTM_EOF
 END
@@ -61,6 +61,9 @@ END
 BEGIN "Sync source with receiver server. Stop source server and take copy of database related files"
 $MSR SYNC ALL_LINKS
 $MSR RUN INST1 "$MUPIP replic -source -shut -time=0 >>&! source_shut.out"
+# The cp commands below replace mumps.dat and mumps.repl, so run down any IPCs left for them first (for example with a
+# gtm_db_counter_sem_incr counter overflow), while the files are still the ones that the IPCs belong to.
+$MSR RUN INST1 'set msr_dont_trace ; source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh maxregseqno'
 $MSR RUN INST1 "mkdir new; cp mumps.* new; cp old/* . ; cp mumps.repl.orig mumps.repl"
 $MSR RUN SRC=INST1 RCV=INST2 "cp new/mumps.repl __RCV_DIR__/pri_mumps.repl"
 END
@@ -69,6 +72,7 @@ END
 BEGIN "On sec, stop receiver and passive source server. Take a copy of mumps.repl and replace it with mumps.repl.orig"
 $MSR RUN INST2 "$MUPIP replic -receiv -shut -time=0 >>&! rcvr_shut.out"
 $MSR RUN INST2 "$MUPIP replic -source -shut -time=0 >>&! rcvr_shut.out"
+$MSR RUN INST2 'set msr_dont_trace ; source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh maxregseqno'
 $MSR RUN INST2 "mv mumps.repl mumps.repl.new; cp mumps.repl.orig mumps.repl"
 END
 

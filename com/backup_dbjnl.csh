@@ -4,7 +4,7 @@
 # Copyright (c) 2013-2015 Fidelity National Information		#
 # Services, Inc. and/or its subsidiaries. All rights reserved.	#
 #								#
-# Copyright (c) 2023 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2023-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -51,6 +51,15 @@ endif
 if (! $?dontzip && ("$todo" =~ "*cp*")) then
 	alias ln 'ln \!* |& $grep -v identical'		# AIX and HP-UX gripe if the target is identical to the source
 	set todo = "ln -f"
+endif
+
+if (("$todo" =~ "*mv*") && (("$files" =~ "*dat*") || ("$files" =~ "*repl*"))) then
+	# Run down IPCs that the database or instance files moved below may have left (for example with a
+	# gtm_db_counter_sem_incr counter overflow) while the files still have the names that the global directory and
+	# instance file use. Only when such files are moved: a caller that moves only journal files may need the journal
+	# pool, which the rundown would remove. This is a best effort (the global directory may not match the files
+	# present), so the rundown output goes to a .logx file, which the test framework does not check for errors.
+	source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0 "" leftover_ipc_cleanup_before_rename.logx
 endif
 
 if !(-d $bakdir) mkdir $bakdir

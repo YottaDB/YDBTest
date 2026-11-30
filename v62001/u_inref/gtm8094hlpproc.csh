@@ -4,7 +4,7 @@
 # Copyright (c) 2014-2016 Fidelity National Information		#
 # Services, Inc. and/or its subsidiaries. All rights reserved.	#
 #								#
-# Copyright (c) 2018 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2018-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -42,6 +42,10 @@ $grep YDB-E-HLPPROC receiver1.logx
 $MUPIP replicate -receiver -shut -time=0 >&! shut_receiver1.log
 
 $MUPIP replicate -source -shut -time=0 >&! shut_passive_source_server1.log
+
+# The -instance_create below renames mumps.repl, so run down any IPCs left for it first (for example with a
+# gtm_db_counter_sem_incr counter overflow), while the instance file still has the name that MUPIP RUNDOWN uses.
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0
 
 $MUPIP replicate -instance_create -name=nullreceiver $gtm_test_qdbrundown_parms >&! create_instance2.log
 

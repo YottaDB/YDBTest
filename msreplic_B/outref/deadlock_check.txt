@@ -1,8 +1,8 @@
 ###################################################################
 ## multisite_replic/deadlock_check -- design tests -- Deadlock Check Test
-        --------------------------------------------------------------------------
-               INST1/P         INST2/S1          INST3/S2          INST4/S3
-        --------------------------------------------------------------------------
+	--------------------------------------------------------------------------
+	       INST1/P         INST2/S1          INST3/S2          INST4/S3
+	--------------------------------------------------------------------------
 Step  0:     backup db, journals, instance file
 Step  1:     (P) imptp(5sec)   (S)               (S)               (S)
 Step  2:     sync and shutdown all
@@ -18,7 +18,7 @@ Step 11:     (S)                                                   (P) imptp(5se
 Step 12:     sync and shutdown all
 Step 13:     restore db, jnl, and instance files on INST2/S1, INST3/S2, INST4/S3
 Step 14:     run deadlock_check_actions.csh SRC on INST1/P for INST2/S1, INST3/S2, INST4/S3 concurrently until backlog=0
-             run deadlock_check_actions.csh RCV on INST2/S1, INST3/S2, and INST4/S3 concurrently until backlog=0
+	     run deadlock_check_actions.csh RCV on INST2/S1, INST3/S2, and INST4/S3 concurrently until backlog=0
 
 Note: Since we will wipe out the databases in the end (before the restore), the
 instances which will be secondary until then do not need to receive the data

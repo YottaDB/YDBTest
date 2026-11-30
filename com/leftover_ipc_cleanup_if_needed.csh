@@ -4,7 +4,7 @@
 # Copyright (c) 2016 Fidelity National Information		#
 # Services, Inc. and/or its subsidiaries. All rights reserved.	#
 #								#
-# Copyright (c) 2018 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2018-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -17,6 +17,10 @@
 # $1 - name of caller script. printed in log file for debugging purposes
 # $2 - "" if rundown -reg "*" needs to be done.
 #      if not "", a rundown -file $2 is done.
+# $3 - optional name of the file that gets the rundown output (default leftover_ipc_cleanup_if_needed.out).
+#      Callers whose rundown is only a best effort (the global directory or the database files may not be usable by
+#      the current version, or may no longer exist) pass a .logx name, so the test framework does not report the
+#      errors of such a rundown as test failures.
 #
 source $gtm_tst/com/can_ipcs_be_leftover.csh
 if (! $status) then
@@ -25,6 +29,7 @@ endif
 
 set opts = "-override -cleanjnl"
 set outfile = "leftover_ipc_cleanup_if_needed.out"
+if ("" != "$3") set outfile = "$3"
 echo "# `date` : caller : $1"						>>! $outfile
 if ($2 == "") then
 	if ($?gtm_repl_instance) then

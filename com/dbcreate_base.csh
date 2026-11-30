@@ -41,6 +41,14 @@ unsetenv ydb_app_ensures_isolation # in case it is set on test replay (else ZGBL
 if ($?gtm_test_use_V6_DBs) then
 	echo "gtm_test_use_V6_DBs: $gtm_test_use_V6_DBs" >> v6debug.txt
 	if (1 == $gtm_test_use_V6_DBs) then
+		# The rundown that dbcreate_multi.awk does before renaming existing files runs with the V6 version below, which
+		# cannot read a global directory that the test version has upgraded. So do the same best-effort rundown here
+		# first, with the test version.
+		if ($?gtmgbldir) then
+			if (-e "$gtmgbldir") then
+				source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh dbcreate_base.csh "" leftover_ipc_cleanup_before_rename.logx
+			endif
+		endif
 		# We are requesting a V6 format database - must switch to a previously determined (in do_random_settings.csh)
 		# V6 version.
 		if ($?gtm_chset) then

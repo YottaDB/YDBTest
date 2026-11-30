@@ -55,6 +55,8 @@ $MSR RUN INST3 'setenv gtm_test_jobid 2 ; setenv gtm_test_dbfill "SLOWFILL" ; se
 sleep 1
 
 $MSR STOPRCV INST3 INST4
+# Run down any IPCs left for mumps.repl (for example with a gtm_db_counter_sem_incr counter overflow) before renaming it
+$MSR RUN INST4 'set msr_dont_trace ; source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh instance_recreate'
 $MSR RUN INST4 "mv mumps.repl mumps.repl_bak"
 
 #start receiver with updateresync and and create mumps.repl as it does not exists

@@ -3,6 +3,9 @@
 # Copyright (c) 2006-2016 Fidelity National Information		#
 # Services, Inc. and/or its subsidiaries. All rights reserved.	#
 #								#
+# Copyright (c) 2026 YottaDB LLC and/or its subsidiaries.	#
+# All rights reserved.						#
+#								#
 #	This source code contains the intellectual property	#
 #	of its copyright holder(s), and is made available	#
 #	under a license.  If you do not know the terms of	#
@@ -13,9 +16,9 @@
 $echoline
 cat << EOF
 ## multisite_replic/deadlock_check -- design tests -- Deadlock Check Test
-        --------------------------------------------------------------------------
-               INST1/P         INST2/S1          INST3/S2          INST4/S3
-        --------------------------------------------------------------------------
+	--------------------------------------------------------------------------
+	       INST1/P         INST2/S1          INST3/S2          INST4/S3
+	--------------------------------------------------------------------------
 Step  0:     backup db, journals, instance file
 Step  1:     (P) imptp(5sec)   (S)               (S)               (S)
 Step  2:     sync and shutdown all
@@ -31,7 +34,7 @@ Step 11:     (S)                                                   (P) imptp(5se
 Step 12:     sync and shutdown all
 Step 13:     restore db, jnl, and instance files on INST2/S1, INST3/S2, INST4/S3
 Step 14:     run deadlock_check_actions.csh SRC on INST1/P for INST2/S1, INST3/S2, INST4/S3 concurrently until backlog=0
-             run deadlock_check_actions.csh RCV on INST2/S1, INST3/S2, and INST4/S3 concurrently until backlog=0
+	     run deadlock_check_actions.csh RCV on INST2/S1, INST3/S2, and INST4/S3 concurrently until backlog=0
 
 Note: Since we will wipe out the databases in the end (before the restore), the
 instances which will be secondary until then do not need to receive the data
@@ -87,8 +90,12 @@ $gtm_tst/com/view_instancefiles.csh -printhistory
 
 $echoline
 echo "#  Restore original files (db, jnl, replication instance) on INST2, INST3, and INST4"
+# Run down any IPCs left for the files removed below (for example with a gtm_db_counter_sem_incr counter overflow) first
+$MSR RUN INST2 'set msr_dont_trace ; source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh deadlock_check'
 $MSR RUN INST2 'rm *.dat *.mjl* *.repl; cp -p bak1/* .'
+$MSR RUN INST3 'set msr_dont_trace ; source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh deadlock_check'
 $MSR RUN INST3 'rm *.dat *.mjl* *.repl; cp -p bak1/* .'
+$MSR RUN INST4 'set msr_dont_trace ; source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh deadlock_check'
 $MSR RUN INST4 'rm *.dat *.mjl* *.repl; cp -p bak1/* .'
 
 $echoline

@@ -63,6 +63,10 @@ $gtm_dist/mumps -run stop^gtm9131 2	# parameter 2 indicates stop all jobs starte
 echo
 echo "# Stop INST1 INST2 replication"
 $MSR STOP INST1 INST2
+# Test 2 switches to T2.gld and its dbcreate.csh renames T1.dat and mumps.repl, so nothing would run down IPCs left for
+# the Test 1 files (for example with a gtm_db_counter_sem_incr counter overflow). Run them down here on both instances.
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0
+$MSR RUN INST2 'set msr_dont_trace ; setenv gtmgbldir T1.gld ; source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh statsdb_exclinstfrz'
 echo
 
 echo "### Test 2: STATSDB regions are created with FREEZE_ON_ERROR disabled when INST_FREEZE_ON_ERROR policy is enabled in the base db"

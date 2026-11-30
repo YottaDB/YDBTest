@@ -173,6 +173,9 @@ else
 	echo "# Before YDB#1231 : the same, since there is no KILL in progress to wait for"
 	echo '# Command : $MUPIP integ -reg "*" -online'
 	$MUPIP rundown -region "*" >&! rundown2.out
+	# The process killed in Stage 1 did not run down the statistics database files and the relinkctl files of the
+	# auto-relink directories that the process had open, so run them down now that the process is gone
+	$gtm_tst/com/rundown_statsdb_relinkctl.csh
 	cp mumps_bak.dat mumps.dat
 	set start = `date +%s`
 	$MUPIP integ -reg "*" -online >&! integ_clean.out

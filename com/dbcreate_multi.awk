@@ -3,7 +3,7 @@
 # Copyright (c) 2002-2016 Fidelity National Information		#
 # Services, Inc. and/or its subsidiaries. All rights reserved.	#
 #								#
-# Copyright (c) 2017-2025 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2017-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -132,6 +132,14 @@ END {
       print "set timenow = `date +%H_%M_%S`"
       print "set renamecount = 0 ; set rename = \"$timenow\""
       print "if (-e $gtmgbldir) then"
+      # When the global directory exists (a dbcreate.csh after the first one of the subtest), run down IPCs that the
+      # files about to be renamed below may have left (for example with a gtm_db_counter_sem_incr counter overflow),
+      # while the files still have the names that the global directory and instance file use. On the first
+      # dbcreate.csh of a subtest, nothing is renamed and no rundown is done.
+      # This is a best effort: the existing global directory may be in a format that the version creating the
+      # database cannot read (V6 database creation), or the subtest may have removed the database files. So the
+      # rundown output goes to a .logx file, which the test framework does not check for errors.
+      print "	source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh dbcreate_multi.awk \"\" leftover_ipc_cleanup_before_rename.logx"
       print "	while ( -e ${gtmgbldir}_$rename)"
       print "		@ renamecount++"
       print "		set rename = \"${timenow}_$renamecount\""
