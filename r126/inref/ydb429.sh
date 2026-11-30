@@ -585,6 +585,26 @@ testI() {
 	echo '# Verify that globals set in DEFAULT, YDBOCTO and YDBAIM exist'
 	$ydb_dist/yottadb -run verifyaftercrash^ydb429
 	. $ydb_dist/ydb_env_unset
+	# In a replic test, receiver_crash.csh above kills the update process, which does not run down the statistics
+	# database files (*.gst) that the update process had open, and nothing else runs them down. Run them down before
+	# the files are moved away, so that their shared memory is not left behind. These are the statistics database files
+	# of the database files of the receiver side, which receiver_crash.csh crashed and nothing rolls back. So the
+	# rundown of each of them reports MUUSERLBK (and with it MUNOTALLSEC) for its database file, and its output goes
+	# to .outx files and not .out files. Print any other error or warning, so that the test framework finds it in the
+	# output of the subtest.
+	for gstfile in *.gst; do
+		# *.gst stays as is if there is no .gst file
+		if [ -e "$gstfile" ]; then
+			$ydbDistTmp/mupip rundown -file "$gstfile" > rundown_gst_file.outx 2>&1
+			# rundown_gst_file.outx holds the output of the current rundown only; rundown_gst.outx collects all of them
+			cat rundown_gst_file.outx >> rundown_gst.outx
+			if grep -q MUUSERLBK rundown_gst_file.outx; then
+				grep -E -- "-[EW]-" rundown_gst_file.outx | grep -vE "MUUSERLBK|MUNOTALLSEC"
+			else
+				grep -E -- "-[EW]-" rundown_gst_file.outx
+			fi
+		fi
+	done
 
 	# End of test cleanup code
 	ls -1 > filesB.list # list of files after the test is over
