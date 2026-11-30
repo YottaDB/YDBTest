@@ -43,6 +43,10 @@ YDB>
 %YDB-I-RECORDSTAT, ^dfill:	  Key cnt: 1008  max subsc len: 38  max rec len: 14  max node len: 54
 %YDB-I-RECORDSTAT, ^efill:	  Key cnt: 1008  max subsc len: 38  max rec len: 14  max node len: 54
 %YDB-I-RECORDSTAT, TOTAL:	  Key cnt: 5040  max subsc len: 38  max rec len: 14  max node len: 54
+##SUSPEND_OUTPUT  NON_REPLIC
+Shutting down Passive Source Server and Receiver Server in ##REMOTE_TEST_PATH##
+Shutting down Primary Source Server Server in ##TEST_PATH##
+##ALLOW_OUTPUT  NON_REPLIC
 %YDB-I-DBFILECREATED, Database file ##TEST_PATH##/a.dat created
 %YDB-I-DBFILECREATED, Database file ##TEST_PATH##/load.dat created
 ##SOURCE_PATH##/mupip load extr.zwr -format=zwr
@@ -86,8 +90,6 @@ test
 ##FILTERED##..-...-....  ..:..:.. ZWR
 %YDB-E-LDBINFMT, Unrecognized header for load file
 ##SUSPEND_OUTPUT  NON_REPLIC
-Shutting down Passive Source Server and Receiver Server in ##REMOTE_TEST_PATH##
-Shutting down Primary Source Server Server in ##TEST_PATH##
 ##SOURCE_PATH##/mupip
 ##SOURCE_PATH##/mupip integ -REG *
 No errors detected by integ.

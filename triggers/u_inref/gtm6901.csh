@@ -4,6 +4,9 @@
 # Copyright (c) 2014-2016 Fidelity National Information		#
 # Services, Inc. and/or its subsidiaries. All rights reserved.	#
 #								#
+# Copyright (c) 2026 YottaDB LLC and/or its subsidiaries.	#
+# All rights reserved.						#
+#								#
 #	This source code contains the intellectual property	#
 #	of its copyright holder(s), and is made available	#
 #	under a license.  If you do not know the terms of	#
@@ -64,6 +67,10 @@ echo "#  a) print error messages and not assert fail"
 echo "#  b) print previously loaded M-source when ^x# is concurrently deleted"
 $gtm_exe/mumps -run testreload^trigreload
 
+# Remove leftover ipcs (if any) before the database files are replaced. Pass the database file names, as the global
+# directory that is current at this point (b.gld) maps only one of the two files (b.dat).
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0 b.dat
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0 a.dat
 $gtm_tst/com/backup_dbjnl.csh caseB "*.dat *.gld" mv
 
 echo "# CASE C: having a fresh a.dat after installing triggers in a multi-region db"
@@ -81,6 +88,9 @@ $gtm_exe/mumps -run %XCMD 'w $ztrigger("item","+^A -command=Set -xecute=""write 
 $gtm_exe/mumps -run %XCMD 'w $ztrigger("select","triga")'
 
 echo "# Restored the saved (fresh) a.dat"
+# Remove leftover ipcs (if any) of a.dat before a.dat is replaced. Pass the database file name, as a.dat is the only
+# file that is replaced here.
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0 a.dat
 cp a.dat_save a.dat
 
 echo '# write $ztrigger("select","triga") should not core with GVGETFAIL error, but simply not print anything'

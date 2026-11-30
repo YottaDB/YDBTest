@@ -1,7 +1,7 @@
 #!/usr/local/bin/tcsh -f
 #################################################################
 #                                                               #
-# Copyright (c) 2023 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2023-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.                                          #
 #                                                               #
 #       This source code contains the intellectual property     #
@@ -52,6 +52,7 @@ if ("dbg" == "$tst_image") then
     echo '#'
     echo '# Part 2 of test - starting over with new DB after saving old DB'
     mkdir origdb
+    source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0	# remove leftover ipcs (if any) before the database files are replaced
     mv mumps.dat origdb/
     cp mumps.gld origdb/
     $gtm_dist/mupip create # Recreate DB - empty - no backup ever taken

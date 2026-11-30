@@ -4,7 +4,7 @@
 # Copyright (c) 2009-2015 Fidelity National Information		#
 # Services, Inc. and/or its subsidiaries. All rights reserved.	#
 #								#
-# Copyright (c) 2018-2023 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2018-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -28,6 +28,7 @@ d fill1^myfill("set")
 d fill1^myfill("ver")
 h
 EOF
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0	# remove leftover ipcs (if any) while the password is still set, as mumps.dat is replaced below
 
 echo "--------------------------------------------------------------------------------------------------"
 echo "Try extracting database without gtm_passwd and expect error message"
@@ -85,6 +86,7 @@ source $gtm_tst/com/set_ydb_env_var_random.csh ydb_passwd gtm_passwd $save_gtm_p
 $gtm_tst/com/reset_gpg_agent.csh
 $gtm_tst/com/endtp.csh >>&! imptp.out
 
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0	# remove leftover ipcs (if any) before the database files are replaced
 mv mumps.dat mumps.dat_2
 
 # The below test is to verify how MUPIP EXTRACT on an unencrypted region with password not set behaves when the
@@ -120,6 +122,7 @@ $MUPIP extract -fo=bin -select="a*" ext4.bin
 
 source $gtm_tst/com/set_ydb_env_var_random.csh ydb_passwd gtm_passwd $save_gtm_passwd
 
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0	# remove leftover ipcs (if any) before the database files are replaced
 $gtm_tst/com/backup_dbjnl.csh "back1" "*.dat" mv
 $GDE <<EOF
 ch -s default -noencr

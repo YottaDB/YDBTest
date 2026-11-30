@@ -3,7 +3,7 @@
 #								#
 # Copyright 2013, 2014 Fidelity Information Services, Inc	#
 #								#
-# Copyright (c) 2018 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2018-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -31,6 +31,7 @@ while (3 >= $cnt)
 	# Create fresh databases
 	set bkupdir = "bkup`date +%H%M%S`"
 	if (-f mumps.dat) then
+		source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0	# remove leftover ipcs (if any) before the database files are replaced
 		$gtm_tst/com/backup_dbjnl.csh $bkupdir "*.dat *.mj* mumps_pid.log" mv
 	endif
 	$gtm_tst/com/dbcreate.csh mumps 1
@@ -90,6 +91,7 @@ while (3 >= $cnt)
 	# Create fresh databases
 	set bkupdir = "bkup`date +%H%M%S`"
 	if (-f mumps.dat) then
+		source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0	# remove leftover ipcs (if any) before the database files are replaced
 		$gtm_tst/com/backup_dbjnl.csh $bkupdir "*.dat *.mj* mumps_pid.log" mv
 	endif
 	$gtm_tst/com/dbcreate.csh mumps 1

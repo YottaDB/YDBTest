@@ -4,7 +4,7 @@
 # Copyright (c) 2015-2016 Fidelity National Information		#
 # Services, Inc. and/or its subsidiaries. All rights reserved.	#
 #								#
-# Copyright (c) 2018-2023 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2018-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -48,6 +48,7 @@ endif
 
 echo "# Case 1 : Set gtm_mupjnl_parallel to > 1 and explicitly pass -parallel=1 - Expect -parallel setting to override gtm_mupjnl_parallel"
 echo "# gtm_mupjnl_parallel is set to : GTM_TEST_DEBUGINFO $gtm_mupjnl_parallel"
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0	# remove leftover ipcs (if any) before the database files are replaced
 cp -f ./save/* .
 
 echo "# journal recover"
@@ -89,6 +90,7 @@ c.mjl
 mumps.mjl
 CAT_EOF
 
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0	# remove leftover ipcs (if any) before the database files are replaced
 cp -f ./save/* .
 echo "# Do journal recover with -parallel=n"
 $MUPIP journal -recover -forward "*" -verbose -parallel=$parallel >&! journal_recover_case_2.out

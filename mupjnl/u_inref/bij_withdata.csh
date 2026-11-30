@@ -4,7 +4,7 @@
 # Copyright (c) 2003-2016 Fidelity National Information		#
 # Services, Inc. and/or its subsidiaries. All rights reserved.	#
 #								#
-# Copyright (c) 2023 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2023-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -52,6 +52,7 @@ if ("$eov1" != "$eov2") then
 endif
 echo "---------------------------------------------------------"
 echo "delete database"
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0	# remove leftover ipcs (if any) before the database files are replaced
 rm *.dat
 # JOURNAL EXTRACT is issued when there are no database files in the current directory.
 # JOURNAL EXTRACT might need to read the database file to get the collation information.
@@ -127,6 +128,7 @@ else
 endif
 echo "---------------------------------------------------------"
 echo "Now delete database"
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0	# remove leftover ipcs (if any) before the database files are replaced
 rm *.dat
 $MUPIP create
 echo "make journal file read-only and then run recover"
@@ -142,6 +144,7 @@ $GTM << EOF
 d ^test04
 EOF
 echo "---------------------------------------------------------"
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0	# remove leftover ipcs (if any) before the database files are replaced
 rm *.dat
 # JOURNAL EXTRACT is issued when there are no database files in the current directory.
 # JOURNAL EXTRACT might need to read the database file to get the collation information.
@@ -193,6 +196,7 @@ $MUPIP journal -extract -backward -since=\"$time1\" -before=\"$time1\" mumps.mjl
 echo "---------------------------------------------------------"
 ## add for C9C06-002010 - test plan is not clear
 echo "For TR C9C06-002010"
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0	# remove leftover ipcs (if any) before the database files are replaced
 \rm  *.dat
 chmod 0666 *.mjl*
 \mv *.mjl* ./save

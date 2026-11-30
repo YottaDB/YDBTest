@@ -4,6 +4,9 @@
 # Copyright (c) 2016 Fidelity National Information		#
 # Services, Inc. and/or its subsidiaries. All rights reserved.	#
 #								#
+# Copyright (c) 2026 YottaDB LLC and/or its subsidiaries.	#
+# All rights reserved.						#
+#								#
 #	This source code contains the intellectual property	#
 #	of its copyright holder(s), and is made available	#
 #	under a license.  If you do not know the terms of	#
@@ -25,6 +28,7 @@ echo "# Wait for background extract to finish"
 set extract_pid = `cat bgextr.pid`
 $gtm_tst/com/wait_for_proc_to_die.csh $extract_pid
 $tail -2 ext.zwr
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0	# remove leftover ipcs (if any) before the database files are replaced
 mv mumps.dat mumps.dat.ext
 $gtm_tst/com/dbcreate.csh mumps 1 125 10000
 $MUPIP load ext.zwr >>& mupip_load.out

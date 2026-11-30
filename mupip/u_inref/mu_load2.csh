@@ -3,7 +3,7 @@
 #								#
 #	Copyright 2002, 2015 Fidelity Information Services, Inc	#
 #								#
-# Copyright (c) 2023 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2023-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -65,6 +65,13 @@ endif
 # Load
 #######
 # zwr #
+# The database files created below are not replicated. In a replication run, shut down the replication servers now, as
+# the source server has the current database files open, so the rundown below could not remove their shared memory.
+if ($?test_replic) then
+	$gtm_tst/com/RF_SHUT.csh
+endif
+# Remove leftover ipcs (if any) before the database files are replaced
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0
 \rm -f *.dat
 $MUPIP create |& sort -f
 echo "$MUPIP load extr.zwr -format=zwr"
@@ -74,6 +81,8 @@ if ($status) then
 	exit
 endif
 # go #
+# Remove leftover ipcs (if any) before the database files are replaced
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0
 \rm -f *.dat
 $MUPIP create |& sort -f
 echo "$MUPIP load extr.go -format=go"
@@ -83,6 +92,8 @@ if ($status) then
 	exit
 endif
 # bin #
+# Remove leftover ipcs (if any) before the database files are replaced
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0
 \rm -f *.dat
 $MUPIP create |& sort -f
 echo "$MUPIP load extr.bin -format=bin"
@@ -91,6 +102,8 @@ if ($status) then
 	echo "Previous command failed"
 	exit
 endif
+# Remove leftover ipcs (if any) before the database files are replaced
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0
 \rm -f *.dat
 $MUPIP create |& sort -f
 echo "$MUPIP load -stdin < extr.bin"
@@ -100,6 +113,8 @@ if ($status) then
 	exit
 endif
 ################################
+# Remove leftover ipcs (if any) before the database files are replaced
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0
 \rm -f *.dat
 $MUPIP create |& sort -f
 echo "$MUPIP load extr.zwr -format=bin"
@@ -108,7 +123,12 @@ if ($status == 0 ) then
 	echo "Previous command was supposed to fail"
 	exit
 endif
-$gtm_tst/com/dbcheck.csh
+if ($?test_replic) then
+	# The replication servers were shut down before the first load
+	$gtm_tst/com/dbcheck.csh -noshut
+else
+	$gtm_tst/com/dbcheck.csh
+endif
 
 ################################
 # Load with fake big key count (Test only for DEBUG)
