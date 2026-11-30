@@ -64,6 +64,10 @@ set ftok_id = `$gtm_tst/com/ipcs -a | $grep $ftok_key | $tst_awk '{print $2}'`
 # circulation for the rest of the subtest. Its name must not end in ".dat" because
 # "com/dbcheck_base.csh" counts "*.dat" files to determine the number of regions.
 ln mumps.dat mumps.dat.inode_holder
+# Note the id of the access semaphore of mumps.dat.inode_holder, which the "kill -9" above left behind (see the end of
+# this subtest)
+set access_semid = `$MUPIP ftok mumps.dat.inode_holder |& $tst_awk -F '::' '/inode_holder/ {split($2, a, " "); print a[1]}'`
+echo "access_semid=$access_semid" >& access_semid.out
 cp mumps.dat backup.dat
 mv backup.dat mumps.dat
 $GTM << GTM_EOF
@@ -121,5 +125,18 @@ else
 	echo "Did not remove ftok semaphore $ftok_id : counter is [$ftok_semval]" >> ftok_sem_not_removed.outx
 endif
 END
+
+# Remove the access semaphore of the database file that the killed process had open (no output, so the reference
+# file does not change, unless ipcrm reports an error other than "invalid id", which then fails the subtest).
+# MUPIP RUNDOWN does not remove the access semaphore of a database file whose shared memory is not in sync with the
+# file (DBNAMEMISMATCH, DBIDMISMATCH), as an argumentless MUPIP RUNDOWN removes such a semaphore later. This subtest
+# does not run an argumentless MUPIP RUNDOWN (which would affect other tests running on the system), so remove the
+# semaphore here. The id was noted from the file header before the file was replaced with a copy of backup.dat. The
+# semaphore was created with IPC_PRIVATE and only that file header names the semaphore, so no other process uses the
+# semaphore. Another test running at the same time can remove the semaphore first with an argumentless MUPIP
+# RUNDOWN; ipcrm then reports an "invalid id" error, which is filtered out.
+if (("" != "$access_semid") && ("-1" != "$access_semid")) then
+	$gtm_tst/com/ipcrm -s $access_semid |& $grep -v "invalid id"
+endif
 
 $gtm_tst/com/dbcheck.csh
