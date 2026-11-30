@@ -185,6 +185,7 @@
 # etrap_position_next_line-ydb1425	[nars]	Test $ZPOSITION and ZSHOW "S" in a $ETRAP name the line with the error, not the next line
 # goto_label_naked-ydb1412		[nars]	Test a global reference at a label entered by a local GOTO uses the right node
 # no_textrel_datalimit-ydb1431		[nars]	Test libyottadb.so has no text relocations and YottaDB starts with a small data segment size limit
+# multi_proc_shm_leftover-ydb1426	[nars]	Test a MUPIP JOURNAL -PARALLEL that is killed, or whose worker cannot attach to its extract segment, does not leave shared memory segments that MUPIP RUNDOWN cannot remove
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -363,6 +364,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic goto_missing_label_loca
 setenv subtest_list_non_replic	"$subtest_list_non_replic etrap_position_next_line-ydb1425"
 setenv subtest_list_non_replic	"$subtest_list_non_replic goto_label_naked-ydb1412"
 setenv subtest_list_non_replic	"$subtest_list_non_replic no_textrel_datalimit-ydb1431"
+setenv subtest_list_non_replic	"$subtest_list_non_replic multi_proc_shm_leftover-ydb1426"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic enospc_mupip_stop-ydb1300"
 setenv subtest_list_replic	"$subtest_list_replic tptend_null_jnlpool-ydb1411"
