@@ -393,6 +393,7 @@ $echoline
 ##   STOP INST2
 ##   STOPRCV INST2 INST3
 
+$MSR RUN INST3 "set msr_dont_trace ; source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0"	# remove leftover ipcs (if any) before the database files are replaced
 $MSR RUN INST3 'cp save2/*.dat . ; $MUPIP set $tst_jnl_str -region "*" >&! set_jnl_on.out'
 $MSR RUN INST3 "set msr_dont_trace ; $MUPIP replic -instance_create $supplarg -name=$gtm_test_msr_INSTNAME3 >&! inst_create.out"
 $MSR STARTRCV INST2 INST3 "updateresync=save2/mumps.repl -initialize"

@@ -96,11 +96,13 @@ if ($?INST12_opp_endian) then
 	echo "y" | $MUPIP endiancvt mumps.dat	>>&! mupip_upgrade_endiancvt.txt
 	cd ..
 endif
+$MSR RUN INST2 "set msr_dont_trace ; source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0"	# remove leftover ipcs (if any) before mumps.dat is overwritten
 $MSR RUN SRC=INST1 RCV=INST2 '$gtm_tst/com/cp_remote_file.csh __SRC_DIR__/bak200/mumps.dat _REMOTEINFO___RCV_DIR__/'
 $MSR RUN INST2 'mv mumps.repl mumps.repl_bak ; mv mumps.mjl mumps.mjl_bak  '
 
 # INST2 and INST4 would reside on the same machine and hence the same endian. No need to check again before sending (already endian converted if required)
 # Load the 200 updates on A on R
+$MSR RUN INST4 "set msr_dont_trace ; source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0"	# remove leftover ipcs (if any) before mumps.dat is overwritten
 $MSR RUN SRC=INST1 RCV=INST4 '$gtm_tst/com/cp_remote_file.csh __SRC_DIR__/bak200/mumps.dat _REMOTEINFO___RCV_DIR__/'
 
 # Start A->P with updateresync (after loading 200 updates from A). Should work
@@ -122,6 +124,7 @@ $MSR STOPSRC INST4 INST5
 
 # Q has 100 and R has 200. Starting Q->R should error with secondary ahead of primary
 setenv needupdatersync 1
+$MSR RUN INST4 "set msr_dont_trace ; source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0"	# remove leftover ipcs (if any) before mumps.repl is renamed
 $MSR RUN INST4 'mv mumps.repl mumps.repl_bak'
 $MSR STARTSRC INST3 INST4 RP
 get_msrtime

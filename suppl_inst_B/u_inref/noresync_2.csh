@@ -4,7 +4,7 @@
 # Copyright (c) 2012-2016 Fidelity National Information		#
 # Services, Inc. and/or its subsidiaries. All rights reserved.	#
 #								#
-# Copyright (c) 2018-2024 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2018-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -113,6 +113,7 @@ foreach value (3 1 2)
 	@ newseqno = $seqno[$value] + 5
 	echo "# Database will be rolled back to GTM_TEST_DEBUGINFO $newseqno"
 	$MSR RUN INST1 "mkdir state$value"
+	$MSR RUN INST1 "set msr_dont_trace ; source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0"	# remove leftover ipcs (if any) before the database files are replaced
 	$MSR RUN INST1 'mv *.dat *.mjl* *.repl '"state$value/"		## BYPASSOK backup_dbjnl.csh
 	$MSR RUN INST1 'cp snapshot/* .'
 
