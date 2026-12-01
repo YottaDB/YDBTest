@@ -2,7 +2,7 @@
 #								#
 # Copyright 2002, 2014 Fidelity Information Services, Inc	#
 #								#
-# Copyright (c) 2018-2025 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2018-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -24,23 +24,56 @@ BEGIN {
 	# which in turn fails because the bash shell(default shell) encounters >>&! which is tcsh syntax
 	print "setenv SHELL /usr/local/bin/tcsh"
 	gtm_tst_out = ENVIRON["gtm_tst_out"]
+	distributed = ("test_distributed" in ENVIRON)
+	if (distributed)
+	{	# A distributed run asks the controller for the next test to run and jumps to the block of that test.
+		# The controller picks from the list of tests of this instance (one per line, in submission order).
+		# Each test block ends with a jump back to dist_next. When no test is left, the run jumps to dist_done.
+		distlist = ENVIRON["run_all"] "_distlist"
+		printf "" > distlist
+		print "set controlfile = ${test_distributed}.picked"
+		print "set distlist = ${test_distributed}.list_${short_host}_$$"
+		# An instance that is killed leaves its list on the controller. Remove the lists of this host
+		# whose instance (the process id at the end of the list name) no longer exists.
+		print "set dist_stale = ()"
+		print "foreach dist_old (`$test_distributed_srvr \"ls ${test_distributed}.list_${short_host}_*\" |& $tst_awk '/[.]list_/'`)"
+		print "	set dist_oldpid = `echo $dist_old | $tst_awk -F_ '{print $NF}'`"
+		print "	ps -p $dist_oldpid >& /dev/null"
+		print "	if ($status) set dist_stale = ($dist_stale $dist_old)"
+		print "end"
+		print "if ($#dist_stale) $test_distributed_srvr \"rm -f $dist_stale\""
+		print "$tst_awk '{print $1}' " distlist " | $test_distributed_srvr \"cat >! $distlist\""
+		print "dist_next:"
+		print "set dist_tries = 0"
+		print "dist_retry:"
+		print "set dist_pick = (`$test_distributed_srvr \"$gtm_tst/com/distributed_test_pick.csh picknext $distlist $controlfile $short_host $gtm_tst\"` none none)"
+		print "if (\"NONE\" == \"$dist_pick[1]\") goto dist_done"
+		print "if (\"NEXT\" != \"$dist_pick[1]\") then"
+		print "	# The pick did not happen (for example the ssh to the controller failed). Retry for up to 5 minutes."
+		print "	@ dist_tries++"
+		print "	if (60 < $dist_tries) then"
+		print "		echo `date` TEST-E-DISTRIBUTED, could not pick the next test from the controller, will not run anymore tests"
+		print "		goto dist_done"
+		print "	endif"
+		print "	sleep 5"
+		print "	goto dist_retry"
+		print "endif"
+		print "echo $dist_pick[2] >>! ${run_all}_distran"
+		print "goto dist_$dist_pick[2]"
+	}
       }
 $1 !~ /#/ {testname = $2 "_" $1
+ if (distributed)
+ {
+	print testname, $2 > distlist
+	print "dist_" testname ":"
+ }
  print "unsetenv test_replic"
  print "unsetenv test_gtm_gtcm_one"
  print "setenv tst "  $2
  print "setenv testname " testname
  print "setenv tst_general_dir $tst_dir/" gtm_tst_out "/" testname
  print "setenv tst_working_dir $tst_dir/" gtm_tst_out "/" testname "/tmp"
- print "if ($?test_distributed) then"
- print "	set controlfile = ${test_distributed}.picked"
- print "	set whopicked = `$test_distributed_srvr \"$gtm_tst/com/distributed_test_pick.csh picktest $testname $controlfile $short_host $gtm_tst\"`"
- print "	if (\"$short_host\" != \"$whopicked\") then"
- print "		$gtm_tst/com/write_logs.csh NOTRUN_${test_distributed:t}_${whopicked}"
- print "		set teststat = $status"
- print "		goto end_"testname
- print "	endif"
- print "endif"
  print "setenv tst_num " tst_num++
 # The below will be able to check only primary test output directory.
 # check_space.csh relies on cleanup.csh for various locations (replic, multi-host etc) but cleanup.csh wouldn't be created at this point in time
@@ -99,7 +132,6 @@ $1 !~ /#/ {testname = $2 "_" $1
  print "	# Note down in the file that this test is done"
  print "	$test_distributed_srvr \"$gtm_tst/com/distributed_test_pick.csh donetest $testname $short_host $log_line_stat $donefile $gtm_tst\""
  print "endif"
- print "end_"testname":"
  print "if ($teststat != 0 ) set stat = $teststat"
  print "if ($?test_no_background) then"
  print "  set res=PASSED"
@@ -107,4 +139,13 @@ $1 !~ /#/ {testname = $2 "_" $1
  print "  echo `date` $res $tst"
  print "endif"
  print "cd $tst_dir/" gtm_tst_out
+ if (distributed) print "goto dist_next"
+}
+END {
+	if (distributed)
+	{
+		close(distlist)
+		print "dist_done:"
+		print "$gtm_tst/com/distributed_test_notrun.csh " distlist " ${run_all}_distran $controlfile"
+	}
 }
