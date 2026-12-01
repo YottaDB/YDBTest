@@ -86,7 +86,7 @@ Try 2 : no error
 # Stage act : Run [mupip integ -region DEFAULT]. Expect no integrity errors.
 No errors detected by integ.
 
-##SUSPEND_OUTPUT PRO
+##SUSPEND_OUTPUT PRO ASAN_ENABLED
 # Stage newgvt : The second process has the database open but has not accessed ^X before the change. gdb makes
 # the search of the directory tree fail 3 times in the first root search of ^X in that process, so that the
 # process redoes the root search (gvcst_redo_root_search) in the final retry for a gv_target that has no
@@ -107,4 +107,4 @@ Try 1 : no error
 # Stage newgvt : Run [mupip integ -region DEFAULT]. Expect no integrity errors.
 No errors detected by integ.
 
-##ALLOW_OUTPUT PRO
+##ALLOW_OUTPUT PRO ASAN_ENABLED

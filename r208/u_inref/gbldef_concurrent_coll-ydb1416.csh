@@ -81,8 +81,10 @@ $MUPIP integ -region DEFAULT >& integ_act.out
 $grep -E -- 'No errors|-[EWF]-' integ_act.out
 echo
 
-# Stage newgvt needs gdb to make the root search fail, and gdb needs a Debug build to find the variables used below
-if ("dbg" == "$tst_image") then
+# Stage newgvt needs gdb to make the root search fail, and gdb needs a Debug build to find the variables used below.
+# gdb makes gvcst_search() fail with a "return" command, which leaves the stack frame of gvcst_search() poisoned for
+# ASAN, so a later write to that part of the stack is reported as a stack-buffer-underflow. So skip the stage with ASAN.
+if (("dbg" == "$tst_image") && ! $gtm_test_libyottadb_asan_enabled) then
 	echo '# Stage newgvt : The second process has the database open but has not accessed ^X before the change. gdb makes'
 	echo '# the search of the directory tree fail 3 times in the first root search of ^X in that process, so that the'
 	echo '# process redoes the root search (gvcst_redo_root_search) in the final retry for a gv_target that has no'
