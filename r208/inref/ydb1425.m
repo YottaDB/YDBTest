@@ -56,7 +56,7 @@ list	; write the names of the routines of the table (for the compile command of 
 	;
 run	; call each routine with a $ETRAP, then with a $ZTRAP, and check the M position of the error that the trap records
 	new i,line,name,exp,trap,loc,pos,stk,ok
-	for trap="$ETRAP","$ZTRAP" for i=1:1 set line=$piece($text(routines+i),";;",2) quit:line=""  do
+	for trap="$ETRAP","$ZTRAP" do stage(trap) for i=1:1 set line=$piece($text(routines+i),";;",2) quit:line=""  do
 	. set name=$piece(line,"|",1),exp=$piece(line,"|",2)
 	. kill loc,pos,stk
 	. do call(name,trap)
@@ -73,6 +73,17 @@ run	; call each routine with a $ETRAP, then with a $ZTRAP, and check the M posit
 	. write !
 	quit
 	;
+stage(trap)	; write the heading of the stage of trap, with what the stage did before the fix and what the stage expects
+	if "$ETRAP"=trap do  quit
+	. write "# Stage 1 : call each routine with a $ETRAP",!
+	. write "# Before the fix : $ZPOSITION and ZSHOW ""S"" in the error trap named the next line for dortn, dolab and zgrtn",!
+	. write "#                  (dortn+2^dortn, dolab+2^dolab and zgrtn+2^zgrtn), so those 6 checks failed. $ZSTATUS, and",!
+	. write "#                  the routines dolast, domore, extfn and divzero, were right",!
+	. write "# With the fix   : expect every check to pass",!
+	write "# Stage 2 : call each routine with a $ZTRAP",!
+	write "# Before the fix : every check passed, as a $ZTRAP already named the line with the error",!
+	write "# With the fix   : expect every check to pass",!
+	quit
 call(name,trap)	; call routine name with an error trap (trap is "$ETRAP" or "$ZTRAP")
 	; that records $ZSTATUS, $ZPOSITION and ZSHOW "S"
 	new $etrap,$ztrap,x,rec	; the routines use x

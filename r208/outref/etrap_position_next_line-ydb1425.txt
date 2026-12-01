@@ -15,6 +15,11 @@
 # Command : $gtm_dist/mumps -run gen^ydb1425
 # Command : $gtm_dist/mumps <routines> >& compile.out
 # Command : $gtm_dist/mumps -run run^ydb1425
+# Stage 1 : call each routine with a $ETRAP
+# Before the fix : $ZPOSITION and ZSHOW "S" in the error trap named the next line for dortn, dolab and zgrtn
+#                  (dortn+2^dortn, dolab+2^dolab and zgrtn+2^zgrtn), so those 6 checks failed. $ZSTATUS, and
+#                  the routines dolast, domore, extfn and divzero, were right
+# With the fix   : expect every check to pass
 PASS : $ETRAP : dortn : $ZSTATUS has the position dortn+1^dortn
 PASS : $ETRAP : dortn : $ZPOSITION in the error trap is dortn+1^dortn
 PASS : $ETRAP : dortn : ZSHOW "S" in the error trap starts with dortn+1^dortn ($ZTRAP)
@@ -36,6 +41,9 @@ PASS : $ETRAP : extfn : ZSHOW "S" in the error trap starts with extfn+1^extfn ($
 PASS : $ETRAP : divzero : $ZSTATUS has the position divzero+1^divzero
 PASS : $ETRAP : divzero : $ZPOSITION in the error trap is divzero+1^divzero
 PASS : $ETRAP : divzero : ZSHOW "S" in the error trap starts with divzero+1^divzero ($ZTRAP)
+# Stage 2 : call each routine with a $ZTRAP
+# Before the fix : every check passed, as a $ZTRAP already named the line with the error
+# With the fix   : expect every check to pass
 PASS : $ZTRAP : dortn : $ZSTATUS has the position dortn+1^dortn
 PASS : $ZTRAP : dortn : $ZPOSITION in the error trap is dortn+1^dortn
 PASS : $ZTRAP : dortn : ZSHOW "S" in the error trap starts with dortn+1^dortn ($ZTRAP)
