@@ -408,6 +408,12 @@ BEGIN {
 	else
 		envir[no_options] = "ASAN_DISABLED"
 	#
+	option_names[++no_options] = "gtm_test_coverage_enabled"
+	if ("1" == ENVIRON["gtm_test_coverage_enabled"])
+		envir[no_options] = "COVERAGE_ENABLED"
+	else
+		envir[no_options] = "COVERAGE_DISABLED"
+	#
 	option_names[++no_options] = "clang_major_ver"
 	if (("14" == ENVIRON["clangmajorver"]) || ("15" == ENVIRON["clangmajorver"]))
 		envir[no_options] = "CLANG14_OR_15"

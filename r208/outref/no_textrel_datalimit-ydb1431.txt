@@ -1,0 +1,18 @@
+#-----------------------------------------------------------------------------------------------------------#
+# [YDB#1431] libyottadb.so has no text relocations, so YottaDB starts with a small data segment size limit #
+#-----------------------------------------------------------------------------------------------------------#
+
+# Stage 1 : no .so file in $ydb_dist has text relocations (TEXTREL)
+# Command : readelf -d $ydb_dist/*.so   (look for TEXTREL in the dynamic section of each file)
+PASS : no .so file in $ydb_dist has text relocations (TEXTREL)
+
+##SUSPEND_OUTPUT ASAN_ENABLED COVERAGE_ENABLED
+# Stage 2 : run yottadb with a data segment size limit of the size of the executable segment of libyottadb.so
+#           plus 1 MiB. With text relocations, the load needs that whole segment and the data of the process,
+#           so it fails. Without them, the process needs only its own data, which is less than that limit.
+# Before the fix (aarch64) : %YDB-E-DLLNOOPEN and "cannot make segment writable for relocation"
+# With the fix             : the process writes ok
+# Command : (limit datasize <limit>k; $ydb_dist/yottadb -run ok^ydb1431)
+PASS : yottadb started under the data segment size limit and wrote ok
+
+##ALLOW_OUTPUT ASAN_ENABLED COVERAGE_ENABLED
