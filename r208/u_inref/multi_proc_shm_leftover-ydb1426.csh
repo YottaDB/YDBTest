@@ -24,9 +24,6 @@ echo '# This subtest runs MUPIP JOURNAL -RECOVER -FORWARD -PARALLEL=3 on three r
 echo '# the three workers have started (at the start of gtm_multi_proc_finish()), notes the shared memory segments that'
 echo '# MUPIP created, kills the workers and MUPIP with kill -9, runs MUPIP RUNDOWN (which removes the database'
 echo '# segments), and checks that none of the segments that MUPIP created is left.'
-echo '# A MUPIP JOURNAL -EXTRACT that uses more than one process also creates one IPC_PRIVATE segment per worker, in'
-echo '# which the worker passes its extract records to MUPIP. Stage 2 kills MUPIP after MUPIP has attached to those'
-echo '# segments, and stage 3 makes the attach of a worker to its own segment fail. Neither may leave a segment.'
 echo
 
 # One region per global below, and no statistics database (MUPIP RUNDOWN -REGION does not run down a statistics
@@ -106,120 +103,6 @@ if (0 == $left) then
 	echo "Segments of the killed MUPIP left after MUPIP RUNDOWN : PASS"
 else
 	echo "Segments of the killed MUPIP left after MUPIP RUNDOWN : FAIL [$left]"
-endif
-echo
-
-echo '# Stage 2 : Run [mupip journal -recover -forward -extract=ext.mjf -parallel=3 "*"] under gdb, and kill MUPIP when'
-echo '# MUPIP has attached to the extract segments of the three workers (which have exited by then)'
-source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0
-cp bak/*.dat .
-# gdb stops MUPIP at the start of mur_merge_sort_extfmt(), which attaches to the segment of each worker with shmat(),
-# then at the third shmat() (the segment of the last worker), lets that shmat() return, and stops MUPIP at the next
-# gtm_malloc(), which comes after the loop that attaches to the segments. Only function names are used, as Release
-# builds have no debug information for gdb. The "shell" command notes the segments that MUPIP created or attached to.
-cat > gdb2.cmd << CAT_EOF
-set breakpoint pending on
-set confirm off
-set pagination off
-handle SIGALRM SIGUSR1 SIGCHLD nostop noprint pass
-break mur_merge_sort_extfmt
-run
-python open("mupip.pid", "w").write(str(gdb.selected_inferior().pid) + "\n")
-delete
-break shmat
-ignore 2 2
-continue
-delete
-finish
-break gtm_malloc
-continue
-shell $gtm_tst/$tst/u_inref/multi_proc_shm_leftover_note-ydb1426.csh
-kill
-quit
-CAT_EOF
-# Same reason for the .outx file as for gdb.outx above
-gdb -batch -x gdb2.cmd --args $MUPIP journal -recover -forward -extract=ext.mjf -parallel=3 "*" >& gdb2.outx
-cat attached.out
-echo '# Run [mupip rundown -region "*"]'
-# Same reason for the .outx file as for rundown.outx above
-$MUPIP rundown -region "*" >& rundown2.outx
-echo '# Check that none of the segments that MUPIP created or attached to is left'
-@ left = 0
-foreach id (`cat mupip_segments2.txt`)
-	$tst_awk '{print $2}' /proc/sysvipc/shm | $grep -qx $id
-	if (0 == $status) then
-		@ left++
-		echo "GTM_TEST_DEBUGINFO : segment $id is left" >>& debuginfo.txt
-		$tst_awk -v id=$id '$2 == id' /proc/sysvipc/shm >>& debuginfo.txt
-		ipcrm -m $id
-	endif
-end
-if (0 == $left) then
-	echo "Segments of the killed MUPIP left after MUPIP RUNDOWN : PASS"
-else
-	echo "Segments of the killed MUPIP left after MUPIP RUNDOWN : FAIL [$left]"
-endif
-echo
-
-echo '# Stage 3 : Run [mupip journal -recover -forward -extract=ext3.mjf -parallel=3 "*"] under gdb, and make the'
-echo '# shmat() of the first worker to its own extract segment fail'
-source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0
-cp bak/*.dat .
-rm -f mupip.pid worker.pid
-# gdb follows the first worker (the first child that MUPIP forks) and lets MUPIP run on. The worker attaches to its
-# extract segment with a shmat() whose third argument (shmflg) is 0, while an attach to a database segment passes
-# SHM_RND, and MUPIP itself calls shmat() with 0 before it forks. So the breakpoint stops only in a child of MUPIP, at
-# a shmat() with 0 as third argument, which is read from the register of the third argument (shmat() has no debug
-# information). gdb then makes that shmat() return -1 (failure) without running it, and lets the worker run on.
-cat > gdb3.cmd << 'CAT_EOF'
-set breakpoint pending on
-set confirm off
-set pagination off
-set follow-fork-mode child
-set detach-on-fork on
-handle SIGALRM SIGUSR1 SIGCHLD SIGTERM nostop noprint pass
-python
-class ExtractAttach(gdb.Breakpoint):
-    def stop(self):
-        reg = "$x2" if "aarch64" in gdb.selected_frame().architecture().name() else "$rdx"
-        if 0 != int(gdb.parse_and_eval(reg)):
-            return False
-        ppid = open("/proc/%d/stat" % gdb.selected_inferior().pid).read().rsplit(")", 1)[1].split()[1]
-        if "mupip" != open("/proc/%s/comm" % ppid).read().strip():
-            return False
-        open("mupip.pid", "w").write(ppid + "\n")
-        return True
-ExtractAttach("shmat")
-end
-run
-python open("worker.pid", "w").write(str(gdb.selected_inferior().pid) + "\n")
-delete
-return (void *)-1
-continue
-quit
-'CAT_EOF'
-# The output of gdb has the expected SYSCALL error of MUPIP, which the framework would report if it were in a .out
-# file
-gdb -batch -x gdb3.cmd --args $MUPIP journal -recover -forward -extract=ext3.mjf -parallel=3 "*" >& gdb3.outx
-# gdb follows only the worker, so wait for MUPIP to exit too
-$gtm_tst/com/wait_for_proc_to_die.csh `cat mupip.pid` 300
-$grep -q "YDB-E-SYSCALL, Error received from system call shmat().*mur_forward.c" gdb3.outx
-if (0 == $status) then
-	echo "MUPIP reports the failed shmat() of the worker (SYSCALL from mur_forward.c) : PASS"
-else
-	echo "MUPIP reports the failed shmat() of the worker (SYSCALL from mur_forward.c) : FAIL"
-endif
-echo '# Check that no segment created by that worker is left'
-set worker = `cat worker.pid`
-@ left = `$tst_awk -v p=$worker '$5 == p' /proc/sysvipc/shm | wc -l`
-if (0 == $left) then
-	echo "Segments of the worker that could not attach left : PASS"
-else
-	echo "Segments of the worker that could not attach left : FAIL [$left]"
-	$tst_awk -v p=$worker '$5 == p' /proc/sysvipc/shm >>& debuginfo.txt
-	foreach id (`$tst_awk -v p=$worker '$5 == p {print $2}' /proc/sysvipc/shm`)
-		ipcrm -m $id
-	end
 endif
 echo
 

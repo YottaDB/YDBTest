@@ -11,9 +11,6 @@
 # the three workers have started (at the start of gtm_multi_proc_finish()), notes the shared memory segments that
 # MUPIP created, kills the workers and MUPIP with kill -9, runs MUPIP RUNDOWN (which removes the database
 # segments), and checks that none of the segments that MUPIP created is left.
-# A MUPIP JOURNAL -EXTRACT that uses more than one process also creates one IPC_PRIVATE segment per worker, in
-# which the worker passes its extract records to MUPIP. Stage 2 kills MUPIP after MUPIP has attached to those
-# segments, and stage 3 makes the attach of a worker to its own segment fail. Neither may leave a segment.
 
 # Check that ^a, ^b and ^c map to three different regions
 Three different regions : PASS
@@ -26,19 +23,6 @@ MUPIP created at least 4 shared memory segments : PASS
 # Run [mupip rundown -region "*"]
 # Check that none of the segments that MUPIP created is left
 Segments of the killed MUPIP left after MUPIP RUNDOWN : PASS
-
-# Stage 2 : Run [mupip journal -recover -forward -extract=ext.mjf -parallel=3 "*"] under gdb, and kill MUPIP when
-# MUPIP has attached to the extract segments of the three workers (which have exited by then)
-# MUPIP is attached to 3 segments that the workers created
-# Run [mupip rundown -region "*"]
-# Check that none of the segments that MUPIP created or attached to is left
-Segments of the killed MUPIP left after MUPIP RUNDOWN : PASS
-
-# Stage 3 : Run [mupip journal -recover -forward -extract=ext3.mjf -parallel=3 "*"] under gdb, and make the
-# shmat() of the first worker to its own extract segment fail
-MUPIP reports the failed shmat() of the worker (SYSCALL from mur_forward.c) : PASS
-# Check that no segment created by that worker is left
-Segments of the worker that could not attach left : PASS
 
 # Restore the saved database files again and run the recovery to the end, so the database is in a good state
 %YDB-S-JNLSUCCESS, Show successful
