@@ -15,11 +15,14 @@
 int main(void)
 {
 	int		i, status, done;
-	ydb_buffer_t	variable, subscripts[YDB_MAX_SUBS], data;
+	ydb_buffer_t	variable, subscripts[YDB_MAX_SUBS], data, long_subscript;
 	ydb_string_t	json_input = {0}, json_output = {0};
 	char		errbuf[YDB_MAX_ERRORMSG], *json_large_buffer, *buf_addr;
+	char		long_subscript_buffer[300];	/* Longer than the key size of the region, 256 */
+	char		*json_object_array_keys = "{\"0\": \"zero\", \"1\": \"one\"}";
+	char		*json_object_null_subscript = "{\"\": {\"a\": 2}, \"a\": 1}";
 	char		*json_object = "{\"\": 1.23, \"key\": \"value\", \"anotherKey\": \"anotherValue\", \"empty\": \"\"}";
-	char		*json_array = "[\"Score\", 1.7, \"42\", 3.1, \"7.4\", [1, 2, 3], 0.5, -0.2, \"8.8\", 6, \"5.4\", 42.689803664099244, 1234567890123456789, 1.5e20, 1e47, -0.0, true, false, null, {\"\": \"root\", \"key\": 10}]";
+	char		*json_array = "[\"Score\", 1.7, \"42\", 3.1, \"7.4\", [1, 2, 3], 0.5, -0.2, \"8.8\", 6, \"5.4\", 42.689803664099244, 1234567890123456789, 1.5e20, 1e47, -0.0, true, false, null, [], {}, {\"\": \"root\", \"key\": 10}]";
 	char		*json_object_max_depth = "{\"one\": {\"2\": {\"three\": {\"4\": {\"five\": {\"6\": {\"seven\": {\"8\": {\"nine\": {\"10\": {\"eleven\": {\"12\": {\"thirteen\": {\"14\": {\"fifteen\": {\"16\": {\"seventeen\": {\"18\": {\"nineteen\": {\"20\": {\"twentyone\": {\"22\": {\"twentythree\": {\"24\": {\"twentyfive\": {\"26\": {\"twentyseven\": {\"28\": {\"twentynine\": {\"30\": {\"thirtyone\": \"subscripts for this string.\"}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}";
 	char		*json_object_array_over_max_depth = "{\"1\": [{\"3\": {\"4\": {\"5\": {\"6\": {\"7\": {\"8\": {\"9\": {\"10\": {\"11\": {\"12\": {\"13\": {\"14\": {\"15\": {\"16\": {\"17\": {\"18\": {\"19\": {\"20\": {\"21\": {\"22\": {\"23\": {\"24\": {\"25\": {\"26\": {\"27\": {\"28\": {\"29\": {\"30\": {\"array\": [1, 2, 3]}}}}}}}}}}}}}}}}}}}}}}}}}}}}}]}";
 	char		*json_array_over_max_size = "[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]";
@@ -309,6 +312,37 @@ int main(void)
 	YDB_COPY_LITERAL_TO_BUFFER("^jsonLongValueBuffer", &variable, done);
 	YDB_ASSERT(done);
 	json_input.address = json_long_value_buffer;
+	json_input.length = strlen(json_input.address);
+	status = ydb_decode_st(YDB_NOTTP, NULL, &variable, 0, subscripts, format, &json_input);
+	if (YDB_OK != status)
+	{
+		ydb_zstatus(errbuf, YDB_MAX_ERRORMSG);
+		printf("Error: %s:%d: ydb_decode_st() : %s\n", __FILE__, __LINE__, errbuf);
+		fflush(stdout);
+		/* No goto here because we expect this to fail and the rest of the tests should still run */
+	}
+	printf("# Decode JSON object whose keys are 0 through n - 1 under a subscript too long for the key size of the region\n");
+	fflush(stdout);
+	YDB_COPY_LITERAL_TO_BUFFER("^jsonLongSubscript", &variable, done);
+	YDB_ASSERT(done);
+	memset(long_subscript_buffer, 'x', sizeof(long_subscript_buffer));
+	long_subscript.buf_addr = long_subscript_buffer;
+	long_subscript.len_used = long_subscript.len_alloc = sizeof(long_subscript_buffer);
+	json_input.address = json_object_array_keys;
+	json_input.length = strlen(json_input.address);
+	status = ydb_decode_st(YDB_NOTTP, NULL, &variable, 1, &long_subscript, format, &json_input);
+	if (YDB_OK != status)
+	{
+		ydb_zstatus(errbuf, YDB_MAX_ERRORMSG);
+		printf("Error: %s:%d: ydb_decode_st() : %s\n", __FILE__, __LINE__, errbuf);
+		fflush(stdout);
+		/* No goto here because we expect this to fail and the rest of the tests should still run */
+	}
+	printf("# Decode JSON object with a non-empty object under the key \"\" into a region without null subscripts\n");
+	fflush(stdout);
+	YDB_COPY_LITERAL_TO_BUFFER("^jsonNullSubscript", &variable, done);
+	YDB_ASSERT(done);
+	json_input.address = json_object_null_subscript;
 	json_input.length = strlen(json_input.address);
 	status = ydb_decode_st(YDB_NOTTP, NULL, &variable, 0, subscripts, format, &json_input);
 	if (YDB_OK != status)

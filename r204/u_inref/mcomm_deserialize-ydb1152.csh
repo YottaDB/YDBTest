@@ -200,6 +200,10 @@ echo
 $ydb_dist/yottadb -run T25^ydb1152
 echo
 
+# Run test 26
+$ydb_dist/yottadb -run T26^ydb1152
+echo
+
 which jq >& /dev/null
 if ($status == 1) then
 	echo "ERROR: 'jq' utility not installed. Please install 'jq' before running this test."

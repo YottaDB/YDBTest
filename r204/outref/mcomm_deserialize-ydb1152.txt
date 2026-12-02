@@ -958,10 +958,13 @@ x("a","b","")=5
 y=1
 y(1)="{"""": {"""": {""a"": 1}, ""a"": {"""": 2, ""c"": 6}}, ""a"": {"""": {"""": 3, ""b"": 4}, ""b"": {"""": 5}}}"
 # Run [zydecode z=y]
-# Run [zwrite z]. Expect only three nodes, i.e. `z("a")=3`, `z("a","b")=5`, and `z("a","c")=6`.
-z("a")=3
+# Run [zwrite z]. Expect all six values, each one whose last subscript is null at the node above it, as ZYENCODE writes both a node's value and a null subscript as the key ""
+z("","","a")=1
+z("","a")=2
+z("","a","c")=6
+z("a","")=3
+z("a","","b")=4
 z("a","b")=5
-z("a","c")=6
 
 ### Test 25: ZYDECODE and ZYENCODE convert numbers between M and JSON without losing precision or changing their type
 ## Test 25a: JSON integers that fit in 64 bits and reals in their shortest form come back as the same JSON numbers
@@ -1174,6 +1177,572 @@ o(1)="[""x\""0.10"", 1.7976931348623157e308, 1.5e-7]"
 # Run [zwrite o]
 o=1
 o(1)="[""x\""0.10"", 1.7976931348623157e308, 1.5e-7]"
+
+### Test 26: ZYDECODE and ZYENCODE keep empty JSON objects and arrays, and objects whose keys are 0 through n - 1
+## Test 26a: An empty JSON object or array at the top is stored as $C(0)_"{}" or $C(0)_"[]", and comes back
+# Run [kill ^t]
+# Run [set j=1,j(1)="{}"]
+# Run [zydecode t=j]
+# Run [zwrite t]
+t=$C(0)_"{}"
+# Run [zyencode o=t]
+# Run [zwrite o]
+o=1
+o(1)="{}"
+# Run [zydecode ^t=j]
+# Run [zwrite ^t]
+^t=$C(0)_"{}"
+# Run [kill o zyencode o=^t]
+# Run [zwrite o]
+o=1
+o(1)="{}"
+# Run [kill ^t]
+# Run [set j=1,j(1)="[]"]
+# Run [zydecode t=j]
+# Run [zwrite t]
+t=$C(0)_"[]"
+# Run [zyencode o=t]
+# Run [zwrite o]
+o=1
+o(1)="[]"
+# Run [zydecode ^t=j]
+# Run [zwrite ^t]
+^t=$C(0)_"[]"
+# Run [kill o zyencode o=^t]
+# Run [zwrite o]
+o=1
+o(1)="[]"
+## Test 26b: Empty JSON objects and arrays inside objects and arrays come back
+# Run [kill ^t]
+# Run [set j=1,j(1)="{""a"": {}, ""b"": [], ""c"": [[]], ""d"": [{}]}"]
+# Run [zydecode t=j]
+# Run [zwrite t]
+t("a")=$C(0)_"{}"
+t("b")=$C(0)_"[]"
+t("c",0)=$C(0)_"[]"
+t("d",0)=$C(0)_"{}"
+# Run [zyencode o=t]
+# Run [zwrite o]
+o=1
+o(1)="{""a"": {}, ""b"": [], ""c"": [[]], ""d"": [{}]}"
+# Run [zydecode ^t=j]
+# Run [zwrite ^t]
+^t("a")=$C(0)_"{}"
+^t("b")=$C(0)_"[]"
+^t("c",0)=$C(0)_"[]"
+^t("d",0)=$C(0)_"{}"
+# Run [kill o zyencode o=^t]
+# Run [zwrite o]
+o=1
+o(1)="{""a"": {}, ""b"": [], ""c"": [[]], ""d"": [{}]}"
+# Run [kill ^t]
+# Run [set j=1,j(1)="[[[]], {}, [{}], []]"]
+# Run [zydecode t=j]
+# Run [zwrite t]
+t(0,0)=$C(0)_"[]"
+t(1)=$C(0)_"{}"
+t(2,0)=$C(0)_"{}"
+t(3)=$C(0)_"[]"
+# Run [zyencode o=t]
+# Run [zwrite o]
+o=1
+o(1)="[[[]], {}, [{}], []]"
+# Run [zydecode ^t=j]
+# Run [zwrite ^t]
+^t(0,0)=$C(0)_"[]"
+^t(1)=$C(0)_"{}"
+^t(2,0)=$C(0)_"{}"
+^t(3)=$C(0)_"[]"
+# Run [kill o zyencode o=^t]
+# Run [zwrite o]
+o=1
+o(1)="[[[]], {}, [{}], []]"
+## Test 26c: A JSON object whose keys are 0 through n - 1 is stored with $C(0)_"{}" at its node, so it doesn't come back as an array
+# Run [kill ^t]
+# Run [set j=1,j(1)="{""0"": ""x"", ""1"": ""y""}"]
+# Run [zydecode t=j]
+# Run [zwrite t]
+t=$C(0)_"{}"
+t(0)="x"
+t(1)="y"
+# Run [zyencode o=t]
+# Run [zwrite o]
+o=1
+o(1)="{""0"": ""x"", ""1"": ""y""}"
+# Run [zydecode ^t=j]
+# Run [zwrite ^t]
+^t=$C(0)_"{}"
+^t(0)="x"
+^t(1)="y"
+# Run [kill o zyencode o=^t]
+# Run [zwrite o]
+o=1
+o(1)="{""0"": ""x"", ""1"": ""y""}"
+# Run [kill ^t]
+# Run [set j=1,j(1)="[{""0"": ""a""}, {""0"": {""0"": {}}}]"]
+# Run [zydecode t=j]
+# Run [zwrite t]
+t(0)=$C(0)_"{}"
+t(0,0)="a"
+t(1)=$C(0)_"{}"
+t(1,0)=$C(0)_"{}"
+t(1,0,0)=$C(0)_"{}"
+# Run [zyencode o=t]
+# Run [zwrite o]
+o=1
+o(1)="[{""0"": ""a""}, {""0"": {""0"": {}}}]"
+# Run [zydecode ^t=j]
+# Run [zwrite ^t]
+^t(0)=$C(0)_"{}"
+^t(0,0)="a"
+^t(1)=$C(0)_"{}"
+^t(1,0)=$C(0)_"{}"
+^t(1,0,0)=$C(0)_"{}"
+# Run [kill o zyencode o=^t]
+# Run [zwrite o]
+o=1
+o(1)="[{""0"": ""a""}, {""0"": {""0"": {}}}]"
+# Expect an object whose keys are not 0 through n - 1 to need no $C(0)_"{}"
+# Run [kill ^t]
+# Run [set j=1,j(1)="{""0"": ""a"", ""2"": ""b""}"]
+# Run [zydecode t=j]
+# Run [zwrite t]
+t(0)="a"
+t(2)="b"
+# Run [zyencode o=t]
+# Run [zwrite o]
+o=1
+o(1)="{""0"": ""a"", ""2"": ""b""}"
+# Run [zydecode ^t=j]
+# Run [zwrite ^t]
+^t(0)="a"
+^t(2)="b"
+# Run [kill o zyencode o=^t]
+# Run [zwrite o]
+o=1
+o(1)="{""0"": ""a"", ""2"": ""b""}"
+## Test 26d: An empty JSON object or array under the key "" is stored under a null subscript, so it comes back, also next to keys 0 through n - 1 and as the only key
+# Run [kill ^t]
+# Run [set j=1,j(1)="{"""": {}, ""a"": 1}"]
+# Run [zydecode t=j]
+# Run [zwrite t]
+t("")=$C(0)_"{}"
+t("a")=1
+# Run [zyencode o=t]
+# Run [zwrite o]
+o=1
+o(1)="{"""": {}, ""a"": 1}"
+# Run [zydecode ^t=j]
+# Run [zwrite ^t]
+^t("")=$C(0)_"{}"
+^t("a")=1
+# Run [kill o zyencode o=^t]
+# Run [zwrite o]
+o=1
+o(1)="{"""": {}, ""a"": 1}"
+# Run [kill ^t]
+# Run [set j=1,j(1)="{"""": [], ""0"": 1}"]
+# Run [zydecode t=j]
+# Run [zwrite t]
+t("")=$C(0)_"[]"
+t(0)=1
+# Run [zyencode o=t]
+# Run [zwrite o]
+o=1
+o(1)="{"""": [], ""0"": 1}"
+# Run [zydecode ^t=j]
+# Run [zwrite ^t]
+^t("")=$C(0)_"[]"
+^t(0)=1
+# Run [kill o zyencode o=^t]
+# Run [zwrite o]
+o=1
+o(1)="{"""": [], ""0"": 1}"
+# Run [kill ^t]
+# Run [set j=1,j(1)="{"""": {}, ""0"": 1}"]
+# Run [zydecode t=j]
+# Run [zwrite t]
+t("")=$C(0)_"{}"
+t(0)=1
+# Run [zyencode o=t]
+# Run [zwrite o]
+o=1
+o(1)="{"""": {}, ""0"": 1}"
+# Run [zydecode ^t=j]
+# Run [zwrite ^t]
+^t("")=$C(0)_"{}"
+^t(0)=1
+# Run [kill o zyencode o=^t]
+# Run [zwrite o]
+o=1
+o(1)="{"""": {}, ""0"": 1}"
+# Run [kill ^t]
+# Run [set j=1,j(1)="{"""": {}}"]
+# Run [zydecode t=j]
+# Run [zwrite t]
+t("")=$C(0)_"{}"
+# Run [zyencode o=t]
+# Run [zwrite o]
+o=1
+o(1)="{"""": {}}"
+# Run [zydecode ^t=j]
+# Run [zwrite ^t]
+^t("")=$C(0)_"{}"
+# Run [kill o zyencode o=^t]
+# Run [zwrite o]
+o=1
+o(1)="{"""": {}}"
+# Run [kill ^t]
+# Run [set j=1,j(1)="{""a"": {"""": []}}"]
+# Run [zydecode t=j]
+# Run [zwrite t]
+t("a","")=$C(0)_"[]"
+# Run [zyencode o=t]
+# Run [zwrite o]
+o=1
+o(1)="{""a"": {"""": []}}"
+# Run [zydecode ^t=j]
+# Run [zwrite ^t]
+^t("a","")=$C(0)_"[]"
+# Run [kill o zyencode o=^t]
+# Run [zwrite o]
+o=1
+o(1)="{""a"": {"""": []}}"
+# Expect LVNULLSUBS where null subscripts aren't allowed in local variables, and nothing stored, as the key "" comes first
+# Run [view "NOLVNULLSUBS"]
+# Run [set j=1,j(1)="{"""": {}, ""a"": 1}"]
+# Run [zydecode t=j]
+ZSTATUS=noNullSubs+7^ydb1152,%YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-LVNULLSUBS, Null subscripts not allowed in local variables
+# Run [view "LVNULLSUBS"]
+# Run [write $data(t)]
+0
+## Test 26e: ZYENCODE encodes $C(0)_"{}" and $C(0)_"[]" that an M program sets as {} and [], and at a node with nodes under it encodes neither as the key ""
+# Run [kill x,^x,o]
+# Run [set x=$C(0)_"[]",x(1)=2]
+# Expect an object with no key "", as the subscript under x is not 0 through n - 1
+# Run [zyencode o=x]
+# Run [zwrite o]
+o=1
+o(1)="{""1"": 2}"
+# Run [merge ^x=x]
+# Run [kill o zyencode o=^x]
+# Run [zwrite o]
+o=1
+o(1)="{""1"": 2}"
+# Run [kill x,^x,o]
+# Run [set x=$C(0)_"[]",x(0)=2,x(1)=3]
+# Expect an array, as the subscripts under x are 0 through n - 1
+# Run [zyencode o=x]
+# Run [zwrite o]
+o=1
+o(1)="[2, 3]"
+# Run [merge ^x=x]
+# Run [kill o zyencode o=^x]
+# Run [zwrite o]
+o=1
+o(1)="[2, 3]"
+# Run [kill x,^x,o]
+# Run [set x=$C(0)_"{}",x(5)=1]
+# Expect an object with no key ""
+# Run [zyencode o=x]
+# Run [zwrite o]
+o=1
+o(1)="{""5"": 1}"
+# Run [merge ^x=x]
+# Run [kill o zyencode o=^x]
+# Run [zwrite o]
+o=1
+o(1)="{""5"": 1}"
+# Run [kill x,^x,o]
+# Run [set x(0)=$C(0)_"{}",x(1)=$C(0)_"[]"]
+# Expect a JSON array of an empty object and an empty array
+# Run [zyencode o=x]
+# Run [zwrite o]
+o=1
+o(1)="[{}, []]"
+# Run [merge ^x=x]
+# Run [kill o zyencode o=^x]
+# Run [zwrite o]
+o=1
+o(1)="[{}, []]"
+# Run [kill x,^x,o]
+# Run [set x="{}",x(1)="[]"]
+# Expect the strings "{}" and "[]", which have no NUL prefix
+# Run [zyencode o=x]
+# Run [zwrite o]
+o=1
+o(1)="{"""": ""{}"", ""1"": ""[]""}"
+# Run [merge ^x=x]
+# Run [kill o zyencode o=^x]
+# Run [zwrite o]
+o=1
+o(1)="{"""": ""{}"", ""1"": ""[]""}"
+## Test 26f: A non-empty JSON object or array under the key "" is stored under a null subscript, so it comes back
+# Run [kill ^t]
+# Run [set j=1,j(1)="{""a"": 1, """": {""a"": 2}}"]
+# Run [zydecode t=j]
+# Run [zwrite t]
+t("","a")=2
+t("a")=1
+# Run [zyencode o=t]
+# Run [zwrite o]
+o=1
+o(1)="{"""": {""a"": 2}, ""a"": 1}"
+# Run [zydecode ^t=j]
+# Run [zwrite ^t]
+^t("","a")=2
+^t("a")=1
+# Run [kill o zyencode o=^t]
+# Run [zwrite o]
+o=1
+o(1)="{"""": {""a"": 2}, ""a"": 1}"
+# Run [kill ^t]
+# Run [set j=1,j(1)="{"""": [1, 2]}"]
+# Run [zydecode t=j]
+# Run [zwrite t]
+t("",0)=1
+t("",1)=2
+# Run [zyencode o=t]
+# Run [zwrite o]
+o=1
+o(1)="{"""": [1, 2]}"
+# Run [zydecode ^t=j]
+# Run [zwrite ^t]
+^t("",0)=1
+^t("",1)=2
+# Run [kill o zyencode o=^t]
+# Run [zwrite o]
+o=1
+o(1)="{"""": [1, 2]}"
+# Run [kill ^t]
+# Run [set j=1,j(1)="[{""x"": {"""": {""0"": ""y""}}}]"]
+# Run [zydecode t=j]
+# Run [zwrite t]
+t(0,"x","")=$C(0)_"{}"
+t(0,"x","",0)="y"
+# Run [zyencode o=t]
+# Run [zwrite o]
+o=1
+o(1)="[{""x"": {"""": {""0"": ""y""}}}]"
+# Run [zydecode ^t=j]
+# Run [zwrite ^t]
+^t(0,"x","")=$C(0)_"{}"
+^t(0,"x","",0)="y"
+# Run [kill o zyencode o=^t]
+# Run [zwrite o]
+o=1
+o(1)="[{""x"": {"""": {""0"": ""y""}}}]"
+# Expect LVNULLSUBS where null subscripts aren't allowed in local variables, and nothing stored, as the key "" comes first
+# Run [view "NOLVNULLSUBS"]
+# Run [set j=1,j(1)="{"""": {""a"": 2}, ""a"": 1}"]
+# Run [zydecode t=j]
+ZSTATUS=noNullSubs+7^ydb1152,%YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-LVNULLSUBS, Null subscripts not allowed in local variables
+# Run [view "LVNULLSUBS"]
+# Run [write $data(t)]
+0
+# Expect MAXNRSUBSCRIPTS, and nothing stored, for a non-empty object under the key "" under 31 other keys, as its null subscript would be the 32nd
+# Run [kill ^t]
+# Run [set j=1,j(1)="{""k"": {""k"": {""k"": {""k"": {""k"": {""k"": {""k"": {""k"": {""k"": {""k"": {""k"": {""k"": {""k"": {""k"": {""k"": {""k"": {""k"": {""k"": {""k"": {""k"": {""k"": {""k"": {""k"": {""k"": {""k"": {""k"": {""k"": {""k"": {""k"": {""k"": {""k"": {"""": {""a"": 1}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}"]
+# Run [zydecode t=j]
+ZSTATUS=decodeError+7^ydb1152,%YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-MAXNRSUBSCRIPTS, Maximum number of subscripts exceeded
+# Run [write $data(t)]
+0
+# Run [zydecode ^t=j]
+ZSTATUS=decodeError+11^ydb1152,%YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-MAXNRSUBSCRIPTS, Maximum number of subscripts exceeded
+# Run [write $data(^t)]
+0
+## Test 26g: After ZYDECODE, adding nodes under an empty object or array, or changing the keys of an object whose keys are 0 through n - 1, adds no key "" to what ZYENCODE writes
+# Expect $C(0)_"{}" to keep a node an object, and a node with $C(0)_"[]" to be an array if the subscripts under it are 0 through n - 1 and an object if not
+# Run [kill ^t]
+# Run [set j=1,j(1)="{""0"": ""a"", ""1"": ""b""}"]
+# Run [zydecode t=j]
+# Run [set t("c")=1]
+# Run [zwrite t]
+t=$C(0)_"{}"
+t(0)="a"
+t(1)="b"
+t("c")=1
+# Run [zyencode o=t]
+# Run [zwrite o]
+o=1
+o(1)="{""0"": ""a"", ""1"": ""b"", ""c"": 1}"
+# Run [zydecode ^t=j]
+# Run [set ^t("c")=1]
+# Run [zwrite ^t]
+^t=$C(0)_"{}"
+^t(0)="a"
+^t(1)="b"
+^t("c")=1
+# Run [kill o zyencode o=^t]
+# Run [zwrite o]
+o=1
+o(1)="{""0"": ""a"", ""1"": ""b"", ""c"": 1}"
+# Run [kill ^t]
+# Run [set j=1,j(1)="{""0"": ""a"", ""1"": ""b""}"]
+# Run [zydecode t=j]
+# Run [kill t(0)]
+# Run [zwrite t]
+t=$C(0)_"{}"
+t(1)="b"
+# Run [zyencode o=t]
+# Run [zwrite o]
+o=1
+o(1)="{""1"": ""b""}"
+# Run [zydecode ^t=j]
+# Run [kill ^t(0)]
+# Run [zwrite ^t]
+^t=$C(0)_"{}"
+^t(1)="b"
+# Run [kill o zyencode o=^t]
+# Run [zwrite o]
+o=1
+o(1)="{""1"": ""b""}"
+# Run [kill ^t]
+# Run [set j=1,j(1)="{""items"": {}}"]
+# Run [zydecode t=j]
+# Run [set t("items","a")=1]
+# Run [zwrite t]
+t("items")=$C(0)_"{}"
+t("items","a")=1
+# Run [zyencode o=t]
+# Run [zwrite o]
+o=1
+o(1)="{""items"": {""a"": 1}}"
+# Run [zydecode ^t=j]
+# Run [set ^t("items","a")=1]
+# Run [zwrite ^t]
+^t("items")=$C(0)_"{}"
+^t("items","a")=1
+# Run [kill o zyencode o=^t]
+# Run [zwrite o]
+o=1
+o(1)="{""items"": {""a"": 1}}"
+# Run [kill ^t]
+# Run [set j=1,j(1)="{""items"": {}}"]
+# Run [zydecode t=j]
+# Run [set t("items",0)=1]
+# Run [zwrite t]
+t("items")=$C(0)_"{}"
+t("items",0)=1
+# Run [zyencode o=t]
+# Run [zwrite o]
+o=1
+o(1)="{""items"": {""0"": 1}}"
+# Run [zydecode ^t=j]
+# Run [set ^t("items",0)=1]
+# Run [zwrite ^t]
+^t("items")=$C(0)_"{}"
+^t("items",0)=1
+# Run [kill o zyencode o=^t]
+# Run [zwrite o]
+o=1
+o(1)="{""items"": {""0"": 1}}"
+# Run [kill ^t]
+# Run [set j=1,j(1)="{""list"": []}"]
+# Run [zydecode t=j]
+# Run [set t("list",0)="a"]
+# Run [zwrite t]
+t("list")=$C(0)_"[]"
+t("list",0)="a"
+# Run [zyencode o=t]
+# Run [zwrite o]
+o=1
+o(1)="{""list"": [""a""]}"
+# Run [zydecode ^t=j]
+# Run [set ^t("list",0)="a"]
+# Run [zwrite ^t]
+^t("list")=$C(0)_"[]"
+^t("list",0)="a"
+# Run [kill o zyencode o=^t]
+# Run [zwrite o]
+o=1
+o(1)="{""list"": [""a""]}"
+# Run [kill ^t]
+# Run [set j=1,j(1)="{""list"": []}"]
+# Run [zydecode t=j]
+# Run [set t("list","k")="a"]
+# Run [zwrite t]
+t("list")=$C(0)_"[]"
+t("list","k")="a"
+# Run [zyencode o=t]
+# Run [zwrite o]
+o=1
+o(1)="{""list"": {""k"": ""a""}}"
+# Run [zydecode ^t=j]
+# Run [set ^t("list","k")="a"]
+# Run [zwrite ^t]
+^t("list")=$C(0)_"[]"
+^t("list","k")="a"
+# Run [kill o zyencode o=^t]
+# Run [zwrite o]
+o=1
+o(1)="{""list"": {""k"": ""a""}}"
+# Run [kill ^t]
+# Run [set j=1,j(1)="[{}, []]"]
+# Run [zydecode t=j]
+# Run [set t(0,"a")=1,t(1,0)=2]
+# Run [zwrite t]
+t(0)=$C(0)_"{}"
+t(0,"a")=1
+t(1)=$C(0)_"[]"
+t(1,0)=2
+# Run [zyencode o=t]
+# Run [zwrite o]
+o=1
+o(1)="[{""a"": 1}, [2]]"
+# Run [zydecode ^t=j]
+# Run [set ^t(0,"a")=1,^t(1,0)=2]
+# Run [zwrite ^t]
+^t(0)=$C(0)_"{}"
+^t(0,"a")=1
+^t(1)=$C(0)_"[]"
+^t(1,0)=2
+# Run [kill o zyencode o=^t]
+# Run [zwrite o]
+o=1
+o(1)="[{""a"": 1}, [2]]"
+# Run [kill ^t]
+# Run [set j=1,j(1)="[[]]"]
+# Run [zydecode t=j]
+# Run [set t(0,"k")=1]
+# Run [zwrite t]
+t(0)=$C(0)_"[]"
+t(0,"k")=1
+# Run [zyencode o=t]
+# Run [zwrite o]
+o=1
+o(1)="[{""k"": 1}]"
+# Run [zydecode ^t=j]
+# Run [set ^t(0,"k")=1]
+# Run [zwrite ^t]
+^t(0)=$C(0)_"[]"
+^t(0,"k")=1
+# Run [kill o zyencode o=^t]
+# Run [zwrite o]
+o=1
+o(1)="[{""k"": 1}]"
+# Run [kill ^t]
+# Run [set j=1,j(1)="[]"]
+# Run [zydecode t=j]
+# Run [set t(0)=1,t(1)=2]
+# Run [zwrite t]
+t=$C(0)_"[]"
+t(0)=1
+t(1)=2
+# Run [zyencode o=t]
+# Run [zwrite o]
+o=1
+o(1)="[1, 2]"
+# Run [zydecode ^t=j]
+# Run [set ^t(0)=1,^t(1)=2]
+# Run [zwrite ^t]
+^t=$C(0)_"[]"
+^t(0)=1
+^t(1)=2
+# Run [kill o zyencode o=^t]
+# Run [zwrite o]
+o=1
+o(1)="[1, 2]"
 
 # Check all ZYENCODE JSON output files for valid JSON
 PASS: T4a.json contains valid JSON

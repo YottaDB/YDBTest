@@ -1220,7 +1220,7 @@ T24 ;
 
 	write "# Run [zydecode z=y]",!
 	zydecode z=y
-	write "# Run [zwrite z]. Expect only three nodes, i.e. `z(""a"")=3`, `z(""a"",""b"")=5`, and `z(""a"",""c"")=6`.",!
+	write "# Run [zwrite z]. Expect all six values, each one whose last subscript is null at the node above it, as ZYENCODE writes both a node's value and a null subscript as the key """"",!
 	zwrite z
 
 	quit
@@ -1313,6 +1313,134 @@ T25 ;
 	write "## Test 25h: A real that needs 17 digits makes ZYENCODE write each real with the fewest digits it needs, which leaves JSON strings as they are",!
 	write "# Expect the string, with 0.10 after an escaped quote, to come back unchanged, and 1.5e-7 to come back with no leading zero in its exponent",!
 	do roundTrip^ydb1152("[""x\""0.10"", 1.7976931348623157e308, 1.5e-7]")
+
+	quit
+
+T26 ;
+	write "### Test 26: ZYDECODE and ZYENCODE keep empty JSON objects and arrays, and objects whose keys are 0 through n - 1",!
+	set $etrap="set $ecode="""" do incrtrap^incrtrap"	; Needed to transfer control to next M line after error (instead of stopping execution)
+	write "## Test 26a: An empty JSON object or array at the top is stored as $C(0)_""{}"" or $C(0)_""[]"", and comes back",!
+	do roundTrip^ydb1152("{}")
+	do roundTrip^ydb1152("[]")
+	write "## Test 26b: Empty JSON objects and arrays inside objects and arrays come back",!
+	do roundTrip^ydb1152("{""a"": {}, ""b"": [], ""c"": [[]], ""d"": [{}]}")
+	do roundTrip^ydb1152("[[[]], {}, [{}], []]")
+	write "## Test 26c: A JSON object whose keys are 0 through n - 1 is stored with $C(0)_""{}"" at its node, so it doesn't come back as an array",!
+	do roundTrip^ydb1152("{""0"": ""x"", ""1"": ""y""}")
+	do roundTrip^ydb1152("[{""0"": ""a""}, {""0"": {""0"": {}}}]")
+	write "# Expect an object whose keys are not 0 through n - 1 to need no $C(0)_""{}""",!
+	do roundTrip^ydb1152("{""0"": ""a"", ""2"": ""b""}")
+	write "## Test 26d: An empty JSON object or array under the key """" is stored under a null subscript, so it comes back, also next to keys 0 through n - 1 and as the only key",!
+	do roundTrip^ydb1152("{"""": {}, ""a"": 1}")
+	do roundTrip^ydb1152("{"""": [], ""0"": 1}")
+	do roundTrip^ydb1152("{"""": {}, ""0"": 1}")
+	do roundTrip^ydb1152("{"""": {}}")
+	do roundTrip^ydb1152("{""a"": {"""": []}}")
+	write "# Expect LVNULLSUBS where null subscripts aren't allowed in local variables, and nothing stored, as the key """" comes first",!
+	do noNullSubs^ydb1152("{"""": {}, ""a"": 1}")
+	write "## Test 26e: ZYENCODE encodes $C(0)_""{}"" and $C(0)_""[]"" that an M program sets as {} and [], and at a node with nodes under it encodes neither as the key """"",!
+	write "# Run [kill x,^x,o]",!
+	kill x,^x,o
+	write "# Run [set x=$C(0)_""[]"",x(1)=2]",!
+	set x=$C(0)_"[]",x(1)=2
+	write "# Expect an object with no key """", as the subscript under x is not 0 through n - 1",!
+	write "# Run [zyencode o=x]",!
+	zyencode o=x
+	write "# Run [zwrite o]",!
+	zwrite o
+	write "# Run [merge ^x=x]",!
+	merge ^x=x
+	write "# Run [kill o zyencode o=^x]",!
+	kill o
+	zyencode o=^x
+	write "# Run [zwrite o]",!
+	zwrite o
+	write "# Run [kill x,^x,o]",!
+	kill x,^x,o
+	write "# Run [set x=$C(0)_""[]"",x(0)=2,x(1)=3]",!
+	set x=$C(0)_"[]",x(0)=2,x(1)=3
+	write "# Expect an array, as the subscripts under x are 0 through n - 1",!
+	write "# Run [zyencode o=x]",!
+	zyencode o=x
+	write "# Run [zwrite o]",!
+	zwrite o
+	write "# Run [merge ^x=x]",!
+	merge ^x=x
+	write "# Run [kill o zyencode o=^x]",!
+	kill o
+	zyencode o=^x
+	write "# Run [zwrite o]",!
+	zwrite o
+	write "# Run [kill x,^x,o]",!
+	kill x,^x,o
+	write "# Run [set x=$C(0)_""{}"",x(5)=1]",!
+	set x=$C(0)_"{}",x(5)=1
+	write "# Expect an object with no key """"",!
+	write "# Run [zyencode o=x]",!
+	zyencode o=x
+	write "# Run [zwrite o]",!
+	zwrite o
+	write "# Run [merge ^x=x]",!
+	merge ^x=x
+	write "# Run [kill o zyencode o=^x]",!
+	kill o
+	zyencode o=^x
+	write "# Run [zwrite o]",!
+	zwrite o
+	write "# Run [kill x,^x,o]",!
+	kill x,^x,o
+	write "# Run [set x(0)=$C(0)_""{}"",x(1)=$C(0)_""[]""]",!
+	set x(0)=$C(0)_"{}",x(1)=$C(0)_"[]"
+	write "# Expect a JSON array of an empty object and an empty array",!
+	write "# Run [zyencode o=x]",!
+	zyencode o=x
+	write "# Run [zwrite o]",!
+	zwrite o
+	write "# Run [merge ^x=x]",!
+	merge ^x=x
+	write "# Run [kill o zyencode o=^x]",!
+	kill o
+	zyencode o=^x
+	write "# Run [zwrite o]",!
+	zwrite o
+	write "# Run [kill x,^x,o]",!
+	kill x,^x,o
+	write "# Run [set x=""{}"",x(1)=""[]""]",!
+	set x="{}",x(1)="[]"
+	write "# Expect the strings ""{}"" and ""[]"", which have no NUL prefix",!
+	write "# Run [zyencode o=x]",!
+	zyencode o=x
+	write "# Run [zwrite o]",!
+	zwrite o
+	write "# Run [merge ^x=x]",!
+	merge ^x=x
+	write "# Run [kill o zyencode o=^x]",!
+	kill o
+	zyencode o=^x
+	write "# Run [zwrite o]",!
+	zwrite o
+	write "## Test 26f: A non-empty JSON object or array under the key """" is stored under a null subscript, so it comes back",!
+	do roundTrip^ydb1152("{""a"": 1, """": {""a"": 2}}")
+	do roundTrip^ydb1152("{"""": [1, 2]}")
+	do roundTrip^ydb1152("[{""x"": {"""": {""0"": ""y""}}}]")
+	write "# Expect LVNULLSUBS where null subscripts aren't allowed in local variables, and nothing stored, as the key """" comes first",!
+	do noNullSubs^ydb1152("{"""": {""a"": 2}, ""a"": 1}")
+	write "# Expect MAXNRSUBSCRIPTS, and nothing stored, for a non-empty object under the key """" under 31 other keys, as its null subscript would be the 32nd",!
+	new i,json
+	set json="{"""": {""a"": 1}}"
+	for i=1:1:31 set json="{""k"": "_json_"}"
+	do decodeError^ydb1152(json)
+	write "## Test 26g: After ZYDECODE, adding nodes under an empty object or array, or changing the keys of an object whose keys are 0 through n - 1, adds no key """" to what ZYENCODE writes",!
+	write "# Expect $C(0)_""{}"" to keep a node an object, and a node with $C(0)_""[]"" to be an array if the subscripts under it are 0 through n - 1 and an object if not",!
+	do editTrip^ydb1152("{""0"": ""a"", ""1"": ""b""}","set t(""c"")=1","set ^t(""c"")=1")
+	do editTrip^ydb1152("{""0"": ""a"", ""1"": ""b""}","kill t(0)","kill ^t(0)")
+	do editTrip^ydb1152("{""items"": {}}","set t(""items"",""a"")=1","set ^t(""items"",""a"")=1")
+	do editTrip^ydb1152("{""items"": {}}","set t(""items"",0)=1","set ^t(""items"",0)=1")
+	do editTrip^ydb1152("{""list"": []}","set t(""list"",0)=""a""","set ^t(""list"",0)=""a""")
+	do editTrip^ydb1152("{""list"": []}","set t(""list"",""k"")=""a""","set ^t(""list"",""k"")=""a""")
+	do editTrip^ydb1152("[{}, []]","set t(0,""a"")=1,t(1,0)=2","set ^t(0,""a"")=1,^t(1,0)=2")
+	do editTrip^ydb1152("[[]]","set t(0,""k"")=1","set ^t(0,""k"")=1")
+	do editTrip^ydb1152("[]","set t(0)=1,t(1)=2","set ^t(0)=1,^t(1)=2")
 
 	quit
 
@@ -1614,6 +1742,68 @@ roundTrip(json) ; ZYDECODE a JSON string into a local and a global variable and 
 	zwrite o
 	write "# Run [zydecode ^t=j]",!
 	zydecode ^t=j
+	write "# Run [zwrite ^t]",!
+	zwrite ^t
+	write "# Run [kill o zyencode o=^t]",!
+	kill o
+	zyencode o=^t
+	write "# Run [zwrite o]",!
+	zwrite o
+
+	quit
+
+decodeError(json) ; ZYDECODE a JSON string that ZYDECODE rejects into a local and a global variable and show that nothing was stored.
+	new j,t
+	write "# Run [kill ^t]",!
+	kill ^t
+	write "# Run [set j=1,j(1)="_$zwrite(json)_"]",!
+	set j=1,j(1)=json
+	write "# Run [zydecode t=j]",!
+	zydecode t=j
+	write "# Run [write $data(t)]",!
+	write $data(t),!
+	write "# Run [zydecode ^t=j]",!
+	zydecode ^t=j
+	write "# Run [write $data(^t)]",!
+	write $data(^t),!
+
+	quit
+
+noNullSubs(json) ; ZYDECODE a JSON string into a local variable while null subscripts aren't allowed in local variables.
+	new j,t
+	write "# Run [view ""NOLVNULLSUBS""]",!
+	view "NOLVNULLSUBS"
+	write "# Run [set j=1,j(1)="_$zwrite(json)_"]",!
+	set j=1,j(1)=json
+	write "# Run [zydecode t=j]",!
+	zydecode t=j
+	write "# Run [view ""LVNULLSUBS""]",!
+	view "LVNULLSUBS"
+	write "# Run [write $data(t)]",!
+	write $data(t),!
+
+	quit
+
+editTrip(json,ledit,gedit) ; ZYDECODE a JSON string into a local and a global variable, change each with the M code in ledit or gedit, and ZYENCODE each back to JSON.
+	new j,o,t
+	write "# Run [kill ^t]",!
+	kill ^t
+	write "# Run [set j=1,j(1)="_$zwrite(json)_"]",!
+	set j=1,j(1)=json
+	write "# Run [zydecode t=j]",!
+	zydecode t=j
+	write "# Run ["_ledit_"]",!
+	xecute ledit
+	write "# Run [zwrite t]",!
+	zwrite t
+	write "# Run [zyencode o=t]",!
+	zyencode o=t
+	write "# Run [zwrite o]",!
+	zwrite o
+	write "# Run [zydecode ^t=j]",!
+	zydecode ^t=j
+	write "# Run ["_gedit_"]",!
+	xecute gedit
 	write "# Run [zwrite ^t]",!
 	zwrite ^t
 	write "# Run [kill o zyencode o=^t]",!

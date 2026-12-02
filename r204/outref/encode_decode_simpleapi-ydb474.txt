@@ -53,7 +53,7 @@ Test both the SimpleAPI and SimpleThreadAPI versions of encode and decode
 # Encode JSON object
 {"": 1.23, "anotherKey": "anotherValue", "empty": "", "key": "value"}
 # Encode JSON array
-["Score", 1.7, "42", 3.1, "7.4", [1, 2, 3], 0.5, -0.2, "8.8", 6, "5.4", 42.689803664099244, 1234567890123456789, 1.5e20, 1e47, -0.0, true, false, null, {"": "root", "key": 10}]
+["Score", 1.7, "42", 3.1, "7.4", [1, 2, 3], 0.5, -0.2, "8.8", 6, "5.4", 42.689803664099244, 1234567890123456789, 1.5e20, 1e47, -0.0, true, false, null, [], {}, {"": "root", "key": 10}]
 # Encode JSON array with len_alloc < len_used for at least 1 subscript in subsarray
 ##TEST_AWKError: ydb474_s.c:[0-9]*: ydb_encode_s\(\) : 151027770,\(SimpleAPI\),%YDB-E-PARAMINVALID, len_alloc < len_used for at least 1 subscript in subsarray parameter specified in ydb_encode_s\(\) call
 # Encode JSON array with len_used is non-zero and buf_addr is NULL for at least 1 subscript in subsarray
@@ -120,6 +120,10 @@ Test both the SimpleAPI and SimpleThreadAPI versions of encode and decode
 ##TEST_AWKError: ydb474_st.c:[0-9]*: ydb_decode_st\(\) : 150372986,\(SimpleThreadAPI\),%YDB-E-GVSUBOFLOW, The combined length of subscripts \(278\) is greater than maximum \(256\) for region: DEFAULT,%YDB-I-GVIS, 		Global variable: \^jsonLongKeyBuffer\("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"\)
 # Decode long value JSON from a string
 ##TEST_AWKError: ydb474_st.c:[0-9]*: ydb_decode_st\(\) : 150373602,\(SimpleThreadAPI\),%YDB-E-REC2BIG, Record size \(257\) is greater than maximum \(256\) for region: DEFAULT,%YDB-I-GVIS, 		Global variable: \^jsonLongValueBuffer\("x"\)
+# Decode JSON object whose keys are 0 through n - 1 under a subscript too long for the key size of the region
+##TEST_AWKError: ydb474_st.c:[0-9]*: ydb_decode_st\(\) : 150372986,\(SimpleThreadAPI\),%YDB-E-GVSUBOFLOW, The combined length of subscripts \(321\) is greater than maximum \(256\) for region: DEFAULT,%YDB-I-GVIS, 		Global variable: \^jsonLongSubscript\("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"\)
+# Decode JSON object with a non-empty object under the key "" into a region without null subscripts
+##TEST_AWKError: ydb474_st.c:[0-9]*: ydb_decode_st\(\) : 150373498,\(SimpleThreadAPI\),%YDB-E-NULSUBSC, Access or update failed because Null subscripts are not allowed for database file: ##TEST_PATH##/mumps.dat,%YDB-I-GVIS, 		Global variable: \^jsonNullSubscript\("","a"\)
 
 ### Test encodes of M global arrays in to JSON data in ydb_encode_st() ###
 ## Encode the previously decoded strings into JSON ##
@@ -136,7 +140,7 @@ Test both the SimpleAPI and SimpleThreadAPI versions of encode and decode
 # Encode JSON object
 {"": 1.23, "anotherKey": "anotherValue", "empty": "", "key": "value"}
 # Encode JSON array
-["Score", 1.7, "42", 3.1, "7.4", [1, 2, 3], 0.5, -0.2, "8.8", 6, "5.4", 42.689803664099244, 1234567890123456789, 1.5e20, 1e47, -0.0, true, false, null, {"": "root", "key": 10}]
+["Score", 1.7, "42", 3.1, "7.4", [1, 2, 3], 0.5, -0.2, "8.8", 6, "5.4", 42.689803664099244, 1234567890123456789, 1.5e20, 1e47, -0.0, true, false, null, [], {}, {"": "root", "key": 10}]
 # Encode JSON array with len_alloc < len_used for at least 1 subscript in subsarray
 ##TEST_AWKError: ydb474_st.c:[0-9]*: ydb_encode_st\(\) : 151027770,\(SimpleThreadAPI\),%YDB-E-PARAMINVALID, len_alloc < len_used for at least 1 subscript in subsarray parameter specified in ydb_encode_st\(\) call
 # Encode JSON array with len_used is non-zero and buf_addr is NULL for at least 1 subscript in subsarray
