@@ -213,36 +213,36 @@ T1 ;
 	zydecode ^marray=json
 	write !
 
-	write "### Test 1b: Canonical integers that are larger than the default precision in ZYENCODE, properly truncate their precision to match in ZYDECODE",!
+	write "### Test 1b: Integers with more than 16 digits keep all their digits in ZYDECODE",!
 	write "# Run [set json(1)=""[12345678901234567]""]",!
 	set json(1)="[12345678901234567]"
 	write "# Run [zydecode marray=json]",!
 	zydecode marray=json
-	write "# Expect number in marray(0) to be 1234567890123456",!
+	write "# Expect number in marray(0) to be 12345678901234567",!
 	write "# Run [write marray(0)]",!
 	write marray(0),!
 	write "# Run [set json(1)=""[-12345678901234567]""]",!
 	set json(1)="[-12345678901234567]"
 	write "# Run [zydecode marray=json]",!
 	zydecode marray=json
-	write "# Expect number in marray(0) to be -1234567890123456",!
+	write "# Expect number in marray(0) to be -12345678901234567",!
 	write "# Run [write marray(0)]",!
 	write marray(0),!
 	write !
 
-	write "### Test 1c: Canonical reals that are larger than the default precision in ZYENCODE, properly truncate their precision to match in ZYDECODE",!
+	write "### Test 1c: Reals that need more than 15 significant digits keep all of them in ZYDECODE",!
 	write "# Run [set json(1)=""[123.45678901234567]""]",!
 	set json(1)="[123.45678901234567]"
 	write "# Run [zydecode marray=json]",!
 	zydecode marray=json
-	write "# Expect number in marray(0) to be 123.456789012346",!
+	write "# Expect number in marray(0) to be 123.45678901234567",!
 	write "# Run [write marray(0)]",!
 	write marray(0),!
 	write "# Run [set json(1)=""[-123456.78901234567]""]",!
 	set json(1)="[-123456.78901234567]"
 	write "# Run [zydecode marray=json]",!
 	zydecode marray=json
-	write "# Expect number in marray(0) to be -123456.789012346",!
+	write "# Expect number in marray(0) to be -123456.78901234567",!
 	write "# Run [write marray(0)]",!
 	write marray(0),!
 	write "# Run [kill json]",!
@@ -1015,14 +1015,14 @@ T18 ;
 	zyencode j=m
 	write "# Run [zwrite j]",!
 	zwrite j
-	write "## Test 18e: Encoding M strings of digits that either break canonical form or are too long for it",!
+	write "## Test 18e: Encoding M strings of digits that break canonical form as JSON strings, and canonical numbers of 18 digits as JSON numbers",!
 	write "# Run [kill j,m]",!
 	kill j,m
 	write "# Run [set m(0)=-123456789012345678,m(1)=""-"",m(2)=""01"",m(3)=""-01"",m(4)=-1.234567890123456789,m(5)=""-."",m(6)=""01.5""]",!
 	write "# Run [set m(7)=""-01.5"",m(8)=""1.2.3"",m(9)=""1.0""]",!
 	set m(0)=-123456789012345678,m(1)="-",m(2)="01",m(3)="-01",m(4)=-1.234567890123456789,m(5)="-.",m(6)="01.5"
 	set m(7)="-01.5",m(8)="1.2.3",m(9)="1.0"
-	write "# Expect no error",!
+	write "# Expect no error, m(0) to be encoded exactly, and m(4), which M stores as -1.23456789012345678, to be encoded as the nearest double",!
 	write "# Run [zyencode j=m]",!
 	zyencode j=m
 	write "# Run [zwrite j]",!
@@ -1222,6 +1222,97 @@ T24 ;
 	zydecode z=y
 	write "# Run [zwrite z]. Expect only three nodes, i.e. `z(""a"")=3`, `z(""a"",""b"")=5`, and `z(""a"",""c"")=6`.",!
 	zwrite z
+
+	quit
+
+T25 ;
+	write "### Test 25: ZYDECODE and ZYENCODE convert numbers between M and JSON without losing precision or changing their type",!
+	set $etrap="set $ecode="""" do incrtrap^incrtrap"	; Needed to transfer control to next M line after error (instead of stopping execution)
+	write "## Test 25a: JSON integers that fit in 64 bits and reals in their shortest form come back as the same JSON numbers",!
+	write "# Expect integers of more than 18 digits to be stored after a NUL prefix, and 1.5e20 to be stored as an M number",!
+	do roundTrip^ydb1152("[42.689803664099244, 1234567890123456789, 12345678901234567, 9223372036854775807, -1234567890123456789, 1.5e20, 0.1]")
+	write "# Expect the 18-digit integers, the most M numbers hold, to be stored as M numbers, and the smallest 64-bit integer after a NUL prefix",!
+	do roundTrip^ydb1152("[123456789012345678, -123456789012345678, -9223372036854775808]")
+	write "## Test 25b: JSON numbers outside the range of M, and -0.0, are stored after a NUL prefix, and come back as the same JSON numbers",!
+	write "# Expect 1e46 and 1e-43, the largest and smallest powers of 10 in the range of M, to be stored as M numbers, and the others after a NUL prefix",!
+	do roundTrip^ydb1152("[1e47, -1.5e50, 1e-44, -2.5e-300, 1.7976931348623157e308, 5e-324, -0.0, 1e46, 1e-43]")
+	write "## Test 25c: A JSON real with an integer value that fits in a 64-bit integer comes back as a JSON integer, and the JSON integer -0 as 0",!
+	do roundTrip^ydb1152("[1.0, 1e3, 2.5e2, -0]")
+	write "## Test 25d: M numbers are encoded as JSON numbers, integers of up to 18 digits exactly",!
+	write "# Run [kill x,^x,o]",!
+	kill x,^x,o
+	write "# Run [set x(0)=42.689803664099244,x(1)=123456789012345678,x(2)=-123456789012345678,x(3)=1E20,x(4)=.1,x(5)=1E46,x(6)=1E-43]",!
+	set x(0)=42.689803664099244,x(1)=123456789012345678,x(2)=-123456789012345678,x(3)=1E20,x(4)=.1,x(5)=1E46,x(6)=1E-43
+	write "# Run [zyencode o=x]",!
+	zyencode o=x
+	write "# Run [zwrite o]",!
+	zwrite o
+	write "# Run [merge ^x=x]",!
+	merge ^x=x
+	write "# Run [kill o zyencode o=^x]",!
+	kill o
+	zyencode o=^x
+	write "# Run [zwrite o]",!
+	zwrite o
+	write "## Test 25e: ZYENCODE encodes a NUL-prefixed number as a JSON number only in the exact form ZYDECODE stores it, and any other form as a JSON string",!
+	write "# Run [kill x,^x,o]",!
+	kill x,^x,o
+	write "# Run [set x(0)=$C(0)_""1.5E+50"",x(1)=$C(0)_""1.50E+50"",x(2)=$C(0)_""1E+050"",x(3)=$C(0)_""5E+10"",x(4)=$C(0)_""-0.0"",x(5)=$C(0)_""-0.00""]",!
+	set x(0)=$C(0)_"1.5E+50",x(1)=$C(0)_"1.50E+50",x(2)=$C(0)_"1E+050",x(3)=$C(0)_"5E+10",x(4)=$C(0)_"-0.0",x(5)=$C(0)_"-0.00"
+	write "# Run [set x(6)=$C(0)_""1234567890123456789"",x(7)=$C(0)_""123456789012345678"",x(8)=$C(0)_""12345678901234567890"",x(9)=$C(0)_""-0"",x(10)=$C(0)_""1E+20""]",!
+	set x(6)=$C(0)_"1234567890123456789",x(7)=$C(0)_"123456789012345678",x(8)=$C(0)_"12345678901234567890",x(9)=$C(0)_"-0",x(10)=$C(0)_"1E+20"
+	write "# Expect x(0), x(4), and x(6) to be encoded as JSON numbers, x(7), which is how ZYDECODE stores the JSON string ""123456789012345678"", as that string,",!
+	write "# and the others, which are not in a form ZYDECODE stores, such as x(10), whose exponent is in the range of M, as JSON strings that keep their NUL prefix",!
+	write "# Run [zyencode o=x]",!
+	zyencode o=x
+	write "# Run [zwrite o]",!
+	zwrite o
+	write "# Run [merge ^x=x]",!
+	merge ^x=x
+	write "# Run [kill o zyencode o=^x]",!
+	kill o
+	zyencode o=^x
+	write "# Run [zwrite o]",!
+	zwrite o
+	write "## Test 25f: ZYDECODE stores a JSON string after a NUL prefix exactly when M takes it as a canonical number",!
+	write "# Expect ""-0"" and ""0.5"", which are not canonical, and ""1234567890123456789"", which has more digits than M numbers hold, to be stored without a NUL prefix, and the others after one",!
+	do roundTrip^ydb1152("[""-0"", "".12345678901234567"", ""-.12345678901234567"", ""123456789012345678"", ""1234567890123456789"", ""0.5""]")
+	write "## Test 25g: ZYENCODE encodes ""-0"", ""-0.5"", and ""+1"", which are not canonical numbers, as JSON strings, and doesn't take the subscript ""-0"" as the array index 0",!
+	write "# Run [kill x,^x,o]",!
+	kill x,^x,o
+	write "# Run [set x(0)=""-0"",x(1)=""-0.5"",x(2)="".5"",x(3)=""+1""]",!
+	set x(0)="-0",x(1)="-0.5",x(2)=".5",x(3)="+1"
+	write "# Expect only x(2) to be encoded as a JSON number",!
+	write "# Run [zyencode o=x]",!
+	zyencode o=x
+	write "# Run [zwrite o]",!
+	zwrite o
+	write "# Run [merge ^x=x]",!
+	merge ^x=x
+	write "# Run [kill o zyencode o=^x]",!
+	kill o
+	zyencode o=^x
+	write "# Run [zwrite o]",!
+	zwrite o
+	write "# Run [kill x,^x,o]",!
+	kill x,^x,o
+	write "# Run [set x(""-0"")=1]",!
+	set x("-0")=1
+	write "# Expect a JSON object with the key ""-0"", not a JSON array",!
+	write "# Run [zyencode o=x]",!
+	zyencode o=x
+	write "# Run [zwrite o]",!
+	zwrite o
+	write "# Run [merge ^x=x]",!
+	merge ^x=x
+	write "# Run [kill o zyencode o=^x]",!
+	kill o
+	zyencode o=^x
+	write "# Run [zwrite o]",!
+	zwrite o
+	write "## Test 25h: A real that needs 17 digits makes ZYENCODE write each real with the fewest digits it needs, which leaves JSON strings as they are",!
+	write "# Expect the string, with 0.10 after an escaped quote, to come back unchanged, and 1.5e-7 to come back with no leading zero in its exponent",!
+	do roundTrip^ydb1152("[""x\""0.10"", 1.7976931348623157e308, 1.5e-7]")
 
 	quit
 
@@ -1506,3 +1597,29 @@ runZydecodeTest(testNum,dataSize)
 ; 200 are not supported by the populateTree label.
 minRand(x) ;
 	quit $RANDOM(x-200)+200
+
+roundTrip(json) ; ZYDECODE a JSON string into a local and a global variable and ZYENCODE each back to JSON.
+	new j,o,t
+	write "# Run [kill ^t]",!
+	kill ^t
+	write "# Run [set j=1,j(1)="_$zwrite(json)_"]",!
+	set j=1,j(1)=json
+	write "# Run [zydecode t=j]",!
+	zydecode t=j
+	write "# Run [zwrite t]",!
+	zwrite t
+	write "# Run [zyencode o=t]",!
+	zyencode o=t
+	write "# Run [zwrite o]",!
+	zwrite o
+	write "# Run [zydecode ^t=j]",!
+	zydecode ^t=j
+	write "# Run [zwrite ^t]",!
+	zwrite ^t
+	write "# Run [kill o zyencode o=^t]",!
+	kill o
+	zyencode o=^t
+	write "# Run [zwrite o]",!
+	zwrite o
+
+	quit

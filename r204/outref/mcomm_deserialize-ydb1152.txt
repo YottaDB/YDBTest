@@ -233,29 +233,29 @@ ZSTATUS=T0b+106^ydb1152,%YDB-E-LVUNDEF, Undefined local variable: src(2)
 # Run [zydecode ^marray=json]
 ZSTATUS=T1+7^ydb1152,%YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-PARAMINVALID, Size for string value is > max string size in JSON input parameter specified in ydb_decode_s() call
 
-### Test 1b: Canonical integers that are larger than the default precision in ZYENCODE, properly truncate their precision to match in ZYDECODE
+### Test 1b: Integers with more than 16 digits keep all their digits in ZYDECODE
 # Run [set json(1)="[12345678901234567]"]
 # Run [zydecode marray=json]
-# Expect number in marray(0) to be 1234567890123456
+# Expect number in marray(0) to be 12345678901234567
 # Run [write marray(0)]
-1234567890123456
+12345678901234567
 # Run [set json(1)="[-12345678901234567]"]
 # Run [zydecode marray=json]
-# Expect number in marray(0) to be -1234567890123456
+# Expect number in marray(0) to be -12345678901234567
 # Run [write marray(0)]
--1234567890123456
+-12345678901234567
 
-### Test 1c: Canonical reals that are larger than the default precision in ZYENCODE, properly truncate their precision to match in ZYDECODE
+### Test 1c: Reals that need more than 15 significant digits keep all of them in ZYDECODE
 # Run [set json(1)="[123.45678901234567]"]
 # Run [zydecode marray=json]
-# Expect number in marray(0) to be 123.456789012346
+# Expect number in marray(0) to be 123.45678901234567
 # Run [write marray(0)]
-123.456789012346
+123.45678901234567
 # Run [set json(1)="[-123456.78901234567]"]
 # Run [zydecode marray=json]
-# Expect number in marray(0) to be -123456.789012346
+# Expect number in marray(0) to be -123456.78901234567
 # Run [write marray(0)]
--123456.789012346
+-123456.78901234567
 # Run [kill json]
 # Run [set ^marray(0)=123.789]
 # Run [zyencode json=^marray]
@@ -865,15 +865,15 @@ ZSTATUS=T18+38^ydb1152,%YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE
 # Run [zwrite j]
 j=1
 j(1)="[{"""": ""one"", ""0"": [[""""]]}]"
-## Test 18e: Encoding M strings of digits that either break canonical form or are too long for it
+## Test 18e: Encoding M strings of digits that break canonical form as JSON strings, and canonical numbers of 18 digits as JSON numbers
 # Run [kill j,m]
 # Run [set m(0)=-123456789012345678,m(1)="-",m(2)="01",m(3)="-01",m(4)=-1.234567890123456789,m(5)="-.",m(6)="01.5"]
 # Run [set m(7)="-01.5",m(8)="1.2.3",m(9)="1.0"]
-# Expect no error
+# Expect no error, m(0) to be encoded exactly, and m(4), which M stores as -1.23456789012345678, to be encoded as the nearest double
 # Run [zyencode j=m]
 # Run [zwrite j]
 j=1
-j(1)="[""-123456789012345678"", ""-"", ""01"", ""-01"", ""-1.23456789012345678"", ""-."", ""01.5"", ""-01.5"", ""1.2.3"", ""1.0""]"
+j(1)="[-123456789012345678, ""-"", ""01"", ""-01"", -1.2345678901234567, ""-."", ""01.5"", ""-01.5"", ""1.2.3"", ""1.0""]"
 ## Test 18f: Encoding an M subtree in to an M local variable with disparate nodes without error
 # Run [kill j,m]
 # Run [set m(0,1,2,3,4,5)=1,m("a","b")=2]
@@ -962,6 +962,218 @@ y(1)="{"""": {"""": {""a"": 1}, ""a"": {"""": 2, ""c"": 6}}, ""a"": {"""": {""""
 z("a")=3
 z("a","b")=5
 z("a","c")=6
+
+### Test 25: ZYDECODE and ZYENCODE convert numbers between M and JSON without losing precision or changing their type
+## Test 25a: JSON integers that fit in 64 bits and reals in their shortest form come back as the same JSON numbers
+# Expect integers of more than 18 digits to be stored after a NUL prefix, and 1.5e20 to be stored as an M number
+# Run [kill ^t]
+# Run [set j=1,j(1)="[42.689803664099244, 1234567890123456789, 12345678901234567, 9223372036854775807, -1234567890123456789, 1.5e20, 0.1]"]
+# Run [zydecode t=j]
+# Run [zwrite t]
+t(0)=42.689803664099244
+t(1)=$C(0)_"1234567890123456789"
+t(2)=12345678901234567
+t(3)=$C(0)_"9223372036854775807"
+t(4)=$C(0)_"-1234567890123456789"
+t(5)=150000000000000000000
+t(6)=.1
+# Run [zyencode o=t]
+# Run [zwrite o]
+o=1
+o(1)="[42.689803664099244, 1234567890123456789, 12345678901234567, 9223372036854775807, -1234567890123456789, 1.5e20, 0.1]"
+# Run [zydecode ^t=j]
+# Run [zwrite ^t]
+^t(0)=42.689803664099244
+^t(1)=$C(0)_"1234567890123456789"
+^t(2)=12345678901234567
+^t(3)=$C(0)_"9223372036854775807"
+^t(4)=$C(0)_"-1234567890123456789"
+^t(5)=150000000000000000000
+^t(6)=.1
+# Run [kill o zyencode o=^t]
+# Run [zwrite o]
+o=1
+o(1)="[42.689803664099244, 1234567890123456789, 12345678901234567, 9223372036854775807, -1234567890123456789, 1.5e20, 0.1]"
+# Expect the 18-digit integers, the most M numbers hold, to be stored as M numbers, and the smallest 64-bit integer after a NUL prefix
+# Run [kill ^t]
+# Run [set j=1,j(1)="[123456789012345678, -123456789012345678, -9223372036854775808]"]
+# Run [zydecode t=j]
+# Run [zwrite t]
+t(0)=123456789012345678
+t(1)=-123456789012345678
+t(2)=$C(0)_"-9223372036854775808"
+# Run [zyencode o=t]
+# Run [zwrite o]
+o=1
+o(1)="[123456789012345678, -123456789012345678, -9223372036854775808]"
+# Run [zydecode ^t=j]
+# Run [zwrite ^t]
+^t(0)=123456789012345678
+^t(1)=-123456789012345678
+^t(2)=$C(0)_"-9223372036854775808"
+# Run [kill o zyencode o=^t]
+# Run [zwrite o]
+o=1
+o(1)="[123456789012345678, -123456789012345678, -9223372036854775808]"
+## Test 25b: JSON numbers outside the range of M, and -0.0, are stored after a NUL prefix, and come back as the same JSON numbers
+# Expect 1e46 and 1e-43, the largest and smallest powers of 10 in the range of M, to be stored as M numbers, and the others after a NUL prefix
+# Run [kill ^t]
+# Run [set j=1,j(1)="[1e47, -1.5e50, 1e-44, -2.5e-300, 1.7976931348623157e308, 5e-324, -0.0, 1e46, 1e-43]"]
+# Run [zydecode t=j]
+# Run [zwrite t]
+t(0)=$C(0)_"1E+47"
+t(1)=$C(0)_"-1.5E+50"
+t(2)=$C(0)_"1E-44"
+t(3)=$C(0)_"-2.5E-300"
+t(4)=$C(0)_"1.7976931348623157E+308"
+t(5)=$C(0)_"5E-324"
+t(6)=$C(0)_"-0.0"
+t(7)=10000000000000000000000000000000000000000000000
+t(8)=.0000000000000000000000000000000000000000001
+# Run [zyencode o=t]
+# Run [zwrite o]
+o=1
+o(1)="[1e47, -1.5e50, 1e-44, -2.5e-300, 1.7976931348623157e308, 5e-324, -0.0, 1e46, 1e-43]"
+# Run [zydecode ^t=j]
+# Run [zwrite ^t]
+^t(0)=$C(0)_"1E+47"
+^t(1)=$C(0)_"-1.5E+50"
+^t(2)=$C(0)_"1E-44"
+^t(3)=$C(0)_"-2.5E-300"
+^t(4)=$C(0)_"1.7976931348623157E+308"
+^t(5)=$C(0)_"5E-324"
+^t(6)=$C(0)_"-0.0"
+^t(7)=10000000000000000000000000000000000000000000000
+^t(8)=.0000000000000000000000000000000000000000001
+# Run [kill o zyencode o=^t]
+# Run [zwrite o]
+o=1
+o(1)="[1e47, -1.5e50, 1e-44, -2.5e-300, 1.7976931348623157e308, 5e-324, -0.0, 1e46, 1e-43]"
+## Test 25c: A JSON real with an integer value that fits in a 64-bit integer comes back as a JSON integer, and the JSON integer -0 as 0
+# Run [kill ^t]
+# Run [set j=1,j(1)="[1.0, 1e3, 2.5e2, -0]"]
+# Run [zydecode t=j]
+# Run [zwrite t]
+t(0)=1
+t(1)=1000
+t(2)=250
+t(3)=0
+# Run [zyencode o=t]
+# Run [zwrite o]
+o=1
+o(1)="[1, 1000, 250, 0]"
+# Run [zydecode ^t=j]
+# Run [zwrite ^t]
+^t(0)=1
+^t(1)=1000
+^t(2)=250
+^t(3)=0
+# Run [kill o zyencode o=^t]
+# Run [zwrite o]
+o=1
+o(1)="[1, 1000, 250, 0]"
+## Test 25d: M numbers are encoded as JSON numbers, integers of up to 18 digits exactly
+# Run [kill x,^x,o]
+# Run [set x(0)=42.689803664099244,x(1)=123456789012345678,x(2)=-123456789012345678,x(3)=1E20,x(4)=.1,x(5)=1E46,x(6)=1E-43]
+# Run [zyencode o=x]
+# Run [zwrite o]
+o=1
+o(1)="[42.689803664099244, 123456789012345678, -123456789012345678, 1e20, 0.1, 1e46, 1e-43]"
+# Run [merge ^x=x]
+# Run [kill o zyencode o=^x]
+# Run [zwrite o]
+o=1
+o(1)="[42.689803664099244, 123456789012345678, -123456789012345678, 1e20, 0.1, 1e46, 1e-43]"
+## Test 25e: ZYENCODE encodes a NUL-prefixed number as a JSON number only in the exact form ZYDECODE stores it, and any other form as a JSON string
+# Run [kill x,^x,o]
+# Run [set x(0)=$C(0)_"1.5E+50",x(1)=$C(0)_"1.50E+50",x(2)=$C(0)_"1E+050",x(3)=$C(0)_"5E+10",x(4)=$C(0)_"-0.0",x(5)=$C(0)_"-0.00"]
+# Run [set x(6)=$C(0)_"1234567890123456789",x(7)=$C(0)_"123456789012345678",x(8)=$C(0)_"12345678901234567890",x(9)=$C(0)_"-0",x(10)=$C(0)_"1E+20"]
+# Expect x(0), x(4), and x(6) to be encoded as JSON numbers, x(7), which is how ZYDECODE stores the JSON string "123456789012345678", as that string,
+# and the others, which are not in a form ZYDECODE stores, such as x(10), whose exponent is in the range of M, as JSON strings that keep their NUL prefix
+# Run [zyencode o=x]
+# Run [zwrite o]
+o=1
+o(1)="[1.5e50, ""\u00001.50E+50"", ""\u00001E+050"", ""\u00005E+10"", -0.0, ""\u0000-0.00"", 1234567890123456789, ""123456789012345678"", ""\u000012345678901234567890"", ""\u0000-0"", ""\u00001E+20""]"
+# Run [merge ^x=x]
+# Run [kill o zyencode o=^x]
+# Run [zwrite o]
+o=1
+o(1)="[1.5e50, ""\u00001.50E+50"", ""\u00001E+050"", ""\u00005E+10"", -0.0, ""\u0000-0.00"", 1234567890123456789, ""123456789012345678"", ""\u000012345678901234567890"", ""\u0000-0"", ""\u00001E+20""]"
+## Test 25f: ZYDECODE stores a JSON string after a NUL prefix exactly when M takes it as a canonical number
+# Expect "-0" and "0.5", which are not canonical, and "1234567890123456789", which has more digits than M numbers hold, to be stored without a NUL prefix, and the others after one
+# Run [kill ^t]
+# Run [set j=1,j(1)="[""-0"", "".12345678901234567"", ""-.12345678901234567"", ""123456789012345678"", ""1234567890123456789"", ""0.5""]"]
+# Run [zydecode t=j]
+# Run [zwrite t]
+t(0)="-0"
+t(1)=$C(0)_".12345678901234567"
+t(2)=$C(0)_"-.12345678901234567"
+t(3)=$C(0)_"123456789012345678"
+t(4)="1234567890123456789"
+t(5)="0.5"
+# Run [zyencode o=t]
+# Run [zwrite o]
+o=1
+o(1)="[""-0"", "".12345678901234567"", ""-.12345678901234567"", ""123456789012345678"", ""1234567890123456789"", ""0.5""]"
+# Run [zydecode ^t=j]
+# Run [zwrite ^t]
+^t(0)="-0"
+^t(1)=$C(0)_".12345678901234567"
+^t(2)=$C(0)_"-.12345678901234567"
+^t(3)=$C(0)_"123456789012345678"
+^t(4)="1234567890123456789"
+^t(5)="0.5"
+# Run [kill o zyencode o=^t]
+# Run [zwrite o]
+o=1
+o(1)="[""-0"", "".12345678901234567"", ""-.12345678901234567"", ""123456789012345678"", ""1234567890123456789"", ""0.5""]"
+## Test 25g: ZYENCODE encodes "-0", "-0.5", and "+1", which are not canonical numbers, as JSON strings, and doesn't take the subscript "-0" as the array index 0
+# Run [kill x,^x,o]
+# Run [set x(0)="-0",x(1)="-0.5",x(2)=".5",x(3)="+1"]
+# Expect only x(2) to be encoded as a JSON number
+# Run [zyencode o=x]
+# Run [zwrite o]
+o=1
+o(1)="[""-0"", ""-0.5"", 0.5, ""+1""]"
+# Run [merge ^x=x]
+# Run [kill o zyencode o=^x]
+# Run [zwrite o]
+o=1
+o(1)="[""-0"", ""-0.5"", 0.5, ""+1""]"
+# Run [kill x,^x,o]
+# Run [set x("-0")=1]
+# Expect a JSON object with the key "-0", not a JSON array
+# Run [zyencode o=x]
+# Run [zwrite o]
+o=1
+o(1)="{""-0"": 1}"
+# Run [merge ^x=x]
+# Run [kill o zyencode o=^x]
+# Run [zwrite o]
+o=1
+o(1)="{""-0"": 1}"
+## Test 25h: A real that needs 17 digits makes ZYENCODE write each real with the fewest digits it needs, which leaves JSON strings as they are
+# Expect the string, with 0.10 after an escaped quote, to come back unchanged, and 1.5e-7 to come back with no leading zero in its exponent
+# Run [kill ^t]
+# Run [set j=1,j(1)="[""x\""0.10"", 1.7976931348623157e308, 1.5e-7]"]
+# Run [zydecode t=j]
+# Run [zwrite t]
+t(0)="x""0.10"
+t(1)=$C(0)_"1.7976931348623157E+308"
+t(2)=.00000015
+# Run [zyencode o=t]
+# Run [zwrite o]
+o=1
+o(1)="[""x\""0.10"", 1.7976931348623157e308, 1.5e-7]"
+# Run [zydecode ^t=j]
+# Run [zwrite ^t]
+^t(0)="x""0.10"
+^t(1)=$C(0)_"1.7976931348623157E+308"
+^t(2)=.00000015
+# Run [kill o zyencode o=^t]
+# Run [zwrite o]
+o=1
+o(1)="[""x\""0.10"", 1.7976931348623157e308, 1.5e-7]"
 
 # Check all ZYENCODE JSON output files for valid JSON
 PASS: T4a.json contains valid JSON

@@ -1,0 +1,64 @@
+#----------------------------------------------------------------------------------------------------#
+# [YDB#1283] ZYDECODE, ZYENCODE, and the SimpleAPI keep numbers intact in a decimal comma locale     #
+#----------------------------------------------------------------------------------------------------#
+
+# ydb_decode_s() and ydb_encode_s(), which ZYDECODE and ZYENCODE call, convert numbers between JSON
+# and M. They converted them with functions that follow LC_NUMERIC, so in a program that set a locale
+# with a decimal comma, such as de_DE.UTF-8, ydb_decode_s() stored the JSON number 1.5 as the string
+# "1,5", which ydb_encode_s() then wrote as the JSON string "1,5", and ydb_encode_s() wrote the M
+# number 1.5 as the JSON string "1.5". JSON and M numbers always use a decimal point.
+#
+# The subtest compiles the de_DE.UTF-8 locale into its own directory with localedef, so it needs no
+# installed locale. The C program finds it through LOCPATH and sets LC_NUMERIC to it. It decodes JSON
+# numbers into one variable and encodes it, and encodes another that holds M numbers. Then it calls in
+# to M, which does the same with ZYDECODE and ZYENCODE. It runs once with local variables, n and m,
+# and once with global variables, ^n and ^m.
+
+# Stage 1 : with LC_NUMERIC set to the de_DE locale, decode and encode JSON numbers, and encode M numbers, in
+#           local variables, first with ydb_decode_s() and ydb_encode_s(), then with ZYDECODE and ZYENCODE
+# Command : ./ydb1283_locale $cwd ydbcomma n m
+# Before the fix : ydb_encode_s() and ZYENCODE write n as ["1,5", "0,1", "42,6898036640992", "1,5e+50", 0, 1000],
+#                  and m as ["1.5", ".1", "42.689803664099244", "100000000000000000000"]
+# With the fix   : expect both as JSON numbers, n with the values it was decoded from
+# The decimal point of the locale is ","
+# ydb_decode_s() of n from [1.5, 0.1, 42.689803664099244, 1.5e50, -0.0, 1e3]
+# ydb_encode_s() of n
+[1.5, 0.1, 42.689803664099244, 1.5e50, -0.0, 1000]
+# ydb_set_s() of m(0) to m(3) to the M numbers 1.5, .1, 42.689803664099244, and 100000000000000000000
+# ydb_encode_s() of m
+[1.5, 0.1, 42.689803664099244, 1e20]
+# ydb_ci() of decode^ydb1283, which does ZYDECODE of n from the same JSON, then ZYENCODE of n
+[1.5, 0.1, 42.689803664099244, 1.5e50, -0.0, 1000]
+# ydb_ci() of numbers^ydb1283, which sets m(0) to m(3) to the same M numbers, then does ZYENCODE of m
+[1.5, 0.1, 42.689803664099244, 1e20]
+
+# Stage 2 : the same, in global variables
+# Command : ./ydb1283_locale $cwd ydbcomma ^n ^m
+# Before the fix : ydb_encode_s() and ZYENCODE write ^n as ["1,5", "0,1", "42,6898036640992", "1,5e+50", 0, 1000],
+#                  and ^m as ["1.5", ".1", "42.689803664099244", "100000000000000000000"]
+# With the fix   : expect both as JSON numbers, ^n with the values it was decoded from
+# The decimal point of the locale is ","
+# ydb_decode_s() of ^n from [1.5, 0.1, 42.689803664099244, 1.5e50, -0.0, 1e3]
+# ydb_encode_s() of ^n
+[1.5, 0.1, 42.689803664099244, 1.5e50, -0.0, 1000]
+# ydb_set_s() of ^m(0) to ^m(3) to the M numbers 1.5, .1, 42.689803664099244, and 100000000000000000000
+# ydb_encode_s() of ^m
+[1.5, 0.1, 42.689803664099244, 1e20]
+# ydb_ci() of decode^ydb1283, which does ZYDECODE of ^n from the same JSON, then ZYENCODE of ^n
+[1.5, 0.1, 42.689803664099244, 1.5e50, -0.0, 1000]
+# ydb_ci() of numbers^ydb1283, which sets ^m(0) to ^m(3) to the same M numbers, then does ZYENCODE of ^m
+[1.5, 0.1, 42.689803664099244, 1e20]
+
+# Stage 3 : ZWRITE ^n in a process that does not set a locale, to show the M values ZYDECODE stored in stage 2
+# Command : $ydb_dist/yottadb -run %XCMD 'zwrite ^n'
+# Before the fix : ^n(0)="1,5", ^n(1)="0,1", ^n(2)="42,6898036640992", ^n(3)="1,5e+50", and ^n(4)="-0"
+# With the fix   : expect the M numbers 1.5, .1, and 42.689803664099244, and the NUL-prefixed forms of 1.5e50
+#                  and -0.0, which M numbers cannot hold
+^n(0)=1.5
+^n(1)=.1
+^n(2)=42.689803664099244
+^n(3)=$C(0)_"1.5E+50"
+^n(4)=$C(0)_"-0.0"
+^n(5)=1000
+
+# Done

@@ -19,7 +19,7 @@ int main(void)
 	ydb_string_t	json_input = {0}, json_output = {0};
 	char		errbuf[YDB_MAX_ERRORMSG], *json_large_buffer, *json_long_key_buffer, *json_long_value_buffer, *buf_addr;
 	char		*json_object = "{\"\": 1.23, \"key\": \"value\", \"anotherKey\": \"anotherValue\", \"empty\": \"\"}";
-	char		*json_array = "[\"Score\", 1.7, \"42\", 3.1, \"7.4\", [1, 2, 3], 0.5, -0.2, \"8.8\", 6, \"5.4\", true, false, null, {\"\": \"root\", \"key\": 10}]";
+	char		*json_array = "[\"Score\", 1.7, \"42\", 3.1, \"7.4\", [1, 2, 3], 0.5, -0.2, \"8.8\", 6, \"5.4\", 42.689803664099244, 1234567890123456789, 1.5e20, 1e47, -0.0, true, false, null, {\"\": \"root\", \"key\": 10}]";
 	char		*json_object_max_depth = "{\"one\": {\"2\": {\"three\": {\"4\": {\"five\": {\"6\": {\"seven\": {\"8\": {\"nine\": {\"10\": {\"eleven\": {\"12\": {\"thirteen\": {\"14\": {\"fifteen\": {\"16\": {\"seventeen\": {\"18\": {\"nineteen\": {\"20\": {\"twentyone\": {\"22\": {\"twentythree\": {\"24\": {\"twentyfive\": {\"26\": {\"twentyseven\": {\"28\": {\"twentynine\": {\"30\": {\"thirtyone\": \"subscripts for this string.\"}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}";
 	char		*json_object_array_over_max_depth = "{\"1\": [{\"3\": {\"4\": {\"5\": {\"6\": {\"7\": {\"8\": {\"9\": {\"10\": {\"11\": {\"12\": {\"13\": {\"14\": {\"15\": {\"16\": {\"17\": {\"18\": {\"19\": {\"20\": {\"21\": {\"22\": {\"23\": {\"24\": {\"25\": {\"26\": {\"27\": {\"28\": {\"29\": {\"30\": {\"array\": [1, 2, 3]}}}}}}}}}}}}}}}}}}}}}}}}}}}}}]}";
 	char		*json_array_over_max_size = "[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]";

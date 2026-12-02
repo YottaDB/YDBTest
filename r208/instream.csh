@@ -207,6 +207,7 @@
 # tls_reject_alert-ydb1449		[nars]	Test a Source Server whose certificate the Receiver Server rejects under TLS 1.3 reads the alert and falls back to plaintext
 # socket_pass_zstatus-ydb1450		[nars]	Test $ZSTATUS has the message text and nothing goes to stderr when WRITE /ACCEPT or WRITE /PASS on a LOCAL socket fails
 # zroutines_after_shlib-ydb1451		[nars]	Test auto-relink and MUPIP RUNDOWN -RELINKCTL work for object directories after a shared library in $ZROUTINES
+# json_decimal_comma-ydb1283		[david]	Test ZYDECODE, ZYENCODE, and the SimpleAPI keep numbers intact in a decimal comma locale
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -405,6 +406,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic zroutines_parse_error_f
 setenv subtest_list_non_replic	"$subtest_list_non_replic final_retry_bufownerstuck-ydb1446"
 setenv subtest_list_non_replic	"$subtest_list_non_replic socket_pass_zstatus-ydb1450"
 setenv subtest_list_non_replic	"$subtest_list_non_replic zroutines_after_shlib-ydb1451"
+setenv subtest_list_non_replic	"$subtest_list_non_replic json_decimal_comma-ydb1283"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic enospc_mupip_stop-ydb1300"
 setenv subtest_list_replic	"$subtest_list_replic tptend_null_jnlpool-ydb1411"
@@ -517,6 +519,13 @@ endif
 # fail with EXDEV, and MUPIP does not retry the copy
 if (("rhel" == "$gtm_test_linux_distrib") && (8 == $gtm_test_linux_version:r)) then
 	setenv subtest_exclude_list "$subtest_exclude_list backup_exdev_fdclose-ydb1434"
+endif
+
+# json_decimal_comma-ydb1283 compiles the de_DE.UTF-8 locale, which uses a decimal comma, with localedef, so exclude it
+# where localedef or the source of that locale is missing
+set localedef_missing = `which localedef >& /dev/null; echo $status`
+if ($localedef_missing || (! -e /usr/share/i18n/locales/de_DE)) then
+	setenv subtest_exclude_list "$subtest_exclude_list json_decimal_comma-ydb1283"
 endif
 
 # Submit the list of subtests
