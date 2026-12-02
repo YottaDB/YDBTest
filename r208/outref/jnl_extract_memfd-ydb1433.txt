@@ -1,0 +1,36 @@
+#----------------------------------------------------------------------------------------------------#
+# [YDB#1433] A MUPIP JOURNAL -EXTRACT -PARALLEL killed after its worker processes finish does not leave #
+# shared memory segments that MUPIP RUNDOWN cannot remove                                               #
+#----------------------------------------------------------------------------------------------------#
+
+# In a MUPIP JOURNAL -EXTRACT that uses more than one process, each worker process passes the list of its extract
+# records to MUPIP. The workers used to create an IPC_PRIVATE shared memory segment each for this, which MUPIP
+# attached to only in mur_merge_sort_extfmt(), after all the workers had exited. A MUPIP killed in between left
+# the segments, and no MUPIP RUNDOWN removes such a segment (the segment is not tied to a file). The workers now
+# write the list into an anonymous memory file (memfd_create()) that MUPIP creates before forking them, which
+# the system frees when no process has the file open or mapped any more.
+# Stage 1 kills MUPIP at the start of mur_merge_sort_extfmt() and checks that no segment created by MUPIP or by
+# a worker is left after MUPIP RUNDOWN. Stage 2 makes the ftruncate() of a worker on its memory file fail and
+# checks that MUPIP reports the error and that MUPIP and the workers exit.
+
+# Check that ^a, ^b and ^c map to three different regions
+Three different regions : PASS
+# Turn journaling on, save a copy of the database files, and do updates in the three regions
+# Restore the saved database files, which the forward recovery below starts from
+# Stage 1 : Run [mupip journal -recover -forward -extract=ext1.mjf -parallel=3 "*"] under gdb, and kill MUPIP
+# at the start of mur_merge_sort_extfmt(), when the three workers have exited
+# MUPIP has 3 worker processes
+The worker processes have exited when MUPIP starts the merge sort : PASS
+# Run [mupip rundown -region "*"]
+# Check that no segment created by MUPIP or by a worker is left
+Segments of the killed MUPIP and its workers left after MUPIP RUNDOWN : PASS
+
+# Stage 2 : Run [mupip journal -recover -forward -extract=ext2.mjf -parallel=3 "*"] under gdb, and make the
+# ftruncate() of the first worker on its memory file fail
+gdb stopped a worker at the ftruncate() on its memory file : PASS
+MUPIP reports the failed ftruncate() of the worker (SYSCALL from mur_forward.c) : PASS
+
+# Restore the saved database files again and run the recovery to the end, so the database is in a good state
+%YDB-S-JNLSUCCESS, Show successful
+%YDB-S-JNLSUCCESS, Recover successful
+The recovered database has all the updates : PASS

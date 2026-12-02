@@ -189,6 +189,7 @@
 # readline_echo_intrpt-ydb1427		[nars]	Test a line typed at a readline direct mode prompt is echoed as usual after a MUPIP INTRPT
 # reorg_upgrade_app_isolation-ydb1429	[nars]	Test MUPIP REORG -UPGRADE works when ydb_app_ensures_isolation names a global that spans regions
 # integ_snapshot_crypterr-ydb1432	[nars]	Test an online MUPIP INTEG that gets an error while starting the snapshot leaves no snapshot behind
+# jnl_extract_memfd-ydb1433		[nars]	Test a MUPIP JOURNAL -EXTRACT -PARALLEL killed after its worker processes finish does not leave shared memory segments
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -371,6 +372,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic multi_proc_shm_leftover
 setenv subtest_list_non_replic	"$subtest_list_non_replic readline_echo_intrpt-ydb1427"
 setenv subtest_list_non_replic	"$subtest_list_non_replic reorg_upgrade_app_isolation-ydb1429"
 setenv subtest_list_non_replic	"$subtest_list_non_replic integ_snapshot_crypterr-ydb1432"
+setenv subtest_list_non_replic	"$subtest_list_non_replic jnl_extract_memfd-ydb1433"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic enospc_mupip_stop-ydb1300"
 setenv subtest_list_replic	"$subtest_list_replic tptend_null_jnlpool-ydb1411"
