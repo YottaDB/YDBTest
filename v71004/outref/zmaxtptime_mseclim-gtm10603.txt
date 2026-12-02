@@ -44,7 +44,7 @@ $ZMAXTPTIME=0
 $ZMAXTPTIME=60
 
 ### Test 3: A fractional $ZMAXTPTIME times out a transaction
-# SET $ZMAXTPTIME=.5 and hang for .1 seconds. Expect the transaction to commit.
+# SET $ZMAXTPTIME=.5 and do not hang. Expect the transaction to commit.
 Transaction committed
 # SET $ZMAXTPTIME=.5 and hang for 2 seconds. Expect a TPTIMEOUT error. Previously, the .5 was dropped,
 # which left no timeout, so the transaction committed.

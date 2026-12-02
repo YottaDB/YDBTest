@@ -41,6 +41,7 @@ timing	; Run a transaction that hangs for the second argument with $ZMAXTPTIME s
 	new hangtime,timeout
 	set timeout=$piece($zcmdline," ",1),hangtime=$piece($zcmdline," ",2)
 	set $etrap="write $select($zstatus[""TPTIMEOUT"":""TPTIMEOUT error"",1:$zstatus),! halt"
+	set ^x=0	; open the database before the transaction, so that the time to open it is not part of $ZMAXTPTIME
 	set $zmaxtptime=timeout
 	tstart ():serial
 	set ^x=hangtime

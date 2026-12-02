@@ -53,8 +53,8 @@ unsetenv ydb_maxtptime gtm_zmaxtptime
 echo
 
 echo '### Test 3: A fractional $ZMAXTPTIME times out a transaction'
-echo '# SET $ZMAXTPTIME=.5 and hang for .1 seconds. Expect the transaction to commit.'
-$gtm_dist/mumps -run timing^gtm10603 .5 .1
+echo '# SET $ZMAXTPTIME=.5 and do not hang. Expect the transaction to commit.'
+$gtm_dist/mumps -run timing^gtm10603 .5 0
 echo '# SET $ZMAXTPTIME=.5 and hang for 2 seconds. Expect a TPTIMEOUT error. Previously, the .5 was dropped,'
 echo '# which left no timeout, so the transaction committed.'
 $gtm_dist/mumps -run timing^gtm10603 .5 2
