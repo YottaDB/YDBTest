@@ -4,7 +4,7 @@
 # Copyright (c) 2006-2016 Fidelity National Information		#
 # Services, Inc. and/or its subsidiaries. All rights reserved.	#
 #                                                               #
-# Copyright (c) 2017-2024 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2017-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -127,6 +127,19 @@ echo $linestr
 echo "# Check database integs clean"
 echo $newline
 $gtm_tst/com/dbcheck.csh
+
+if ($killchild == 1) then
+	# The killed child did not detach from the relinkctl and routine buffer shared memory of the autorelink-enabled
+	# directories in $gtmroutines (if any), so no later process of the prior version removes them on exit. Remove them
+	# with MUPIP RUNDOWN -RELINKCTL of the prior version, which is still the active version here.
+	# The output goes to a .outx file and not a .out file, as the rundown refuses (RLNKCTLRNDWNFL) a directory of the
+	# prior version that a process of another test has open at the same time. That is not an error, as the refused
+	# rundown sets the count of attached processes to the processes still attached, so the last of them removes the
+	# segment when it exits. Print any other error or warning, so that the test framework finds it in the output of
+	# the subtest.
+	$MUPIP rundown -relinkctl >& mupip_rundown_relinkctl.outx
+	$grep -E -- "-[EW]-" mupip_rundown_relinkctl.outx | $grep -v RLNKCTLRNDWNFL
+endif
 
 # Clean up ftok semaphore which will be left around by $tst_ver from the VERMISMATCH errors above
 source $gtm_tst/com/switch_gtm_version.csh $tst_ver $tst_image
