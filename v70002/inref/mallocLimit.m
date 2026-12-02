@@ -1,6 +1,6 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;
-; Copyright (c) 2023-2024 YottaDB LLC and/or its subsidiaries.
+; Copyright (c) 2023-2026 YottaDB LLC and/or its subsidiaries.
 ; All rights reserved.
 ;
 ;	This source code contains the intellectual property
@@ -27,7 +27,10 @@ mallocLimit
 
 allocate(size)
 	new chunksize,i
-    set chunksize=1000000
+	; Each string is shorter than the 32 KiB buffer that ZSHOW starts with (MAX_STRBUFF_INIT). The fatal MEMORY error
+	; below writes a YDB_FATAL_ERROR ZSHOW dump of these strings, and a longer string makes the dump allocate a bigger
+	; buffer, which can itself fail when memory is that close to the limit (a core in Debug builds).
+	set chunksize=30000
 	for i=1:1:size/chunksize set si=si+1,strings(si)=$justify(si,chunksize)
 	set si=si+1,strings(si)=$justify(si,chunksize)
 	quit
