@@ -3,7 +3,7 @@
 #								#
 #	Copyright 2006, 2013 Fidelity Information Services, Inc	#
 #								#
-# Copyright (c) 2023 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2023-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -188,6 +188,7 @@ $echoline
 echo "#- Attempt to use the offline backup:"
 mkdir cp
 cp -p *.dat *.repl cp
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0 # do rundown if needed before the backed up files are copied over
 cp -p bakdir1off/* .
 $gtm_tst/com/jnl_on.csh
 $MSR START INST1 INST2

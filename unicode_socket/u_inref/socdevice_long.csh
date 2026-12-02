@@ -3,7 +3,7 @@
 #								#
 #	Copyright 2013 Fidelity Information Services, Inc	#
 #								#
-# Copyright (c) 2024 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2024-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -31,25 +31,33 @@ d ^socdev("")
 h
 GTM_EOF
 #
-$gtm_tst/com/backup_dbjnl.csh save_def ; cp -f save/* .
+$gtm_tst/com/backup_dbjnl.csh save_def
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0 # do rundown if needed before the saved database files are copied over
+cp -f save/* .
 $GTM << GTM_EOF
 d ^socdev("UTF-8")
 h
 GTM_EOF
 #
-$gtm_tst/com/backup_dbjnl.csh save_UTF-8 ; cp -f save/* .
+$gtm_tst/com/backup_dbjnl.csh save_UTF-8
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0 # do rundown if needed before the saved database files are copied over
+cp -f save/* .
 $GTM << GTM_EOF
 d ^socdev("UTF-16LE")
 h
 GTM_EOF
 #
-$gtm_tst/com/backup_dbjnl.csh save_UTF-16LE ; cp -f save/* .
+$gtm_tst/com/backup_dbjnl.csh save_UTF-16LE
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0 # do rundown if needed before the saved database files are copied over
+cp -f save/* .
 $GTM << GTM_EOF
 d ^socdev("UTF-16BE")
 h
 GTM_EOF
 #
-$gtm_tst/com/backup_dbjnl.csh save_UTF-16BE ; cp -f save/* .
+$gtm_tst/com/backup_dbjnl.csh save_UTF-16BE
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0 # do rundown if needed before the saved database files are copied over
+cp -f save/* .
 $GTM << GTM_EOF
 d ^socdev("UTF-16")
 h

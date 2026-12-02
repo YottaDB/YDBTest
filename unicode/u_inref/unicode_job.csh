@@ -4,6 +4,9 @@
 # Copyright (c) 2006-2016 Fidelity National Information		#
 # Services, Inc. and/or its subsidiaries. All rights reserved.	#
 #								#
+# Copyright (c) 2026 YottaDB LLC and/or its subsidiaries.	#
+# All rights reserved.						#
+#								#
 #	This source code contains the intellectual property	#
 #	of its copyright holder(s), and is made available	#
 #	under a license.  If you do not know the terms of	#
@@ -74,3 +77,6 @@ foreach pid ($allpids)
 	endif
 end
 echo "Done checking background jobs for completion"
+# This subtest does not call dbcheck.csh, so do rundown if needed now that the background jobs are gone. The rundown
+# of each database file also runs down its statistics database file (*.gst).
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0

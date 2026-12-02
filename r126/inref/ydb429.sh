@@ -301,6 +301,10 @@ testF() {
 			else
 				# a rundown is needed when recovery is not possible
 				$ydbDistTmp/mupip rundown -region "*" -override > rundown.log 2>&1
+				# No dbcheck.csh opens the database of the receiver side below either, so with a
+				# gtm_db_counter_sem_incr setting that overflows the counter semaphore, the IPCs of that database,
+				# which the update process that RCVR_SHUT.csh stops does not remove, stay. Run that database down.
+				if [ $test_repl = "REPLIC" ]; then $sec_shell "$sec_getenv; cd $SEC_SIDE; $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0"; fi
 			fi
 
 			# cleanup
@@ -329,6 +333,11 @@ testF() {
 			else
 				echo '# Cannot do a dbcheck as non-before journaling types will have integ errors'
 			fi
+			# With a gtm_db_counter_sem_incr setting that overflows the counter semaphore, the last process to close a
+			# statistics database file (*.gst), for example the update process that RCVR_SHUT.csh stops, bypasses its
+			# rundown, and nothing else runs it down. Run the files down before they are moved away, so that their
+			# shared memory and semaphores are not left behind.
+			$gtm_tst/com/rundown_statsdb_relinkctl.csh
 			ls -1 > filesB.list # list of files after the test is over
 			# move only the new files to the test$testNum directory
 			diff --changed-group-format='%<' --unchanged-group-format='' filesB.list filesA.list | xargs mv -t test$testNum
@@ -589,22 +598,9 @@ testI() {
 	# database files (*.gst) that the update process had open, and nothing else runs them down. Run them down before
 	# the files are moved away, so that their shared memory is not left behind. These are the statistics database files
 	# of the database files of the receiver side, which receiver_crash.csh crashed and nothing rolls back. So the
-	# rundown of each of them reports MUUSERLBK (and with it MUNOTALLSEC) for its database file, and its output goes
-	# to .outx files and not .out files. Print any other error or warning, so that the test framework finds it in the
-	# output of the subtest.
-	for gstfile in *.gst; do
-		# *.gst stays as is if there is no .gst file
-		if [ -e "$gstfile" ]; then
-			$ydbDistTmp/mupip rundown -file "$gstfile" > rundown_gst_file.outx 2>&1
-			# rundown_gst_file.outx holds the output of the current rundown only; rundown_gst.outx collects all of them
-			cat rundown_gst_file.outx >> rundown_gst.outx
-			if grep -q MUUSERLBK rundown_gst_file.outx; then
-				grep -E -- "-[EW]-" rundown_gst_file.outx | grep -vE "MUUSERLBK|MUNOTALLSEC"
-			else
-				grep -E -- "-[EW]-" rundown_gst_file.outx
-			fi
-		fi
-	done
+	# rundown of each of them reports MUUSERLBK (and with it MUNOTALLSEC) for its database file, which
+	# rundown_statsdb_relinkctl.csh expects.
+	$gtm_tst/com/rundown_statsdb_relinkctl.csh
 
 	# End of test cleanup code
 	ls -1 > filesB.list # list of files after the test is over

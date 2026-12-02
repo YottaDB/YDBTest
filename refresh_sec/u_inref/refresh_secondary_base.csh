@@ -4,7 +4,7 @@
 # Copyright (c) 2006-2016 Fidelity National Information		#
 # Services, Inc. and/or its subsidiaries. All rights reserved.	#
 #								#
-# Copyright (c) 2023 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2023-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -68,6 +68,8 @@ mv bak1/mumps.repl bak1/pri_mumps.repl
 ###########################################################################################################
 #					Secondary side							  #
 echo "============ Secondary side,  copy backed up  database from Primary ==============="
+# Do rundown if needed before the database files are moved away and replaced
+$sec_shell '$sec_getenv; cd $SEC_SIDE; source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh '$0
 $sec_shell '$sec_getenv; cd $SEC_SIDE; mkdir orig; mv {*.dat*,*.mjl*} orig; \cp -f $PRI_SIDE/bak1/* .'
 ###########################################################################################################
 #					Primary  side							  #

@@ -3,6 +3,9 @@
 #								#
 #	Copyright 2006, 2014 Fidelity Information Services, Inc	#
 #								#
+# Copyright (c) 2026 YottaDB LLC and/or its subsidiaries.	#
+# All rights reserved.						#
+#								#
 #	This source code contains the intellectual property	#
 #	of its copyright holder(s), and is made available	#
 #	under a license.  If you do not know the terms of	#
@@ -52,6 +55,7 @@ h
 GTM_EOF
 #
 $gtm_tst/com/backup_dbjnl.csh save_M "*.dat" cp
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0 # do rundown if needed before the saved database files are copied over
 cp -f save/* .
 $GTM << GTM_EOF
 s ^config("portno")=$portno
@@ -60,6 +64,7 @@ h
 GTM_EOF
 #
 $gtm_tst/com/backup_dbjnl.csh save_UTF-8 "*.dat" cp
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0 # do rundown if needed before the saved database files are copied over
 cp -f save/* .
 $GTM << GTM_EOF
 s ^config("portno")=$portno
@@ -68,6 +73,7 @@ h
 GTM_EOF
 #
 $gtm_tst/com/backup_dbjnl.csh save_UTF-16LE "*.dat" cp
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0 # do rundown if needed before the saved database files are copied over
 cp -f save/* .
 $GTM << GTM_EOF
 s ^config("portno")=$portno
@@ -76,6 +82,7 @@ h
 GTM_EOF
 #
 $gtm_tst/com/backup_dbjnl.csh save_UTF-16BE "*.dat" cp
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0 # do rundown if needed before the saved database files are copied over
 cp -f save/* .
 $GTM << GTM_EOF
 s ^config("portno")=$portno

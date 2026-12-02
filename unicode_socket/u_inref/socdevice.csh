@@ -1,5 +1,16 @@
 #! /usr/local/bin/tcsh -f
-$switch_chset UTF-8 
+#################################################################
+#								#
+# Copyright (c) 2026 YottaDB LLC and/or its subsidiaries.	#
+# All rights reserved.						#
+#								#
+#	This source code contains the intellectual property	#
+#	of its copyright holder(s), and is made available	#
+#	under a license.  If you do not know the terms of	#
+#	the license, please stop and do not read further.	#
+#								#
+#################################################################
+$switch_chset UTF-8
 echo ENTERING SOCKET SOCDEVICE
 setenv gtmgbldir mumps.gld
 $gtm_tst/com/dbcreate.csh mumps 1 125 500
@@ -26,28 +37,36 @@ d ^socdev("")
 h
 GTM_EOF
 #
-mkdir save_def ; cp *.dat save_def ; cp -f save/* .
+mkdir save_def ; cp *.dat save_def
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0 # do rundown if needed before the saved database files are copied over
+cp -f save/* .
 $GTM << GTM_EOF
 s ^config("portno")=$portno
 d ^socdev("UTF-8")
 h
 GTM_EOF
 #
-mkdir save_UTF-8 ; cp *.dat save_UTF-8 ; cp -f save/* .
+mkdir save_UTF-8 ; cp *.dat save_UTF-8
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0 # do rundown if needed before the saved database files are copied over
+cp -f save/* .
 $GTM << GTM_EOF
 s ^config("portno")=$portno
 d ^socdev("UTF-16LE")
 h
 GTM_EOF
 #
-mkdir save_UTF-16LE ; cp *.dat save_UTF-16LE ; cp -f save/* .
+mkdir save_UTF-16LE ; cp *.dat save_UTF-16LE
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0 # do rundown if needed before the saved database files are copied over
+cp -f save/* .
 $GTM << GTM_EOF
 s ^config("portno")=$portno
 d ^socdev("UTF-16BE")
 h
 GTM_EOF
 #
-mkdir save_UTF-16BE ; cp *.dat save_UTF-16BE ; cp -f save/* .
+mkdir save_UTF-16BE ; cp *.dat save_UTF-16BE
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0 # do rundown if needed before the saved database files are copied over
+cp -f save/* .
 $GTM << GTM_EOF
 s ^config("portno")=$portno
 d ^socdev("UTF-16")
