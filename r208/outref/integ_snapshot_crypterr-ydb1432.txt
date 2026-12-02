@@ -1,0 +1,27 @@
+# Test that an online MUPIP INTEG that gets an error while starting the snapshot of a region leaves neither the
+# shared memory nor the shadow file of the snapshot behind, and does not leave KILLs inhibited. The error used here
+# is CRYPTOPFAILED, which MUPIP INTEG gets when it cannot encrypt a dirty block that it flushes.
+# Create encrypted database
+Files Created in ##TEST_PATH##:
+Using: ##SOURCE_PATH##/mumps -run GDE
+mumps.gld
+Using: ##SOURCE_PATH##/mupip
+mumps.dat
+# Set the flush timer to 1 hour, so that updates stay in dirty global buffers until MUPIP INTEG flushes them
+# Start a background process that updates the database and then waits with the database open
+# Run an online MUPIP INTEG with ydb_crypt_config set to a value that is too long, so that MUPIP INTEG cannot get
+# the encryption key of the database and gets a CRYPTOPFAILED error when it flushes the dirty global buffers
+# while starting the snapshot. White box test case 407 (WBTEST_YDB_ENCR_ENV_TOOLONG) avoids an assert that a
+# Debug build makes when it encrypts without having initialized encryption.
+# Verify that MUPIP INTEG got the CRYPTOPFAILED error
+PASS : MUPIP INTEG got the CRYPTOPFAILED error
+# Verify that no shadow file of the snapshot is left
+PASS : No shadow file of the snapshot is left
+# Verify that no shared memory segment that MUPIP INTEG created is left
+PASS : No shared memory segment that MUPIP INTEG created is left
+# Verify that no process inhibits KILLs
+PASS : No process inhibits KILLs
+# Stop the background process
+##SOURCE_PATH##/mupip
+##SOURCE_PATH##/mupip integ -REG *
+No errors detected by integ.
