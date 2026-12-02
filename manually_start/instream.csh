@@ -28,6 +28,7 @@
 #				The above test is manually started because takes a long time, but it's not computationally intensive
 # sem_counter			[base]  Launch over 32K processes and ensure they can connect to the database if -qdbrundown is on
 # mcomm_serialize_array-ydb1155	[david]	Test M command to serialize local or global variable subtrees larger than 4 GiBs
+# json_decode_4gib-ydb1283	[david]	Test ydb_decode_s() issues PARAMINVALID for a JSON string or object key of 4 GiB or more
 #
 setenv subtest_list_common ""
 setenv subtest_list_common "$subtest_list_common 4g_journal"
@@ -41,6 +42,7 @@ setenv subtest_list_non_replic "$subtest_list_non_replic ossmake"
 setenv subtest_list_non_replic "$subtest_list_non_replic gtm8416"
 setenv subtest_list_non_replic "$subtest_list_non_replic sem_counter"
 setenv subtest_list_non_replic "$subtest_list_non_replic mcomm_serialize_array-ydb1155"
+setenv subtest_list_non_replic "$subtest_list_non_replic json_decode_4gib-ydb1283"
 setenv subtest_list_replic ""
 
 if ($?test_replic == 1) then
@@ -142,6 +144,12 @@ else if ("aarch64" == "$gtm_test_machtype") then
 	if ($ramsize < 32) then
 		setenv subtest_exclude_list "$subtest_exclude_list mcomm_serialize_array-ydb1155"
 	endif
+endif
+
+# json_decode_4gib-ydb1283 decodes 4 GiB of JSON, which needs about 20 GiB of memory, so skip it on a system with less
+# than 32 GiB or with ASAN, whose shadow memory and quarantine add to that
+if (($ramsize < 32) || $gtm_test_libyottadb_asan_enabled) then
+	setenv subtest_exclude_list "$subtest_exclude_list json_decode_4gib-ydb1283"
 endif
 
 if ($gtm_test_libyottadb_asan_enabled) then

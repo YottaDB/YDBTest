@@ -1,0 +1,39 @@
+#----------------------------------------------------------------------------------------------------#
+# [YDB#1283] ydb_decode_s() issues PARAMINVALID for a JSON string or object key of 4 GiB or more     #
+#----------------------------------------------------------------------------------------------------#
+
+# ydb_decode_s() kept the length of a JSON string in an unsigned int, and the length of an object key
+# in an int, before checking it against the largest value or subscript. So the length of a string or
+# key of 4 GiB or more was truncated to 32 bits, and when the truncated length was within the limit,
+# the string or key passed the check, and only its first bytes were stored, with no error. ZYDECODE
+# uses the same code.
+#
+# The C program decodes a JSON array with one string, and then a JSON object with one key, each
+# 4 GiB + 5 bytes long, so 5 bytes when truncated. It runs once for a local variable and once for a
+# global, which has a smaller subscript buffer. Each run needs about 20 GiB of memory.
+
+# Stage 1 : decode a JSON string, and then a JSON object key, of 4 GiB + 5 bytes into the local variable n
+# Command : ./ydb1283_4gib n
+# Before the fix : ydb_decode_s() returns YDB_OK, and n has n("0") with a value of length 5, and then the node
+#                  n("aaaaa")
+# With the fix   : expect PARAMINVALID, and PASS for n having no nodes, after each
+# ydb_decode_s() of n from a JSON string of 4294967301 bytes
+ydb_decode_s() returned -151027770 : 151027770,(SimpleAPI),%YDB-E-PARAMINVALID, Size for string value is > max string size in JSON input parameter specified in ydb_decode_s() call
+PASS : n has no nodes
+# ydb_decode_s() of n from a JSON object key of 4294967301 bytes
+ydb_decode_s() returned -151027770 : 151027770,(SimpleAPI),%YDB-E-PARAMINVALID, buf_addr is too small for at least 1 key in JSON input parameter specified in ydb_decode_s() call
+PASS : n has no nodes
+
+# Stage 2 : decode a JSON string, and then a JSON object key, of 4 GiB + 5 bytes into the global variable ^n
+# Command : ./ydb1283_4gib ^n
+# Before the fix : ydb_decode_s() returns YDB_OK, and ^n has ^n("0") with a value of length 5, and then the
+#                  node ^n("aaaaa")
+# With the fix   : expect PARAMINVALID, and PASS for ^n having no nodes, after each
+# ydb_decode_s() of ^n from a JSON string of 4294967301 bytes
+ydb_decode_s() returned -151027770 : 151027770,(SimpleAPI),%YDB-E-PARAMINVALID, Size for string value is > max string size in JSON input parameter specified in ydb_decode_s() call
+PASS : ^n has no nodes
+# ydb_decode_s() of ^n from a JSON object key of 4294967301 bytes
+ydb_decode_s() returned -151027770 : 151027770,(SimpleAPI),%YDB-E-PARAMINVALID, buf_addr is too small for at least 1 key in JSON input parameter specified in ydb_decode_s() call
+PASS : ^n has no nodes
+
+# Done
