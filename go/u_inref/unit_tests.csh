@@ -114,3 +114,11 @@ unsetenv ydb_gbldir
 
 $gtm_tst/com/dbcheck.csh -extract >>& dbcheck.out || \
 	echo "# dbcheck failed. Output of dbcheck.out follows" && cat dbcheck.out
+# Processes of the Go tests that exit without running the YottaDB exit handler do not run down the statistics database
+# files and the relinkctl files of the auto-relink directories that they had open. Run them down.
+$gtm_tst/com/rundown_statsdb_relinkctl.csh
+# The Go tests also use the YDBGo directory as an auto-relink directory of their own. That directory is not in
+# $gtmroutines and rundown_statsdb_relinkctl.csh takes no directory, so run down its relinkctl file here. The processes of
+# the Go tests are all done by now, so the rundown is expected to succeed; the test framework checks the .out file for
+# errors and warnings.
+$MUPIP rundown -relinkctl $tstpath/YDBGo >& mupip_rundown_rctl_ydbgo.out

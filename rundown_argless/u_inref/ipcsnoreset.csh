@@ -98,9 +98,17 @@ end
 
 $MSR STOPRCV INST1 INST2
 $MUPIP rundown >& rundown_final.logx
+# An imptp process of a non-M flavor (e.g. SimpleAPI) that gets the MUPIP STOP while it is outside a YottaDB call exits right
+# away without running the YottaDB exit handler, just like a killed process. It then leaves behind the private semaphore of
+# the read-only help database that it opened, which no other process knows about and which the argumentless MUPIP RUNDOWN
+# does not remove. Remove those semaphores.
+$gtm_tst/com/imptp_crash_helpdb_semclean.csh helpdb_semclean.log "$pidmumps"
 foreach file ($srclogfile12 impjob_imptp1.mje*)
 	sed 's/YDB-F-FORCEDHALT/FORCEDHALT/' $file > ${file}.tmp
 	mv ${file}.tmp $file
 end
 
 $gtm_tst/com/dbcheck_filter.csh -noshut
+# Those processes also did not run down the statistics database files and the relinkctl files of the auto-relink
+# directories that they had open. Run them down.
+$gtm_tst/com/rundown_statsdb_relinkctl.csh

@@ -4,7 +4,7 @@
 # Copyright (c) 2013-2016 Fidelity National Information		#
 # Services, Inc. and/or its subsidiaries. All rights reserved.	#
 #								#
-# Copyright (c) 2019-2025 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2019-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -479,6 +479,11 @@ echo ""
 # This should succeed.
 
 $gtm_tst/com/mupip_rollback.csh '*' >&! rollback.out
+# An imptp process of a non-M flavor (e.g. SimpleAPI) that gets the MUPIP STOP while it is outside a YottaDB call exits right
+# away without running the YottaDB exit handler, just like a killed process. It then leaves behind the private semaphore of
+# the read-only help database that it opened, which no other process knows about. Remove those semaphores.
+set stopped_pids = `$tst_awk '{print $NF}' gtm_test_crash_jobs_${gtm_test_jobid}.csh`
+$gtm_tst/com/imptp_crash_helpdb_semclean.csh helpdb_semclean.log "$stopped_pids"
 
 echo ""
 echo "# Final Check"
@@ -521,6 +526,10 @@ foreach f ($dbcheck_out_files)
 		$grep -Eq 'DBMBMINCFRE|DBFGTBC|DBTOTBLK' ${f} && mv ${f} ${f:r}.x${f:e}x
 	endif
 end
+
+# Those processes also did not run down the statistics database files and the relinkctl files of the auto-relink
+# directories that they had open. Run them down.
+$gtm_tst/com/rundown_statsdb_relinkctl.csh
 
 echo ""
 echo "# Done"
