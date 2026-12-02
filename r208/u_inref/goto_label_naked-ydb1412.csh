@@ -20,7 +20,7 @@ echo '# MUPIP INTEG.'
 echo
 
 cp $gtm_tst/$tst/inref/ydb1412.m .
-foreach stage (1 2 3 4 5 6)
+foreach stage (1 2 3 4 5 6 7)
 	set label = stage$stage
 	switch ($stage)
 	case 1:
@@ -62,9 +62,22 @@ foreach stage (1 2 3 4 5 6)
 		set expect = ('$data=10' '$reference=^x(77,"B","X")')
 		set nodes = ('^x(77,0)="h"' '^x(77,"B","X",1)=""')
 		breaksw
+	case 7:
+		echo '# Stage 7 : a SET after a BREAK, where Direct Mode references another global before ZCONTINUE'
+		set before = ('a Debug build failed with GVDBGNAKEDMISMATCH at the SET, and a Release build' \
+			'stored the value in a different global ($REFERENCE was ^y("B","X",2)),' \
+			'and a new process saw ^y("B","X",2)="W" and no ^x(77,"B","X",2)')
+		set expect = ('$reference=^x(77,"B","X",2)')
+		set nodes = ('^x(77,0)="h"' '^x(77,"B","X",2)="W"' '^y(1)=""')
+		breaksw
 	endsw
 	echo '# Command : $gtm_dist/mumps -run '"${label}^ydb1412, where the label has these lines"
 	sed -n "/^$label\t/,/^\tquit/p" ydb1412.m | sed 's/^/#   /'
+	if (7 == $stage) then
+		echo '#           with these Direct Mode commands at the BREAK prompt (stage7.inp) :'
+		echo '#   set q=$data(^y(1))'
+		echo '#   zcontinue'
+	endif
 	set prefix = "# Before the fix :"
 	foreach line ($before:q)
 		echo "$prefix $line"
@@ -80,11 +93,27 @@ foreach stage (1 2 3 4 5 6)
 	if ($status) then
 		echo "FAIL : dbcreate.csh failed - see stage$stage/dbcreate.out"
 	endif
-	$gtm_dist/mumps -run ${label}^ydb1412 >& stage$stage.out
-	if (`$grep -c -- "-[EF]-" stage$stage.out`) then
-		echo "FAIL : stage$stage.out has an error"
+	if (7 == $stage) then
+		# The BREAK reads Direct Mode commands from stage7.inp. stage7.raw has the BREAK message and the Direct
+		# Mode prompts, so keep only the lines that the label writes in stage7.out.
+		echo 'set q=$data(^y(1))' > stage7.inp
+		echo 'zcontinue' >> stage7.inp
+		$gtm_dist/mumps -run ${label}^ydb1412 < stage7.inp >& stage7.raw
+		if (1 == `$grep -c "YDB-I-BREAK" stage7.raw`) then
+			echo "PASS : the BREAK ran (stage7.raw has the BREAK message once)"
+		else
+			echo "FAIL : stage7.raw does not have the BREAK message once"
+		endif
+		$grep -a -o '\$reference=.*' stage7.raw > stage7.out
+		set errfile = stage7.raw
 	else
-		echo "PASS : no error in stage$stage.out"
+		$gtm_dist/mumps -run ${label}^ydb1412 >& stage$stage.out
+		set errfile = stage$stage.out
+	endif
+	if (`$grep -c -- "-[EF]-" $errfile`) then
+		echo "FAIL : $errfile has an error"
+	else
+		echo "PASS : no error in $errfile"
 	endif
 	foreach line ($expect:q)
 		if (1 == `$grep -cFx -- "$line" stage$stage.out`) then

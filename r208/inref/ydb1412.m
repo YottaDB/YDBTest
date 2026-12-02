@@ -59,3 +59,9 @@ stage6	; stage 1 with a postconditional GOTO to the label
 stage6a	write "$data=",$data(^x(77,"B","X")),!
 	write "$reference=",$reference,!
 	quit
+stage7	; a SET after a BREAK, where Direct Mode references another global before ZCONTINUE
+	set ^y(1)="",^x(77,0)="h"
+	break
+	set ^x(77,"B","X",2)="W"
+	write "$reference=",$reference,!
+	quit
