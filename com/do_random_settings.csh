@@ -4,7 +4,7 @@
 # Copyright (c) 2013-2016 Fidelity National Information 	#
 # Services, Inc. and/or its subsidiaries. All rights reserved.	#
 #								#
-# Copyright (c) 2017-2025 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2017-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -1349,13 +1349,13 @@ if !($?ydb_readline) then
 else
 	echo "# ydb_readline was already set before coming into do_random_settings.csh"		>>&! $settingsfile
 endif
+# Make sure we don't use a user's INPUTRC, which may change the test output/behavior (e.g. vi mode, custom prompt, a
+# history-size of 0 etc.). This is needed even when ydb_readline is 0 here, as some subtests set ydb_readline to 1 themselves.
+setenv INPUTRC /dev/null
 if ($ydb_readline) then
-	# Make sure we don't use a user's INPUTRC, which may change the test output/behavior (e.g. vi mode, custom prompt, etc.)
-	setenv INPUTRC /dev/null
 	# Used to disable some tests
 	setenv gtm_tst_readline_version `/sbin/ldconfig -p | grep -m1 -F libreadline.so. | cut -d" " -f1 | sed 's/.*libreadline.so.\([a-z]*\)\([0-9\.]*\)/\2.\1/;s/\.$//;'`
 else
-	unsetenv INPUTRC
 	unsetenv gtm_tst_readline_version
 endif
 echo "setenv ydb_readline $ydb_readline"							>>&! $settingsfile
