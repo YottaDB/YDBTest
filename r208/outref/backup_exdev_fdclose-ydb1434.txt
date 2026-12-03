@@ -1,0 +1,22 @@
+#----------------------------------------------------------------------------------------------------#
+# [YDB#1434] A MUPIP BACKUP to a directory on another file system closes the files of its first copy  #
+# attempt before removing the temporary directory of that attempt                                     #
+#----------------------------------------------------------------------------------------------------#
+
+# MUPIP BACKUP first copies the database file with copy_file_range() into a temporary directory in the backup
+# directory. When the backup directory is on another file system, copy_file_range() fails with EXDEV, and MUPIP
+# removes the temporary directory with "rm -r" and retries the copy with cp. MUPIP used to leave the database file
+# and the temporary file of the first attempt open, at the rm and until MUPIP exits. On NFS, the rm of a file that
+# is still open leaves a .nfsXXXX file, so the rm failed with "Directory not empty" and the temporary directory
+# was left in the backup directory. This subtest does not need NFS, as the subtest checks under gdb, at the fork()
+# of that rm, which files MUPIP still has open.
+
+# Run [mupip backup DEFAULT <a directory in /dev/shm>] under gdb, and stop MUPIP at the fork() of the "rm -r" of
+# the temporary directory of the first copy attempt
+The first copy attempt failed (EXDEV) and MUPIP retried the copy : PASS
+The backup completed : PASS
+# Check the open files of MUPIP at the fork() of the rm of the temporary directory of the first attempt
+The database file is open only for the region : PASS
+No file of the temporary directory of the first attempt is open : PASS
+# Check that MUPIP left no temporary directory in the backup directory
+No temporary directory left : PASS

@@ -190,6 +190,7 @@
 # reorg_upgrade_app_isolation-ydb1429	[nars]	Test MUPIP REORG -UPGRADE works when ydb_app_ensures_isolation names a global that spans regions
 # integ_snapshot_crypterr-ydb1432	[nars]	Test an online MUPIP INTEG that gets an error while starting the snapshot leaves no snapshot behind
 # jnl_extract_memfd-ydb1433		[nars]	Test a MUPIP JOURNAL -EXTRACT -PARALLEL killed after its worker processes finish does not leave shared memory segments
+# backup_exdev_fdclose-ydb1434		[nars]	Test a MUPIP BACKUP to another file system closes the files of the failed copy attempt before removing its temporary directory
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -373,6 +374,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic readline_echo_intrpt-yd
 setenv subtest_list_non_replic	"$subtest_list_non_replic reorg_upgrade_app_isolation-ydb1429"
 setenv subtest_list_non_replic	"$subtest_list_non_replic integ_snapshot_crypterr-ydb1432"
 setenv subtest_list_non_replic	"$subtest_list_non_replic jnl_extract_memfd-ydb1433"
+setenv subtest_list_non_replic	"$subtest_list_non_replic backup_exdev_fdclose-ydb1434"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic enospc_mupip_stop-ydb1300"
 setenv subtest_list_replic	"$subtest_list_replic tptend_null_jnlpool-ydb1411"
@@ -465,6 +467,12 @@ if ("dbg" == "$tst_image") then
 	# stapi_kill_in_malloc-ydb1297 needs a pro build, because a Debug build dumps the core without forking in
 	# SimpleThreadAPI mode, so it neither hangs nor writes a YDB_FATAL_ERROR file
 	setenv subtest_exclude_list "$subtest_exclude_list stapi_kill_in_malloc-ydb1297"
+endif
+
+# On RHEL 8, copy_file_range() copies across file systems, so the first copy attempt of MUPIP BACKUP to /dev/shm does not
+# fail with EXDEV, and MUPIP does not retry the copy
+if (("rhel" == "$gtm_test_linux_distrib") && (8 == $gtm_test_linux_version:r)) then
+	setenv subtest_exclude_list "$subtest_exclude_list backup_exdev_fdclose-ydb1434"
 endif
 
 # Submit the list of subtests
