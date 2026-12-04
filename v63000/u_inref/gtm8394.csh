@@ -76,8 +76,11 @@ $gtm_tst/com/backup_dbjnl.csh bak "*.gld *.repl *.dat *.mjl*" cp nozip
 # this way later stages of this test dont get confused (every stage assumes no core files left over from previous stage).
 # The test framework will anyways catch these cores (from "*_coredir") and issue a test failure if they are not from "tcsh"
 
-# An out-of-memory pattern could be a YDB-F-MEMORY error OR a YDB-E-SYSCALL error from shmat.
-set oompattern = "YDB-F-MEMORY|%YDB-E-SYSCALL, Error received from system call shmat"
+# An out-of-memory pattern could be a YDB-F-MEMORY error OR a YDB-E-SYSCALL error from shmat() or mmap(). In the forward
+# phase, with more than one process (gtm_mupjnl_parallel), MUPIP maps the memory file of the extract records of each worker
+# process with mmap(), so running out of memory there is an mmap() error. Older builds attach a shared memory segment
+# with shmat() there instead.
+set oompattern = "YDB-F-MEMORY|%YDB-E-SYSCALL, Error received from system call (shmat|mmap)"
 
 echo ">>> Find one value of <limit vmemoryuse> that will cause a YDB-F-MEMORY error in the forward phase of rollback"
 # Phase 1 : Towards that first find out a value of <limit vmemoryuse> that causes rollback to succeed but half of it causes failure
