@@ -18,7 +18,8 @@ c.dat
 d.dat
 mumps.dat
 
-# Switch back to the V6 version that created the DBs to create initial content for the DBs
+# Create initial content for the DBs with imptp. imptp runs with the V6 version that created the DBs, except on
+# aarch64, where imptp runs with the test version (the DBs stay in V6 format)
 
 # Start imptp to fill DBs - let run for 5 seconds then stop imptp
 
@@ -30,6 +31,8 @@ do checkdb
 checkdb PASSED.
 
 ##TEST_AWK(YDB|GTM)>
+
+# Switch to the V6 version that created the DBs (if not already done) to extract the DBs
 
 # Create a readable extract of the databases as they exist now (V6 mode). Also create a binary extract for
 # use with the extract/load type upgrade.

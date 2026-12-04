@@ -1,7 +1,7 @@
 #!/usr/local/bin/tcsh -f
 #################################################################
 #								#
-# Copyright (c) 2023-2024 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2023-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -21,7 +21,7 @@ source $gtm_tst/com/unset_ydb_env_var.csh ydb_statshare gtm_statshare
 # This test code path is not considered worth the effort so disable encryption for this subtest.
 setenv test_encryption NON_ENCRYPT
 
-set imptp_runtime = 5  # Since this test does not run on ARM, this is long enough to generate some data on x86 boxes
+set imptp_runtime = 5  # Long enough to generate some data
 #
 # If $gtm_db_counter_sem_incr is randomly set at 8192 or more, this can leave orphaned shared memory. Normally, this
 # is not an issue but in this test which does some things in V6 mode and some in V7 has led to intermittent VERMISMATCH
@@ -50,10 +50,17 @@ source $gtm_tst/com/ydb_prior_ver_check.csh $gtm_test_v6_dbcreate_rand_ver
 echo '# Create 5 DBs for imptp to fill'
 $gtm_tst/com/dbcreate.csh mumps 5 -key=255 -rec=1500 -blk=4096 -glo=4096 -null_subscripts=always
 echo
-echo '# Switch back to the V6 version that created the DBs to create initial content for the DBs'
-source $gtm_tst/com/switch_gtm_version.csh $gtm_test_v6_dbcreate_rand_ver $tst_image
+echo '# Create initial content for the DBs with imptp. imptp runs with the V6 version that created the DBs, except on'
+echo '# aarch64, where imptp runs with the test version (the DBs stay in V6 format)'
+# On aarch64, the only V6 versions are r1.34 and r1.38. On some aarch64 hosts, those versions damage the database on
+# rare occasions when several processes update the database, and checkdb.csh or MUPIP INTEG then fail. r2.00 and later
+# versions do not. So on aarch64, imptp runs with the test version, which can update a V6 format database, and the
+# test switches to the V6 version only after that, to extract the databases.
 set savegbldir = $gtmgbldir
-setenv gtmgbldir "${savegbldir}.old"
+if ("HOST_LINUX_AARCH64" != $gtm_test_os_machtype) then
+	source $gtm_tst/com/switch_gtm_version.csh $gtm_test_v6_dbcreate_rand_ver $tst_image
+	setenv gtmgbldir "${savegbldir}.old"
+endif
 echo
 echo "# Start imptp to fill DBs - let run for $imptp_runtime seconds then stop imptp"
 $gtm_tst/com/imptp.csh 5 >&! imptpmain.out
@@ -63,6 +70,12 @@ echo
 echo '# Stop imptp and run checkdb.csh'
 $gtm_tst/com/endtp.csh >>&! imptpmain.out
 $gtm_tst/com/checkdb.csh
+echo
+echo '# Switch to the V6 version that created the DBs (if not already done) to extract the DBs'
+if ("HOST_LINUX_AARCH64" == $gtm_test_os_machtype) then
+	source $gtm_tst/com/switch_gtm_version.csh $gtm_test_v6_dbcreate_rand_ver $tst_image
+	setenv gtmgbldir "${savegbldir}.old"
+endif
 echo
 echo '# Create a readable extract of the databases as they exist now (V6 mode). Also create a binary extract for'
 echo '# use with the extract/load type upgrade.'
