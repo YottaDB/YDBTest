@@ -1,0 +1,56 @@
+#----------------------------------------------------------------------------------------------------#
+# [YDB#1437] A process waiting for a critical section salvages it when the process that held it was  #
+# killed while the instance was frozen                                                               #
+#----------------------------------------------------------------------------------------------------#
+
+# A process that waits for a critical section salvages the critical section when its holder is dead. With the
+# YottaDB mutex (used for the journal pool, and by default for database files) the waiting process skipped that
+# salvage while the instance was frozen, so it waited until something lifted the freeze, and forever if the dead
+# holder was the process that froze the instance.
+# Stage 1 kills a MUPIP REPLICATE -SOURCE -FREEZE=ON that holds the journal pool critical section after setting
+# the freeze. Stage 2 runs another one, which waits for that critical section. Stage 3 kills a DSE that holds the
+# critical section of DEFAULT, and stage 4 runs a process that waits for that critical section.
+
+# Set up a replication instance with a passive source server, and turn on instance freeze for DEFAULT
+# Command : $MUPIP replicate -instance_create -name=INSTA
+# Command : $MUPIP set -journal=enable,on,before -replication=on -region DEFAULT
+# Command : $MUPIP set -inst_freeze_on_error -region DEFAULT
+# Command : $MUPIP replicate -source -start -passive -instsecondary=INSTB -buffsize=1048576 -log=src.log
+PASS : the instance is set up and the source server is running
+
+# Stage 1 : kill a MUPIP REPLICATE -SOURCE -FREEZE=ON while it holds the journal pool critical section, after it
+#           has set the freeze
+# Command : $MUPIP replicate -source -freeze=on -comment="stage 1" under gdb, killed at its call of rel_lock()
+#           that releases the journal pool critical section after setting the freeze
+# Command : $MUPIP replicate -source -freeze
+PASS : the instance is frozen with comment [stage 1], and the MUPIP that froze it was killed
+
+# Stage 2 : another process waits for the journal pool critical section held by the killed MUPIP
+# Command : $MUPIP replicate -source -freeze=on -comment="stage 2", waiting up to 120 seconds for it to finish
+# Before the fix : MUPIP waited for the critical section until something lifted the freeze, so it was still
+#                  running after 120 seconds and the line below was a FAIL line
+# With the fix   : MUPIP salvages the critical section, sets the freeze comment and exits
+PASS : MUPIP REPLICATE -SOURCE -FREEZE=ON finished
+# Command : $MUPIP replicate -source -freeze
+PASS : the instance is frozen with comment [stage 2]
+
+# Stage 3 : kill a DSE that holds the critical section of DEFAULT, while the instance is frozen
+# Command : $DSE with [crit -seize] and then [spawn "exec sleep 600"], killed with kill -9 once DSE has seized
+#           the critical section
+PASS : DSE seized the critical section of DEFAULT and was killed
+
+# Stage 4 : another process waits for the critical section of DEFAULT held by the killed DSE
+# Command : $gtm_dist/mumps -run probe^ydb1437 ($VIEW("PROBECRIT","DEFAULT"), which takes and releases the
+#           critical section), then $DSE dump -fileheader -all every second for up to 120 seconds, until the
+#           [WcBlocked mutexsalvage] counter of the file header (salvages of the critical section) is 1
+# Before the fix : the process waited for the critical section until something lifted the freeze, so the counter
+#                  stayed 0 and the first line below was a FAIL line
+# With the fix   : the process salvages the critical section, then waits for the freeze to be lifted before it
+#                  opens the journal file, and finishes once MUPIP REPLICATE -SOURCE -FREEZE=OFF has run
+PASS : the waiting process salvaged the critical section of DEFAULT
+# Command : $MUPIP replicate -source -freeze=off
+$VIEW("PROBECRIT","DEFAULT") returned
+PASS : the process finished after the freeze was lifted
+
+# Command : $MUPIP replicate -source -shutdown -timeout=0
+# Done
