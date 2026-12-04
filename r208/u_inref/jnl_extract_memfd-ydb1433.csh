@@ -35,6 +35,14 @@ unsetenv gtm_statshare ydb_statshare
 echo "setenv gtm_test_spanreg 0"		>> settings.csh
 echo "setenv gtm_test_jnl NON_SETJNL"		>> settings.csh
 echo "unsetenv gtm_statshare ydb_statshare"	>> settings.csh
+# No encryption. With encryption, the encryption setup forks before MUPIP forks the workers (for example, to run
+# gpgconf), so the gdb of stage 2, which follows the child at each fork(), would follow that process and lose MUPIP.
+# Those forks happen inside GnuPG, not in YottaDB code, so the number of fork() calls before the first worker is not
+# fixed, and gdb has no reliable way to skip them. What the subtest checks, the anonymous memory file through which
+# each worker passes the list of its extract records to MUPIP, works the same way with or without encryption.
+# Therefore we disable encryption for this subtest.
+setenv test_encryption NON_ENCRYPT
+echo "setenv test_encryption NON_ENCRYPT"	>> settings.csh
 
 $gtm_tst/com/dbcreate.csh mumps 3 >& dbcreate.out
 if ($status) then
