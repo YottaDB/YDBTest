@@ -1,0 +1,31 @@
+#-----------------------------------------------------------------------------------------------------------#
+# [YDB#1436] MUPIP REORG reports MUREORGFAIL instead of looping on a database whose index keys are out of order #
+#-----------------------------------------------------------------------------------------------------------#
+
+# Stage 1 : create a database where ^x has a root block at level 2 and several level-1 blocks
+# Command : $gtm_tst/com/dbcreate.csh mumps 1 -key=100 -rec=900 -blk=1024
+PASS : the database was created
+# Command : $gtm_exe/mumps -run %XCMD 'for i=1:1:3000 set ^x(i)=$justify(i,200)'
+PASS : ^x(1) to ^x(3000) were set
+# Command : $DSE find -key="^x(1)"
+PASS : the root block of ^x is at level 2
+# Command : DSE dump -block=<root of ^x>   (and take the block pointer in the third record of the root)
+# Command : DSE dump -block=<third level-1 block> -count=1   (and take the block pointer in the first record of that block)
+PASS : found the third level-1 block of ^x and the block pointer in the first record of that block
+
+# Stage 2 : with DSE, replace the first key of the third level-1 block with ^x(1), keeping the block pointer of that record
+# Command : DSE remove -block=<third level-1 block> -record=1
+# Command : DSE add -block=<third level-1 block> -record=1 -key="^x(1)" -pointer=<same block pointer>
+PASS : the first record of the third level-1 block has key ^x(1)
+# Command : $MUPIP integ -region DEFAULT
+PASS : MUPIP INTEG reports DBKEYORD for the damaged block
+
+# Stage 3 : run the kind of REORG that MUPIP REORG -UPGRADE runs to split index blocks
+# Before the fix : the REORG loops forever (killed after 120 seconds here)
+# With the fix   : the REORG reports MUREORGFAIL with failure code CCCC (next key not greater than the current key)
+# Command : $MUPIP reorg -select=x -min_level=1 -user_defined_reorg="NOCOALESCE,NOSWAP" -region DEFAULT
+PASS : the REORG finished within 120 seconds
+PASS : the REORG reports MUREORGFAIL with failure code CCCC
+
+# Stage 4 : restore the database saved before the DSE change and check the database
+PASS : dbcheck.csh found no integrity errors
