@@ -1,15 +1,19 @@
 #----------------------------------------------------------------------------------------------------#
-# [YDB#1438] Processes, MUPIP JOURNAL ROLLBACK and MUPIP RUNDOWN work on a database after a MUPIP    #
-# RUNDOWN of that database was killed while it waited for an instance freeze to be lifted            #
+# [YDB#1438] Processes, MUPIP JOURNAL ROLLBACK and MUPIP RUNDOWN work on a database after a process  #
+# that ran down the database was killed while it waited for an instance freeze to be lifted          #
 #----------------------------------------------------------------------------------------------------#
 
-# MUPIP RUNDOWN of a database whose shared memory exists resets the shmid and semid fields of the file header
-# and writes the file header, which waits while the instance is frozen. MUPIP RUNDOWN reset those fields in
-# the shared memory copy of the file header. So if it was killed while it waited, the shared memory held
-# invalid shmid and semid values while the file header on disk still named the shared memory and the semaphore.
+# MUPIP RUNDOWN of a database whose shared memory exists, and the last process that closes the database, reset
+# the shmid and semid fields of the file header and write the file header, which waits while the instance is
+# frozen. Both reset those fields in the shared memory copy of the file header. So if the process was killed
+# while it waited, the shared memory held invalid shmid and semid values while the file header on disk still
+# named the shared memory and the semaphore.
 # Each stage runs in its own directory with its own database and replication instance file. Each stage kills a
-# MUPIP RUNDOWN that waits for the freeze to be lifted, lifts the freeze, and then runs a different command
-# first on that database: M processes in stage 1, MUPIP JOURNAL ROLLBACK in stage 2, MUPIP RUNDOWN in stage 3.
+# process that waits for the freeze to be lifted, lifts the freeze, and then runs a different command first on
+# that database: M processes in stages 1 and 4, MUPIP JOURNAL ROLLBACK in stages 2 and 5, MUPIP RUNDOWN in
+# stages 3 and 6. Stages 1 to 3 kill a MUPIP RUNDOWN. Stages 4 to 6 kill the last M process that has the database
+# open while it exits, and run only with a Debug build, as they use a white box test case to make that process
+# sleep before it writes the file header, so the instance can be frozen at that point.
 
 # Stage 1 : M processes access the database first after the killed MUPIP RUNDOWN
 # Command : cd stage1
@@ -101,4 +105,105 @@ PASS : MUPIP JOURNAL ROLLBACK succeeded
 # Command : $MUPIP integ -region DEFAULT
 PASS : MUPIP INTEG reports no errors
 
+##SUSPEND_OUTPUT PRO
+# Stage 4 : M processes access the database first after the killed last M process
+# Command : cd stage4
+# Set up a replication instance with an active source server, and turn on instance freeze for DEFAULT
+# Command : $MUPIP replicate -instance_create -name=INSTA
+# Command : $MUPIP set -journal=enable,on,before -replication=on -region DEFAULT
+# Command : $MUPIP set -inst_freeze_on_error -region DEFAULT
+# Command : $MUPIP replicate -source -start -secondary=localhost:$portno -instsecondary=INSTB
+#           -buffsize=1048576 -log=src.log
+PASS : the instance is set up and the source server is running
+# Kill the source server, which would otherwise keep the M process below from being the last process that
+# has the database open
+# Command : kill -9 of the source server
+PASS : the source server was killed
+# Command : $gtm_dist/mumps -run procX^ydb1438 in the background (process X : one update followed by
+#           VIEW "EPOCH", then exits) with white box test case 414 (WBTEST_SLEEP_BEFORE_RUNDOWN_HDR_FLUSH),
+#           which makes process X sleep 15 seconds while it exits, before it writes the file header
+# Command : $MUPIP replicate -source -freeze=on -comment=ydb1438 once process X sleeps
+# Command : kill -9 of process X once its sleep is done and it waits for the freeze to be lifted
+PASS : process X waited for the freeze to be lifted while it exited, and was killed
+# Command : $MUPIP replicate -source -freeze=off
+PASS : the freeze is lifted
+# Command : $gtm_dist/mumps -run procA^ydb1438 in the background (process A : two updates, each followed
+#           by VIEW "EPOCH", which flushes the file header, then keeps the database open)
+# Command : $gtm_dist/mumps -run procB^ydb1438 once process A has done its updates (process B : one
+#           update followed by VIEW "EPOCH")
+# Before the fix : process A wrote the invalid shmid and semid of the shared memory copy of the file header
+#                  to the database file, so process B created a second shared memory for the database,
+#                  and MUPIP JOURNAL ROLLBACK and MUPIP INTEG below failed with JNLDBTNNOMATCH and
+#                  DBTNLTCTN errors
+# With the fix   : both processes use the same shared memory, and MUPIP JOURNAL ROLLBACK and MUPIP INTEG
+#                  succeed
+process A : ^a=1 ^b=2
+process B : ^a=1 ^c=3
+PASS : processes A and B finished
+# Command : $MUPIP journal -rollback -backward "*"
+PASS : MUPIP JOURNAL ROLLBACK succeeded
+# Command : $MUPIP integ -region DEFAULT
+PASS : MUPIP INTEG reports no errors
+
+# Stage 5 : MUPIP JOURNAL ROLLBACK runs first after the killed last M process
+# Command : cd stage5
+# Set up a replication instance with an active source server, and turn on instance freeze for DEFAULT
+# Command : $MUPIP replicate -instance_create -name=INSTA
+# Command : $MUPIP set -journal=enable,on,before -replication=on -region DEFAULT
+# Command : $MUPIP set -inst_freeze_on_error -region DEFAULT
+# Command : $MUPIP replicate -source -start -secondary=localhost:$portno -instsecondary=INSTB
+#           -buffsize=1048576 -log=src.log
+PASS : the instance is set up and the source server is running
+# Kill the source server, which would otherwise keep the M process below from being the last process that
+# has the database open
+# Command : kill -9 of the source server
+PASS : the source server was killed
+# Command : $gtm_dist/mumps -run procX^ydb1438 in the background (process X : one update followed by
+#           VIEW "EPOCH", then exits) with white box test case 414 (WBTEST_SLEEP_BEFORE_RUNDOWN_HDR_FLUSH),
+#           which makes process X sleep 15 seconds while it exits, before it writes the file header
+# Command : $MUPIP replicate -source -freeze=on -comment=ydb1438 once process X sleeps
+# Command : kill -9 of process X once its sleep is done and it waits for the freeze to be lifted
+PASS : process X waited for the freeze to be lifted while it exited, and was killed
+# Command : $MUPIP replicate -source -freeze=off
+PASS : the freeze is lifted
+# Before the fix : MUPIP JOURNAL ROLLBACK failed with GTMASSERT2 in a Release build, and with an assert
+#                  failure in mu_rndwn_file.c in a Debug build
+# With the fix   : MUPIP JOURNAL ROLLBACK succeeds
+# Command : $MUPIP journal -rollback -backward "*"
+PASS : MUPIP JOURNAL ROLLBACK succeeded
+# Command : $MUPIP integ -region DEFAULT
+PASS : MUPIP INTEG reports no errors
+
+# Stage 6 : MUPIP RUNDOWN runs first after the killed last M process
+# Command : cd stage6
+# Set up a replication instance with an active source server, and turn on instance freeze for DEFAULT
+# Command : $MUPIP replicate -instance_create -name=INSTA
+# Command : $MUPIP set -journal=enable,on,before -replication=on -region DEFAULT
+# Command : $MUPIP set -inst_freeze_on_error -region DEFAULT
+# Command : $MUPIP replicate -source -start -secondary=localhost:$portno -instsecondary=INSTB
+#           -buffsize=1048576 -log=src.log
+PASS : the instance is set up and the source server is running
+# Kill the source server, which would otherwise keep the M process below from being the last process that
+# has the database open
+# Command : kill -9 of the source server
+PASS : the source server was killed
+# Command : $gtm_dist/mumps -run procX^ydb1438 in the background (process X : one update followed by
+#           VIEW "EPOCH", then exits) with white box test case 414 (WBTEST_SLEEP_BEFORE_RUNDOWN_HDR_FLUSH),
+#           which makes process X sleep 15 seconds while it exits, before it writes the file header
+# Command : $MUPIP replicate -source -freeze=on -comment=ydb1438 once process X sleeps
+# Command : kill -9 of process X once its sleep is done and it waits for the freeze to be lifted
+PASS : process X waited for the freeze to be lifted while it exited, and was killed
+# Command : $MUPIP replicate -source -freeze=off
+PASS : the freeze is lifted
+# Command : $MUPIP rundown -region DEFAULT
+# Before the fix : MUPIP RUNDOWN succeeded in a Release build, and failed with an assert failure in
+#                  mu_rndwn_file.c in a Debug build
+# With the fix   : MUPIP RUNDOWN succeeds
+PASS : MUPIP RUNDOWN succeeded
+# Command : $MUPIP journal -rollback -backward "*"
+PASS : MUPIP JOURNAL ROLLBACK succeeded
+# Command : $MUPIP integ -region DEFAULT
+PASS : MUPIP INTEG reports no errors
+
+##ALLOW_OUTPUT PRO
 # Done

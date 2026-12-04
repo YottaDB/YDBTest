@@ -195,7 +195,7 @@
 # frozen_dead_crit_holder-ydb1437	[nars]	Test a process waiting for a critical section salvages it if its holder was killed while the instance was frozen
 # extcall_tpnotacidsafe-ydb1439		[nars]	Test an external call declared TPNOTACIDSAFE keeps crit in the final retry and does not raise TPNOTACID
 # incr_no_lost_update-ydb1441		[nars]	Test processes that use $INCREMENT() on the same global variable node outside TP lose no increment
-# rundown_killed_frozen-ydb1438		[nars]	Test processes, MUPIP JOURNAL ROLLBACK and MUPIP RUNDOWN work on a database after a MUPIP RUNDOWN killed while waiting for an instance freeze
+# rundown_killed_frozen-ydb1438		[nars]	Test processes, MUPIP JOURNAL ROLLBACK and MUPIP RUNDOWN work on a database after a process that ran down the database was killed while waiting for an instance freeze
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."

@@ -29,6 +29,13 @@ procB	;
 	write "process B : ^a=",^a," ^c=",^c,!
 	quit
 
+procX	;
+	; One update followed by an epoch. The subtest runs this process as the last process that has the database open,
+	; and kills it while it exits.
+	set ^x=1 view "EPOCH"
+	write "process X : ^x=",^x,!
+	quit
+
 exists(file)	;
 	; Return 1 if "file" exists, else 0. Stream -1 makes $ZSEARCH start a new search on each call.
 	quit ""'=$zsearch(file,-1)
