@@ -1744,6 +1744,97 @@ o(1)="[1, 2]"
 o=1
 o(1)="[1, 2]"
 
+### Test 27: ZYENCODE issues an error instead of losing the value of a node that has a "" subscript under it
+## Test 27a: A node with a value and a "" subscript under it, which ZYENCODE would both encode as the key "", issues JANSSONENCODEERROR, which names the node, and nothing is stored
+# Run [kill ^x]
+# Run [set x("a")=1,x("a","")=2]
+# Run [zyencode o=x]
+ZSTATUS=encodeError+7^ydb1152,%YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-JANSSONENCODEERROR, JSON encoding error: node = x("a") : its value and the "" subscript under it would both be encoded as the key "" - in ydb_encode_s() call
+# Run [write $data(o)]
+0
+# Run [merge ^x=x]
+# Run [zyencode o=^x]
+ZSTATUS=encodeError+13^ydb1152,%YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-JANSSONENCODEERROR, JSON encoding error: node = ^x("a") : its value and the "" subscript under it would both be encoded as the key "" - in ydb_encode_s() call
+# Run [write $data(o)]
+0
+# Run [kill ^x]
+# Run [set x=1,x("")=2,x("b")=3]
+# Run [zyencode o=x]
+ZSTATUS=encodeError+7^ydb1152,%YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-JANSSONENCODEERROR, JSON encoding error: node = x : its value and the "" subscript under it would both be encoded as the key "" - in ydb_encode_s() call
+# Run [write $data(o)]
+0
+# Run [merge ^x=x]
+# Run [zyencode o=^x]
+ZSTATUS=encodeError+13^ydb1152,%YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-JANSSONENCODEERROR, JSON encoding error: node = ^x : its value and the "" subscript under it would both be encoded as the key "" - in ydb_encode_s() call
+# Run [write $data(o)]
+0
+# Run [kill ^x]
+# Run [set x("a b",-1.5)=1,x("a b",-1.5,"","c")=2]
+# Run [zyencode o=x]
+ZSTATUS=encodeError+7^ydb1152,%YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-JANSSONENCODEERROR, JSON encoding error: node = x("a b",-1.5) : its value and the "" subscript under it would both be encoded as the key "" - in ydb_encode_s() call
+# Run [write $data(o)]
+0
+# Run [merge ^x=x]
+# Run [zyencode o=^x]
+ZSTATUS=encodeError+13^ydb1152,%YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-JANSSONENCODEERROR, JSON encoding error: node = ^x("a b",-1.5) : its value and the "" subscript under it would both be encoded as the key "" - in ydb_encode_s() call
+# Run [write $data(o)]
+0
+# Run [kill ^x]
+# Run [set x(0)=1,x(0,"")=2,x(1)=3]
+# Run [zyencode o=x]
+ZSTATUS=encodeError+7^ydb1152,%YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-JANSSONENCODEERROR, JSON encoding error: node = x(0) : its value and the "" subscript under it would both be encoded as the key "" - in ydb_encode_s() call
+# Run [write $data(o)]
+0
+# Run [merge ^x=x]
+# Run [zyencode o=^x]
+ZSTATUS=encodeError+13^ydb1152,%YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-JANSSONENCODEERROR, JSON encoding error: node = ^x(0) : its value and the "" subscript under it would both be encoded as the key "" - in ydb_encode_s() call
+# Run [write $data(o)]
+0
+# Run [kill ^x]
+# Run [set x($C(1)_"q")=1,x($C(1)_"q","")=2]
+# Run [zyencode o=x]
+ZSTATUS=encodeError+7^ydb1152,%YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-JANSSONENCODEERROR, JSON encoding error: node = x($C(1)_"q") : its value and the "" subscript under it would both be encoded as the key "" - in ydb_encode_s() call
+# Run [write $data(o)]
+0
+# Run [merge ^x=x]
+# Run [zyencode o=^x]
+ZSTATUS=encodeError+13^ydb1152,%YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-JANSSONENCODEERROR, JSON encoding error: node = ^x($C(1)_"q") : its value and the "" subscript under it would both be encoded as the key "" - in ydb_encode_s() call
+# Run [write $data(o)]
+0
+## Test 27b: $C(0)_"{}" or $C(0)_"[]" at a node with a "" subscript under it is not a value, so ZYENCODE issues no error and encodes the "" subscript as the key ""
+# Run [kill ^x]
+# Run [set x=$C(0)_"{}",x("")=5]
+# Run [zyencode o=x]
+# Run [zwrite o]
+o=1
+o(1)="{"""": 5}"
+# Run [merge ^x=x]
+# Run [kill o zyencode o=^x]
+# Run [zwrite o]
+o=1
+o(1)="{"""": 5}"
+# Run [kill ^x]
+# Run [set x=$C(0)_"[]",x("",1)=1]
+# Run [zyencode o=x]
+# Run [zwrite o]
+o=1
+o(1)="{"""": {""1"": 1}}"
+# Run [merge ^x=x]
+# Run [kill o zyencode o=^x]
+# Run [zwrite o]
+o=1
+o(1)="{"""": {""1"": 1}}"
+## Test 27c: The error names the node by its full name when ZYENCODE encodes a subtree
+# Run [kill x,^x,o]
+# Run [set x("a","b")=1,x("a","b","")=2]
+# Run [zyencode o=x("a")]
+ZSTATUS=T27+18^ydb1152,%YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-JANSSONENCODEERROR, JSON encoding error: node = x("a","b") : its value and the "" subscript under it would both be encoded as the key "" - in ydb_encode_s() call
+# Run [merge ^x=x]
+# Run [zyencode o=^x("a")]
+ZSTATUS=T27+22^ydb1152,%YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-JANSSONENCODEERROR, JSON encoding error: node = ^x("a","b") : its value and the "" subscript under it would both be encoded as the key "" - in ydb_encode_s() call
+# Run [write $data(o)]
+0
+
 # Check all ZYENCODE JSON output files for valid JSON
 PASS: T4a.json contains valid JSON
 PASS: T4b.json contains valid JSON

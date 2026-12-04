@@ -766,6 +766,7 @@ T10 ;
 	quit
 
 T11 ;
+	new lcl,x
 	write "### Test 11: ZYENCODE behavior with null subscripts",!
 	write "## Test 11a: No assert failure for ZYENCODE with null subscript and string node value",!
 	write "## See: https://gitlab.com/YottaDB/DB/YDB/-/merge_requests/1767#note_2854172324",!
@@ -1444,6 +1445,34 @@ T26 ;
 
 	quit
 
+T27 ;
+	write "### Test 27: ZYENCODE issues an error instead of losing the value of a node that has a """" subscript under it",!
+	set $etrap="set $ecode="""" do incrtrap^incrtrap"	; Needed to transfer control to next M line after error (instead of stopping execution)
+	write "## Test 27a: A node with a value and a """" subscript under it, which ZYENCODE would both encode as the key """", issues JANSSONENCODEERROR, which names the node, and nothing is stored",!
+	do encodeError^ydb1152("set x(""a"")=1,x(""a"","""")=2")
+	do encodeError^ydb1152("set x=1,x("""")=2,x(""b"")=3")
+	do encodeError^ydb1152("set x(""a b"",-1.5)=1,x(""a b"",-1.5,"""",""c"")=2")
+	do encodeError^ydb1152("set x(0)=1,x(0,"""")=2,x(1)=3")
+	do encodeError^ydb1152("set x($C(1)_""q"")=1,x($C(1)_""q"","""")=2")
+	write "## Test 27b: $C(0)_""{}"" or $C(0)_""[]"" at a node with a """" subscript under it is not a value, so ZYENCODE issues no error and encodes the """" subscript as the key """"",!
+	do encodeNodes^ydb1152("set x=$C(0)_""{}"",x("""")=5")
+	do encodeNodes^ydb1152("set x=$C(0)_""[]"",x("""",1)=1")
+	write "## Test 27c: The error names the node by its full name when ZYENCODE encodes a subtree",!
+	write "# Run [kill x,^x,o]",!
+	kill x,^x,o
+	write "# Run [set x(""a"",""b"")=1,x(""a"",""b"","""")=2]",!
+	set x("a","b")=1,x("a","b","")=2
+	write "# Run [zyencode o=x(""a"")]",!
+	zyencode o=x("a")
+	write "# Run [merge ^x=x]",!
+	merge ^x=x
+	write "# Run [zyencode o=^x(""a"")]",!
+	zyencode o=^x("a")
+	write "# Run [write $data(o)]",!
+	write $data(o),!
+
+	quit
+
 initTest(testNum)
 	; Randomly choose whether to use a global variable for input
 	set inVar=$select($RANDOM(2):"^",1:"")_testNum_"I"
@@ -1809,6 +1838,45 @@ editTrip(json,ledit,gedit) ; ZYDECODE a JSON string into a local and a global va
 	write "# Run [kill o zyencode o=^t]",!
 	kill o
 	zyencode o=^t
+	write "# Run [zwrite o]",!
+	zwrite o
+
+	quit
+
+encodeError(set) ; Set nodes in the local variable x with the M code in set and show that ZYENCODE of x and of ^x after MERGE issues an error and stores nothing.
+	new o,x
+	write "# Run [kill ^x]",!
+	kill ^x
+	write "# Run ["_set_"]",!
+	xecute set
+	write "# Run [zyencode o=x]",!
+	zyencode o=x
+	write "# Run [write $data(o)]",!
+	write $data(o),!
+	write "# Run [merge ^x=x]",!
+	merge ^x=x
+	write "# Run [zyencode o=^x]",!
+	zyencode o=^x
+	write "# Run [write $data(o)]",!
+	write $data(o),!
+
+	quit
+
+encodeNodes(set) ; Set nodes in the local variable x with the M code in set and ZYENCODE x, and ^x after MERGE.
+	new o,x
+	write "# Run [kill ^x]",!
+	kill ^x
+	write "# Run ["_set_"]",!
+	xecute set
+	write "# Run [zyencode o=x]",!
+	zyencode o=x
+	write "# Run [zwrite o]",!
+	zwrite o
+	write "# Run [merge ^x=x]",!
+	merge ^x=x
+	write "# Run [kill o zyencode o=^x]",!
+	kill o
+	zyencode o=^x
 	write "# Run [zwrite o]",!
 	zwrite o
 
