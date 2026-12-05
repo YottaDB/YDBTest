@@ -55,7 +55,9 @@ set stat1 = $status
 echo '# Command : $MUPIP create   (with the prior version)'
 $MUPIP create >&! create.out
 set stat2 = $status
-if ((0 == $stat1) && (0 == $stat2) && (3 == `$grep -c 'created$' create.out`)) then
+# GT.M versions older than V6.3-001 report each database file with "Created file <path>", later versions with a
+# DBFILECREATED message that ends in "created"
+if ((0 == $stat1) && (0 == $stat2) && (3 == `$grep -cE '^Created file |created$' create.out`)) then
 	echo "PASS : the global directory and the 3 database files were created"
 else
 	echo "FAIL : could not create the global directory or the database files - see gde.out and create.out"
