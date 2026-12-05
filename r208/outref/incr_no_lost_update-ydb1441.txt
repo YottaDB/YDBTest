@@ -1,0 +1,13 @@
+#-----------------------------------------------------------------------------------------------------------#
+# [YDB#1441] Processes that use $INCREMENT() on the same global variable node outside TP lose no increment #
+#-----------------------------------------------------------------------------------------------------------#
+
+# Create database
+# Stage 1 : in each of up to 6 rounds, 4 processes per CPU (8 to 48) do $INCREMENT(^x) for 5 seconds and record
+#           how many increments they did. Check that ^x equals the sum of those counts.
+# Before the fix (AARCH64) : FAIL, because ^x is less than the number of increments
+# With the fix             : PASS
+# Command : $ydb_dist/yottadb -run run^ydb1441 <number of processes> 5 6
+PASS : in each of the 6 rounds, ^x equals the number of increments the processes did
+
+# Do dbcheck on database
