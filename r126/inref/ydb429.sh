@@ -463,6 +463,9 @@ testH() {
 
 			# cleanup
 			$ydb_dist/mupip stop $ydbPID > stop.log 2>&1 # just stop the process not crash
+			# MUPIP STOP returns once the signal is sent, so wait for the process to finish its exit, which includes the
+			# rundown of the database, before the dbcheck.csh below runs the database down (avoids MUNOTALLSEC failures)
+			wait $ydbPID
 			. $ydbDistTmp/ydb_env_unset
 			# The below reset of gtmroutines and gtm_chset (after they would have gotten unset by ydb_env_unset)
 			# is needed for dbcreate call of following iteration
