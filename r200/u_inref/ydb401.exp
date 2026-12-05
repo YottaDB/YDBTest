@@ -1,7 +1,7 @@
 #!/usr/bin/env expect
 #################################################################
 #								#
-# Copyright (c) 2023-2024 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2023-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -10,7 +10,9 @@
 #	the license, please stop and do not read further.	#
 #								#
 #################################################################
-set timeout 2
+# Every expect below that times out fails the test (see expect_after in spawn_ydb), so a large timeout only matters on a
+# loaded system, where a 2 second timeout was not enough.
+set timeout 60
 
 proc write_file {filename text} {
     set file [open $filename "w"]
