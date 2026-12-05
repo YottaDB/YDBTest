@@ -43,8 +43,10 @@ set testmode=""
 # set error prefix
 setenv ydb_msgprefix "GTM"
 
-# set strace filter for filtering out unrelated syslog items
-set strace_filter = "GTM-I-TEXT|GTM-W-SHMHUGETLB"
+# set strace filter for filtering out unrelated syslog items. RLNKCTLOPENDEL is a warning that a process logs when
+# another process deletes the relinkctl file of an auto-relink directory that both use, which can happen when
+# gtm_test_autorelink_dirs makes the $gtm_exe directories of gtmroutines auto-relink directories.
+set strace_filter = "GTM-I-TEXT|GTM-W-SHMHUGETLB|GTM-W-RLNKCTLOPENDEL"
 
 echo '# prepare read-write $gtm_dist directory'
 set old_dist=$gtm_dist
