@@ -1,7 +1,7 @@
 #!/usr/local/bin/tcsh -f
 #################################################################
 #								#
-# Copyright (c) 2024-2026 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2024-2027 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -192,7 +192,11 @@ foreach options ( \
 				# Record how and when strace ended, so that a server process that never reaches its first
 				# checkpoint leaves evidence of why. A strace killed by a signal also leaves the shell's
 				# report of that signal in ${readback}-server-bg.out.
-				((strace -o raw-$case-$readback.outx $gtm_dist/mumps -run wrtest^gtmf135169 $portno wrtest-$case server bg $options $command $readback >>& server.out ; echo "strace exit status $status at `date`" >&! strace-$case-$readback.status) & ; echo $! >&! ${readback}-server.pid) >&! ${readback}-server-bg.out
+				# The background subshell is in its own process group, and the subshell around it exits at once.
+				# When that subshell exits, the kernel sends SIGHUP to every process of that process group if one
+				# of them is stopped, and the child of strace stops itself (SIGSTOP) until strace attaches. So
+				# strace runs under setsid, in a new session, which the exit of the subshell does not affect.
+				((setsid strace -o raw-$case-$readback.outx $gtm_dist/mumps -run wrtest^gtmf135169 $portno wrtest-$case server bg $options $command $readback >>& server.out ; echo "strace exit status $status at `date`" >&! strace-$case-$readback.status) & ; echo $! >&! ${readback}-server.pid) >&! ${readback}-server-bg.out
 				($gtm_dist/mumps -run client^gtmf135169 $portno wrtest-$case client-1 bg $options $command >>& client1-$case-$readback.out & ; echo $! >&! ${readback}-client.pid) >&! ${readback}-client-bg.out
 				$gtm_dist/mumps -run client^gtmf135169 $portno wrtest-$case client-2 fg $options $command >>& client2-$case-$readback.out
 				# Wait for the server and client processes backgrounded above to terminate before reading
