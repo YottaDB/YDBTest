@@ -74,6 +74,14 @@ echo '# gdb stops MUPIP at the start of gtm_multi_proc_finish()'
 # The output of gdb has the output of MUPIP, which is not compared, and lines of gdb that change from run to run, so it
 # goes to a .outx file and not a .out file (the framework scans .out files for errors).
 gdb -batch -x gdb.cmd --args $MUPIP journal -recover -forward -parallel=3 "*" >& gdb.outx
+# kill -9 does not end a process that is waiting for disk I/O until the I/O completes, and MUPIP RUNDOWN reports a
+# database file that a worker is still attached to as in use by another process and leaves the segment of that file.
+# So wait for the workers to end before MUPIP RUNDOWN. A process detaches from its shared memory segments when it
+# exits, before it becomes a zombie, so a worker that is a zombie (not yet reaped) counts as ended. That is why the
+# wait below passes "treat_defunct_as_dead".
+foreach pid (`cat workers.pid`)
+	$gtm_tst/com/wait_for_proc_to_die.csh $pid 300 . nolog treat_defunct_as_dead >>& wait_for_workers.out
+end
 cat workers.out
 # The segments are the 3 database segments and the segment of the workers (which, with the fix, is already marked for
 # removal but still exists, as the processes that are stopped are still attached to the segment)

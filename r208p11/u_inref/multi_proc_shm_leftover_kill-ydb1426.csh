@@ -20,6 +20,7 @@ set mupip = `cat mupip.pid`
 $tst_awk -v p=$mupip '$5 == p {print $2}' /proc/sysvipc/shm > mupip_segments.txt
 set workers = `pgrep -P $mupip`
 echo "# MUPIP has $#workers worker processes" > workers.out
+echo $workers > workers.pid
 foreach pid ($workers)
 	kill -9 $pid	# BYPASSOK kill
 end
