@@ -1,7 +1,7 @@
 #!/usr/local/bin/tcsh -f
 #################################################################
 #								#
-# Copyright (c) 2017-2018 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2017-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -42,6 +42,7 @@ for i=1:1:10 set ^a(i)=i
 EOF
 $MSR SYNC INST1 INST2
 $MSR STOP INST1 INST2
+source $gtm_tst/com/leftover_ipc_cleanup_if_needed.csh $0 # do rundown if needed before the database files are moved away
 mkdir a_to_b
 mv *.dat *.repl *.mjl a_to_b/
 
