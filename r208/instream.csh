@@ -197,6 +197,7 @@
 # incr_no_lost_update-ydb1441		[nars]	Test processes that use $INCREMENT() on the same global variable node outside TP lose no increment
 # rundown_killed_frozen-ydb1438		[nars]	Test processes, MUPIP JOURNAL ROLLBACK and MUPIP RUNDOWN work on a database after a process that ran down the database was killed while waiting for an instance freeze
 # reorg_trunc_scan_gbuffs-ydb1245	[nars]	Test MUPIP REORG -TRUNCATE finishes on a database with few global buffers whose last local bitmap maps only busy blocks
+# xoffack_heartbeat-ydb1442		[nars]	Test the Source Server completes the replication handshake after an Update Process restart when a heartbeat is due right after the REPL_XOFF_ACK
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -390,6 +391,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic reorg_trunc_scan_gbuffs
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic enospc_mupip_stop-ydb1300"
 setenv subtest_list_replic	"$subtest_list_replic tptend_null_jnlpool-ydb1411"
+setenv subtest_list_replic	"$subtest_list_replic xoffack_heartbeat-ydb1442"
 
 if ($?test_replic == 1) then
 	setenv subtest_list "$subtest_list_common $subtest_list_replic"
@@ -465,6 +467,8 @@ if ("pro" == "$tst_image") then
 	setenv subtest_exclude_list "$subtest_exclude_list dbioerr_syscall-ydb1310"
 	# dse_cache_hole_bml-ydb1358 needs the ydb_test_4g_db_blks env var, which only a Debug build honors
 	setenv subtest_exclude_list "$subtest_exclude_list dse_cache_hole_bml-ydb1358"
+	# xoffack_heartbeat-ydb1442 needs white box case 415, which only a Debug build has
+	setenv subtest_exclude_list "$subtest_exclude_list xoffack_heartbeat-ydb1442"
 endif
 
 # recload_encr_index-ydb1310 needs an encrypted database, and devparm_key_len-ydb1419 the encryption setup of the test
