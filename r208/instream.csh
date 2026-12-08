@@ -196,6 +196,7 @@
 # extcall_tpnotacidsafe-ydb1439		[nars]	Test an external call declared TPNOTACIDSAFE keeps crit in the final retry and does not raise TPNOTACID
 # incr_no_lost_update-ydb1441		[nars]	Test processes that use $INCREMENT() on the same global variable node outside TP lose no increment
 # rundown_killed_frozen-ydb1438		[nars]	Test processes, MUPIP JOURNAL ROLLBACK and MUPIP RUNDOWN work on a database after a process that ran down the database was killed while waiting for an instance freeze
+# reorg_trunc_scan_gbuffs-ydb1245	[nars]	Test MUPIP REORG -TRUNCATE finishes on a database with few global buffers whose last local bitmap maps only busy blocks
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -385,6 +386,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic frozen_dead_crit_holder
 setenv subtest_list_non_replic	"$subtest_list_non_replic extcall_tpnotacidsafe-ydb1439"
 setenv subtest_list_non_replic	"$subtest_list_non_replic incr_no_lost_update-ydb1441"
 setenv subtest_list_non_replic	"$subtest_list_non_replic rundown_killed_frozen-ydb1438"
+setenv subtest_list_non_replic	"$subtest_list_non_replic reorg_trunc_scan_gbuffs-ydb1245"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic enospc_mupip_stop-ydb1300"
 setenv subtest_list_replic	"$subtest_list_replic tptend_null_jnlpool-ydb1411"

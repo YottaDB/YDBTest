@@ -1,0 +1,24 @@
+#----------------------------------------------------------------------------------------------------#
+# [YDB#1245] MUPIP REORG -TRUNCATE finishes on a database with few global buffers whose last local   #
+#            bitmap maps only busy blocks                                                            #
+#----------------------------------------------------------------------------------------------------#
+
+# The tail sweep of MUPIP REORG -TRUNCATE reads every busy block that a local bitmap maps in one
+# transaction. With 64 global buffers and a last local bitmap that maps only busy blocks, the sweep
+# used to keep each block that the sweep read in the cache until the end of the transaction, ran out
+# of global buffers, and then failed an assert (Debug) or retried the transaction forever (Release).
+
+# Command : $gtm_tst/com/dbcreate.csh mumps 1 -block_size=1024 -record_size=1000 -global_buffer_count=64
+# Fill about 6000 blocks with ^a and ^b, then kill ^a, so the blocks of ^b, at the end of the file, stay busy
+# Command : $gtm_dist/mumps -run %XCMD 'for i=1:1:3000 set ^a(i)=$justify(i,600)'
+# Command : $gtm_dist/mumps -run %XCMD 'for i=1:1:3000 set ^b(i)=$justify(i,600)'
+# Command : $gtm_dist/mumps -run %XCMD 'kill ^a  set ^c=1'
+# Command : $MUPIP reorg -select="c" -truncate
+# Before the fix : a Debug build failed an assert in db_csh_getn.c, and a Release build was still retrying
+#                  after 30 seconds (and timeout killed the REORG)
+# With the fix   : expect the REORG to exit with status 0 within 30 seconds and truncate the database
+PASS : MUPIP REORG -TRUNCATE exited with status 0
+PASS : MUPIP REORG -TRUNCATE reported that the region was truncated
+##SOURCE_PATH##/mupip
+##SOURCE_PATH##/mupip integ -REG *
+No errors detected by integ.
