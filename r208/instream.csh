@@ -198,6 +198,7 @@
 # rundown_killed_frozen-ydb1438		[nars]	Test processes, MUPIP JOURNAL ROLLBACK and MUPIP RUNDOWN work on a database after a process that ran down the database was killed while waiting for an instance freeze
 # reorg_trunc_scan_gbuffs-ydb1245	[nars]	Test MUPIP REORG -TRUNCATE finishes on a database with few global buffers whose last local bitmap maps only busy blocks
 # xoffack_heartbeat-ydb1442		[nars]	Test the Source Server completes the replication handshake after an Update Process restart when a heartbeat is due right after the REPL_XOFF_ACK
+# tt_read_outofband_wait-ydb1443	[nars]	Test a terminal READ handles a Ctrl-C, MUPIP INTRPT or $ZTIMEOUT that arrives just before it waits for input at once
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -388,6 +389,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic extcall_tpnotacidsafe-y
 setenv subtest_list_non_replic	"$subtest_list_non_replic incr_no_lost_update-ydb1441"
 setenv subtest_list_non_replic	"$subtest_list_non_replic rundown_killed_frozen-ydb1438"
 setenv subtest_list_non_replic	"$subtest_list_non_replic reorg_trunc_scan_gbuffs-ydb1245"
+setenv subtest_list_non_replic	"$subtest_list_non_replic tt_read_outofband_wait-ydb1443"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic enospc_mupip_stop-ydb1300"
 setenv subtest_list_replic	"$subtest_list_replic tptend_null_jnlpool-ydb1411"
@@ -469,6 +471,8 @@ if ("pro" == "$tst_image") then
 	setenv subtest_exclude_list "$subtest_exclude_list dse_cache_hole_bml-ydb1358"
 	# xoffack_heartbeat-ydb1442 needs white box case 415, which only a Debug build has
 	setenv subtest_exclude_list "$subtest_exclude_list xoffack_heartbeat-ydb1442"
+	# tt_read_outofband_wait-ydb1443 needs white-box case 416, which only Debug builds have
+	setenv subtest_exclude_list "$subtest_exclude_list tt_read_outofband_wait-ydb1443"
 endif
 
 # recload_encr_index-ydb1310 needs an encrypted database, and devparm_key_len-ydb1419 the encryption setup of the test

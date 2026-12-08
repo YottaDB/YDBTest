@@ -1,0 +1,47 @@
+#-------------------------------------------------------------------------------------------------------------#
+# [YDB#1443] Test a terminal READ handles a Ctrl-C, MUPIP INTRPT or $ZTIMEOUT that arrives just before it     #
+# waits for input at once                                                                                     #
+#-------------------------------------------------------------------------------------------------------------#
+
+# A terminal READ, and direct mode without readline, check for out-of-band events (a Ctrl-C of a CTRAP, a
+# MUPIP INTRPT, a $ZTIMEOUT) and then wait for input, relying on the signal of a later event to interrupt the
+# wait. The signal of an event that arrived after the check and before the wait started did not interrupt the
+# wait, so the event was handled only after the wait timed out, about 100 seconds later.
+#
+# White-box case 416 makes the process sleep just before each wait for input, until an out-of-band event happens
+# or input is available, so the event always arrives in that window. Without the fix, every stage prints FAIL.
+
+# Run [expect tt_read_outofband_wait-ydb1443.exp]
+# Stage 1 : READ x, and a MUPIP INTRPT while the READ is about to wait for input
+# Command : $gtm_dist/mumps -run readintrpt^ydb1443, $gtm_dist/mupip intrpt <pid>, then type abc and <CR>
+# Before the fix : $ZINTERRUPT ran only after the READ waited about 100 seconds
+# With the fix   : expect $ZINTERRUPT to run in less than 20 seconds, and the READ to return abc
+PASS: the READ handled the MUPIP INTRPT in less than 20 seconds
+PASS: the READ returned the input typed after the event
+
+# Stage 2 : READ *x, and a MUPIP INTRPT while the READ is about to wait for input
+# Command : $gtm_dist/mumps -run rdoneintrpt^ydb1443, $gtm_dist/mupip intrpt <pid>, then type a
+# Before the fix : $ZINTERRUPT ran only after the READ waited about 100 seconds
+# With the fix   : expect $ZINTERRUPT to run in less than 20 seconds, and the READ to return 97 (a)
+PASS: the READ handled the MUPIP INTRPT in less than 20 seconds
+PASS: the READ returned the input typed after the event
+
+# Stage 3 : READ x with CTRAP=$CHAR(3), and a Ctrl-C while the READ is about to wait for input
+# Command : $gtm_dist/mumps -run readctrap^ydb1443, then type Ctrl-C
+# Before the fix : the CTRAP error happened only after the READ waited about 100 seconds
+# With the fix   : expect the CTRAP error, and $ETRAP to report it, in less than 20 seconds
+PASS: the READ handled the Ctrl-C in less than 20 seconds
+
+# Stage 4 : READ x, and a $ZTIMEOUT that expires while the READ is about to wait for input
+# Command : $gtm_dist/mumps -run readztimeout^ydb1443, which sets $ZTIMEOUT to 2 seconds before the READ
+# Before the fix : the $ZTIMEOUT code ran only after the READ waited about 100 seconds
+# With the fix   : expect the $ZTIMEOUT code to run in less than 20 seconds
+PASS: the READ handled the $ZTIMEOUT in less than 20 seconds
+
+# Stage 5 : direct mode without readline, and a MUPIP INTRPT while direct mode is about to wait for input
+# Command : $gtm_dist/mumps -direct with ydb_readline=0, $gtm_dist/mupip intrpt <pid>, then type
+#           write 1+1 and <CR>
+# Before the fix : $ZINTERRUPT ran only after direct mode waited about 100 seconds
+# With the fix   : expect $ZINTERRUPT to run in less than 20 seconds, and write 1+1 to print 2
+PASS: direct mode handled the MUPIP INTRPT in less than 20 seconds
+PASS: direct mode ran the command typed after the event

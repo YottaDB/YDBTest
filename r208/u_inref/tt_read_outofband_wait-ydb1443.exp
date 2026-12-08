@@ -1,0 +1,167 @@
+#################################################################
+#								#
+# Copyright (c) 2026 YottaDB LLC and/or its subsidiaries.	#
+# All rights reserved.						#
+#								#
+#	This source code contains the intellectual property	#
+#	of its copyright holder(s), and is made available	#
+#	under a license.  If you do not know the terms of	#
+#	the license, please stop and do not read further.	#
+#								#
+#################################################################
+
+# Each stage runs an entry of ydb1443.m on a terminal, waits for the line it writes just before its READ, and then
+# causes an out-of-band event while white-box case 416 holds the READ just before its wait for input. The spawned
+# session is kept quiet (log_user 0); only the stage descriptions and the PASS/FAIL lines below are written.
+
+set timeout 60
+log_user 0
+
+# Run entry "label" of ydb1443.m and wait for the line "started" that it writes just before its READ. Sets the global
+# "pid" to the pid of the process.
+proc start {label started} {
+	global pid spawn_id
+	file delete event.done
+	spawn $::env(gtm_dist)/mumps -run $label^ydb1443
+	set pid [exp_pid]
+	if {$pid < 2} {
+		puts "FAIL: pid $pid is not a process this script started"
+		exit 1
+	}
+	expect {
+		-exact $started {}
+		timeout { puts "FAIL: no \"$started\" line within 60 seconds" ; exit 1 }
+	}
+	# Give the READ time to reach the white-box sleep before its wait for input
+	after 1000
+}
+
+# Expect "who" (the READ, or direct mode) to handle the out-of-band event in less than 20 seconds. If "want" is
+# "event.done", wait for the $ZINTERRUPT or $ZTIMEOUT code to create that file; otherwise expect the line "want" on
+# the terminal. If the event is not handled in time, wait up to 120 more seconds, so that the rest of the stage can
+# still run.
+proc handled {want event {who "the READ"}} {
+	global spawn_id
+	if {"event.done" == $want} {
+		for {set n 0} {(![file exists event.done]) && ($n < 1400)} {incr n} {
+			if {200 == $n} {
+				puts "FAIL: $who did not handle the $event within 20 seconds"
+			}
+			after 100
+		}
+		if {[file exists event.done] && ($n < 200)} {
+			puts "PASS: $who handled the $event in less than 20 seconds"
+		}
+		return
+	}
+	set timeout 20
+	expect {
+		-exact $want { puts "PASS: $who handled the $event in less than 20 seconds" }
+		timeout {
+			puts "FAIL: $who did not handle the $event within 20 seconds"
+			set timeout 120
+			expect -exact $want
+		}
+	}
+	set timeout 60
+}
+
+# Type "input" and expect the line "want", which the READ writes after it returns
+proc typed {input want} {
+	global spawn_id
+	send -- $input
+	expect {
+		-exact $want { puts "PASS: the READ returned the input typed after the event" }
+		timeout { puts "FAIL: no \"$want\" line within 60 seconds of typing the input" }
+	}
+}
+
+# Expect the process to exit
+proc finish {} {
+	global spawn_id
+	expect {
+		eof {}
+		timeout { puts "FAIL: the process did not exit within 60 seconds" }
+	}
+	catch {wait}
+}
+
+# Send a MUPIP INTRPT to the process (only to a process this script started)
+proc intrpt {} {
+	global pid
+	if {$pid < 2} {
+		puts "FAIL: pid $pid is not a process this script started"
+		exit 1
+	}
+	catch {exec $::env(gtm_dist)/mupip intrpt $pid} msg
+}
+
+puts "# Stage 1 : READ x, and a MUPIP INTRPT while the READ is about to wait for input"
+puts "# Command : \$gtm_dist/mumps -run readintrpt^ydb1443, \$gtm_dist/mupip intrpt <pid>, then type abc and <CR>"
+puts "# Before the fix : \$ZINTERRUPT ran only after the READ waited about 100 seconds"
+puts "# With the fix   : expect \$ZINTERRUPT to run in less than 20 seconds, and the READ to return abc"
+start readintrpt "# READ x started"
+intrpt
+handled "event.done" "MUPIP INTRPT"
+typed "abc\r" "# READ x returned: abc"
+finish
+puts ""
+
+puts "# Stage 2 : READ *x, and a MUPIP INTRPT while the READ is about to wait for input"
+puts "# Command : \$gtm_dist/mumps -run rdoneintrpt^ydb1443, \$gtm_dist/mupip intrpt <pid>, then type a"
+puts "# Before the fix : \$ZINTERRUPT ran only after the READ waited about 100 seconds"
+puts "# With the fix   : expect \$ZINTERRUPT to run in less than 20 seconds, and the READ to return 97 (a)"
+start rdoneintrpt "# READ *x started"
+intrpt
+handled "event.done" "MUPIP INTRPT"
+typed "a" "# READ *x returned: 97"
+finish
+puts ""
+
+puts "# Stage 3 : READ x with CTRAP=\$CHAR(3), and a Ctrl-C while the READ is about to wait for input"
+puts "# Command : \$gtm_dist/mumps -run readctrap^ydb1443, then type Ctrl-C"
+puts "# Before the fix : the CTRAP error happened only after the READ waited about 100 seconds"
+puts "# With the fix   : expect the CTRAP error, and \$ETRAP to report it, in less than 20 seconds"
+start readctrap "# READ x started"
+send -- "\003"
+handled "# \$ETRAP ran: %YDB-E-CTRAP" "Ctrl-C"
+finish
+puts ""
+
+puts "# Stage 4 : READ x, and a \$ZTIMEOUT that expires while the READ is about to wait for input"
+puts "# Command : \$gtm_dist/mumps -run readztimeout^ydb1443, which sets \$ZTIMEOUT to 2 seconds before the READ"
+puts "# Before the fix : the \$ZTIMEOUT code ran only after the READ waited about 100 seconds"
+puts "# With the fix   : expect the \$ZTIMEOUT code to run in less than 20 seconds"
+start readztimeout "# READ x started"
+handled "event.done" "\$ZTIMEOUT"
+finish
+puts ""
+
+puts "# Stage 5 : direct mode without readline, and a MUPIP INTRPT while direct mode is about to wait for input"
+puts "# Command : \$gtm_dist/mumps -direct with ydb_readline=0, \$gtm_dist/mupip intrpt <pid>, then type"
+puts "#           write 1+1 and <CR>"
+puts "# Before the fix : \$ZINTERRUPT ran only after direct mode waited about 100 seconds"
+puts "# With the fix   : expect \$ZINTERRUPT to run in less than 20 seconds, and write 1+1 to print 2"
+set env(ydb_readline) 0
+set env(gtm_zinterrupt) {open "event.done":newversion close "event.done"}
+file delete event.done
+spawn $::env(gtm_dist)/mumps -direct
+set pid [exp_pid]
+if {$pid < 2} {
+	puts "FAIL: pid $pid is not a process this script started"
+	exit 1
+}
+expect {
+	"YDB>" {}
+	timeout { puts "FAIL: no YDB> prompt within 60 seconds" ; exit 1 }
+}
+after 1000
+intrpt
+handled "event.done" "MUPIP INTRPT" "direct mode"
+send -- "write 1+1\r"
+expect {
+	-re {\n2\r?\n} { puts "PASS: direct mode ran the command typed after the event" }
+	timeout { puts "FAIL: no output 2 within 60 seconds of typing write 1+1" }
+}
+send -- "halt\r"
+finish
