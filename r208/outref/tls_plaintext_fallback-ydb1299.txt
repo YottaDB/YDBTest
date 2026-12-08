@@ -1,0 +1,252 @@
+# -----------------------------------------------------------------------------------------------------------
+# Test the "plaintext-fallback" option of the TLS configuration file and the -[NO]PLAINTEXTFALLBACK qualifier
+# of the replication servers (YDB#1299):
+# 1. -NOPLAINTEXTFALLBACK overrides a configuration file that allows a plaintext fallback, at the top level or in a TLSID's section
+# 2. The configuration file option applies to TLSCONVSOCK
+# 3. The configuration file option applies to REPLNOTLS on a server's first connection, for both servers
+# 4. A TLSID's "plaintext-fallback" setting overrides the top level one, 0 over 1 and 1 over 0, also where no TLS socket exists
+# 5. -PLAINTEXTFALLBACK overrides a TLSID's section that does not allow a plaintext fallback
+# 6. "plaintext-fallback: 0;" at the top level does not allow a plaintext fallback
+# 7. Every combination of the top level setting, the TLSID's setting and the qualifier that stages 1 to 10 do not cover
+# -----------------------------------------------------------------------------------------------------------
+
+# Create a database
+
+# Stage 1 : -NOPLAINTEXTFALLBACK overrides 'plaintext-fallback: 1;' in the configuration file
+# Config  : 'plaintext-fallback: 1;' at the top level of the tls section, on both sides. The Source Server's
+#           TLSID has no certificate, so the Receiver Server rejects the TLS handshake
+# Command : Source Server started with -tlsid=INSTANCE1 -plaintextfallback, so it falls back to plaintext
+#           Receiver Server started with -tlsid=INSTANCE2 -noplaintextfallback
+# Before the fix : the Receiver Server issued TLSHANDSHAKE as a warning and fell back to plaintext, because the
+#                  qualifier and the configuration file were OR'd together
+# With the fix   : expect TLSHANDSHAKE as an error and no fallback. When the Source Server reconnects in
+#                  plaintext, expect REPLNOTLS as an error, and again no fallback
+==Executing MULTISITE_REPLIC 'STARTSRC INST1 INST2 RP'==
+==Executing MULTISITE_REPLIC 'STARTRCV INST1 INST2'==
+==Executing MULTISITE_REPLIC 'STOP INST1 INST2'==
+Shutting down Passive Source Server and Receiver Server in ##FILTERED##_REMOTE_TEST_PATH_/instance2
+Shutting down Primary Source Server Server in ##TEST_PATH##
+PASS : Receiver Server issued TLSHANDSHAKE as an error
+PASS : Receiver Server did not issue TLSHANDSHAKE as a warning
+PASS : Receiver Server issued REPLNOTLS as an error
+PASS : Receiver Server did not issue REPLNOTLS as a warning
+PASS : Receiver Server did not fall back to plaintext
+
+# Stage 2 : 'plaintext-fallback: 1;' in the configuration file applies to TLSCONVSOCK
+# Config  : 'plaintext-fallback: 1;' at the top level of the tls section, on both sides. The Receiver Server's
+#           TLSID has verify-mode SSL_VERIFY_FAIL_IF_NO_PEER_CERT without SSL_VERIFY_PEER, so the Receiver
+#           Server cannot create a TLS socket
+# Command : Source Server started with -tlsid=INSTANCE1, Receiver Server started with -tlsid=INSTANCE2
+# Before the fix : the Receiver Server issued TLSCONVSOCK as an error and terminated
+# With the fix   : expect TLSCONVSOCK as a warning and a fallback to plaintext. Expect the Source Server, whose
+#                  configuration also allows a fallback, to issue REPLNOTLS as a warning
+==Executing MULTISITE_REPLIC 'STARTSRC INST1 INST2 RP'==
+==Executing MULTISITE_REPLIC 'STARTRCV INST1 INST2'==
+==Executing MULTISITE_REPLIC 'STOP INST1 INST2'==
+Shutting down Passive Source Server and Receiver Server in ##FILTERED##_REMOTE_TEST_PATH_/instance2
+Shutting down Primary Source Server Server in ##TEST_PATH##
+PASS : Receiver Server issued TLSCONVSOCK as a warning
+PASS : Receiver Server did not issue TLSCONVSOCK as an error
+PASS : Receiver Server fell back to plaintext
+PASS : Source Server issued REPLNOTLS as a warning
+PASS : Source Server did not issue REPLNOTLS as an error
+
+# Stage 3 : 'plaintext-fallback: 1;' in the configuration file applies to REPLNOTLS on the Receiver Server's first
+#           connection
+# Config  : 'plaintext-fallback: 1;' at the top level of the tls section, on the Receiver Server's side
+# Command : Source Server started without -tlsid, Receiver Server started with -tlsid=INSTANCE2
+# Before the fix : the Receiver Server issued REPLNOTLS as an error and closed every connection
+# With the fix   : expect REPLNOTLS as a warning and a fallback to plaintext
+==Executing MULTISITE_REPLIC 'STARTSRC INST1 INST2 RP'==
+==Executing MULTISITE_REPLIC 'STARTRCV INST1 INST2'==
+==Executing MULTISITE_REPLIC 'STOP INST1 INST2'==
+Shutting down Passive Source Server and Receiver Server in ##FILTERED##_REMOTE_TEST_PATH_/instance2
+Shutting down Primary Source Server Server in ##TEST_PATH##
+PASS : Receiver Server issued REPLNOTLS as a warning
+PASS : Receiver Server did not issue REPLNOTLS as an error
+PASS : Receiver Server fell back to plaintext
+
+# Stage 4 : 'plaintext-fallback: 1;' in the configuration file applies to REPLNOTLS on the Source Server's first
+#           connection
+# Config  : 'plaintext-fallback: 1;' at the top level of the tls section, on the Source Server's side
+# Command : Source Server started with -tlsid=INSTANCE1, Receiver Server started without -tlsid
+# Before the fix : the Source Server issued REPLNOTLS as an error and terminated
+# With the fix   : expect REPLNOTLS as a warning, and the Source Server to stay alive
+==Executing MULTISITE_REPLIC 'STARTSRC INST1 INST2 RP'==
+==Executing MULTISITE_REPLIC 'STARTRCV INST1 INST2'==
+PASS : Source Server is alive
+==Executing MULTISITE_REPLIC 'STOP INST1 INST2'==
+Shutting down Passive Source Server and Receiver Server in ##FILTERED##_REMOTE_TEST_PATH_/instance2
+Shutting down Primary Source Server Server in ##TEST_PATH##
+PASS : Source Server issued REPLNOTLS as a warning
+PASS : Source Server did not issue REPLNOTLS as an error
+
+# Stage 5 : 'plaintext-fallback: 0;' in a TLSID's section overrides 'plaintext-fallback: 1;' at the top level
+# Config  : 'plaintext-fallback: 1;' at the top level of the tls section, and 'plaintext-fallback: 0;' in the
+#           INSTANCE2 section, on the Receiver Server's side
+# Command : Source Server started without -tlsid, Receiver Server started with -tlsid=INSTANCE2
+# Before the fix : the same result
+# With the fix   : expect REPLNOTLS as an error and no fallback
+==Executing MULTISITE_REPLIC 'STARTSRC INST1 INST2 RP'==
+==Executing MULTISITE_REPLIC 'STARTRCV INST1 INST2'==
+==Executing MULTISITE_REPLIC 'STOP INST1 INST2'==
+Shutting down Passive Source Server and Receiver Server in ##FILTERED##_REMOTE_TEST_PATH_/instance2
+Shutting down Primary Source Server Server in ##TEST_PATH##
+PASS : Receiver Server issued REPLNOTLS as an error
+PASS : Receiver Server did not issue REPLNOTLS as a warning
+PASS : Receiver Server did not fall back to plaintext
+
+# Stage 6 : 'plaintext-fallback: 1;' in a TLSID's section applies without a top level setting
+# Config  : 'plaintext-fallback: 1;' in the INSTANCE2 section only, on the Receiver Server's side
+# Command : Source Server started without -tlsid, Receiver Server started with -tlsid=INSTANCE2
+# Before the fix : the Receiver Server issued REPLNOTLS as an error and closed every connection
+# With the fix   : expect REPLNOTLS as a warning and a fallback to plaintext
+==Executing MULTISITE_REPLIC 'STARTSRC INST1 INST2 RP'==
+==Executing MULTISITE_REPLIC 'STARTRCV INST1 INST2'==
+==Executing MULTISITE_REPLIC 'STOP INST1 INST2'==
+Shutting down Passive Source Server and Receiver Server in ##FILTERED##_REMOTE_TEST_PATH_/instance2
+Shutting down Primary Source Server Server in ##TEST_PATH##
+PASS : Receiver Server issued REPLNOTLS as a warning
+PASS : Receiver Server did not issue REPLNOTLS as an error
+PASS : Receiver Server fell back to plaintext
+
+# Stage 7 : -PLAINTEXTFALLBACK overrides 'plaintext-fallback: 0;' in a TLSID's section
+# Config  : 'plaintext-fallback: 0;' in the INSTANCE2 section, on the Receiver Server's side
+# Command : Source Server started without -tlsid, Receiver Server started with -tlsid=INSTANCE2 -plaintextfallback
+# Before the fix : the same result
+# With the fix   : expect REPLNOTLS as a warning and a fallback to plaintext
+==Executing MULTISITE_REPLIC 'STARTSRC INST1 INST2 RP'==
+==Executing MULTISITE_REPLIC 'STARTRCV INST1 INST2'==
+==Executing MULTISITE_REPLIC 'STOP INST1 INST2'==
+Shutting down Passive Source Server and Receiver Server in ##FILTERED##_REMOTE_TEST_PATH_/instance2
+Shutting down Primary Source Server Server in ##TEST_PATH##
+PASS : Receiver Server issued REPLNOTLS as a warning
+PASS : Receiver Server did not issue REPLNOTLS as an error
+PASS : Receiver Server fell back to plaintext
+
+# Stage 8 : 'plaintext-fallback: 1;' in a TLSID's section overrides 'plaintext-fallback: 0;' at the top level
+# Config  : 'plaintext-fallback: 0;' at the top level of the tls section, and 'plaintext-fallback: 1;' in the
+#           INSTANCE2 section, on the Receiver Server's side
+# Command : Source Server started without -tlsid, Receiver Server started with -tlsid=INSTANCE2
+# Before the fix : the Receiver Server issued REPLNOTLS as an error and closed every connection
+# With the fix   : expect REPLNOTLS as a warning and a fallback to plaintext
+==Executing MULTISITE_REPLIC 'STARTSRC INST1 INST2 RP'==
+==Executing MULTISITE_REPLIC 'STARTRCV INST1 INST2'==
+==Executing MULTISITE_REPLIC 'STOP INST1 INST2'==
+Shutting down Passive Source Server and Receiver Server in ##FILTERED##_REMOTE_TEST_PATH_/instance2
+Shutting down Primary Source Server Server in ##TEST_PATH##
+PASS : Receiver Server issued REPLNOTLS as a warning
+PASS : Receiver Server did not issue REPLNOTLS as an error
+PASS : Receiver Server fell back to plaintext
+
+# Stage 9 : 'plaintext-fallback: 0;' at the top level does not allow a fallback
+# Config  : 'plaintext-fallback: 0;' at the top level of the tls section, and no setting in the INSTANCE2 section,
+#           on the Receiver Server's side
+# Command : Source Server started without -tlsid, Receiver Server started with -tlsid=INSTANCE2
+# Before the fix : the same result
+# With the fix   : expect REPLNOTLS as an error and no fallback
+==Executing MULTISITE_REPLIC 'STARTSRC INST1 INST2 RP'==
+==Executing MULTISITE_REPLIC 'STARTRCV INST1 INST2'==
+==Executing MULTISITE_REPLIC 'STOP INST1 INST2'==
+Shutting down Passive Source Server and Receiver Server in ##FILTERED##_REMOTE_TEST_PATH_/instance2
+Shutting down Primary Source Server Server in ##TEST_PATH##
+PASS : Receiver Server issued REPLNOTLS as an error
+PASS : Receiver Server did not issue REPLNOTLS as a warning
+PASS : Receiver Server did not fall back to plaintext
+
+# Stage 10 : -NOPLAINTEXTFALLBACK overrides 'plaintext-fallback: 1;' in a TLSID's section
+# Config   : 'plaintext-fallback: 1;' at the top level of the tls section on the Source Server's side, and in the
+#            INSTANCE2 section only on the Receiver Server's side. The Source Server's TLSID has no certificate, so
+#            the Receiver Server rejects the TLS handshake
+# Command  : Source Server started with -tlsid=INSTANCE1 -plaintextfallback, so it falls back to plaintext
+#            Receiver Server started with -tlsid=INSTANCE2 -noplaintextfallback
+# Before the fix : the Receiver Server issued TLSHANDSHAKE as a warning and fell back to plaintext, because the
+#                  qualifier and the configuration file were OR'd together
+# With the fix   : expect TLSHANDSHAKE as an error and no fallback. When the Source Server reconnects in
+#                  plaintext, expect REPLNOTLS as an error, and again no fallback
+==Executing MULTISITE_REPLIC 'STARTSRC INST1 INST2 RP'==
+==Executing MULTISITE_REPLIC 'STARTRCV INST1 INST2'==
+==Executing MULTISITE_REPLIC 'STOP INST1 INST2'==
+Shutting down Passive Source Server and Receiver Server in ##FILTERED##_REMOTE_TEST_PATH_/instance2
+Shutting down Primary Source Server Server in ##TEST_PATH##
+PASS : Receiver Server issued TLSHANDSHAKE as an error
+PASS : Receiver Server did not issue TLSHANDSHAKE as a warning
+PASS : Receiver Server issued REPLNOTLS as an error
+PASS : Receiver Server did not issue REPLNOTLS as a warning
+PASS : Receiver Server did not fall back to plaintext
+
+# Stage 11 : the combinations of the top level setting, the TLSID's setting and the qualifier that stages 1 to 10
+#            do not cover
+# Config   : each combination below, on the Receiver Server's side. The qualifier, when given, is the one the
+#            Receiver Server is started with. The setting that applies is the qualifier when given, else the
+#            setting in the INSTANCE2 section, else the top level setting, else no fallback
+# Command  : Source Server started without -tlsid, Receiver Server started with -tlsid=INSTANCE2
+# Before the fix : the combinations where the qualifier and the configuration file setting disagree, and those
+#                  where only the INSTANCE2 section allows a fallback, gave a different result
+# With the fix   : expect REPLNOTLS as a warning and a fallback where the setting that applies is 1 or
+#                  -PLAINTEXTFALLBACK, else REPLNOTLS as an error and no fallback
+# Top level : -, INSTANCE2 section : 0, qualifier : -. Expect : nofallback
+PASS : Receiver Server issued REPLNOTLS as an error
+PASS : Receiver Server did not issue REPLNOTLS as a warning
+PASS : Receiver Server did not fall back to plaintext
+# Top level : 0, INSTANCE2 section : 0, qualifier : -. Expect : nofallback
+PASS : Receiver Server issued REPLNOTLS as an error
+PASS : Receiver Server did not issue REPLNOTLS as a warning
+PASS : Receiver Server did not fall back to plaintext
+# Top level : 1, INSTANCE2 section : 1, qualifier : -. Expect : fallback
+PASS : Receiver Server issued REPLNOTLS as a warning
+PASS : Receiver Server did not issue REPLNOTLS as an error
+PASS : Receiver Server fell back to plaintext
+# Top level : -, INSTANCE2 section : 1, qualifier : PLAINTEXTFALLBACK. Expect : fallback
+PASS : Receiver Server issued REPLNOTLS as a warning
+PASS : Receiver Server did not issue REPLNOTLS as an error
+PASS : Receiver Server fell back to plaintext
+# Top level : 0, INSTANCE2 section : -, qualifier : PLAINTEXTFALLBACK. Expect : fallback
+PASS : Receiver Server issued REPLNOTLS as a warning
+PASS : Receiver Server did not issue REPLNOTLS as an error
+PASS : Receiver Server fell back to plaintext
+# Top level : 0, INSTANCE2 section : 0, qualifier : PLAINTEXTFALLBACK. Expect : fallback
+PASS : Receiver Server issued REPLNOTLS as a warning
+PASS : Receiver Server did not issue REPLNOTLS as an error
+PASS : Receiver Server fell back to plaintext
+# Top level : 0, INSTANCE2 section : 1, qualifier : PLAINTEXTFALLBACK. Expect : fallback
+PASS : Receiver Server issued REPLNOTLS as a warning
+PASS : Receiver Server did not issue REPLNOTLS as an error
+PASS : Receiver Server fell back to plaintext
+# Top level : 1, INSTANCE2 section : 0, qualifier : PLAINTEXTFALLBACK. Expect : fallback
+PASS : Receiver Server issued REPLNOTLS as a warning
+PASS : Receiver Server did not issue REPLNOTLS as an error
+PASS : Receiver Server fell back to plaintext
+# Top level : 1, INSTANCE2 section : 1, qualifier : PLAINTEXTFALLBACK. Expect : fallback
+PASS : Receiver Server issued REPLNOTLS as a warning
+PASS : Receiver Server did not issue REPLNOTLS as an error
+PASS : Receiver Server fell back to plaintext
+# Top level : -, INSTANCE2 section : -, qualifier : NOPLAINTEXTFALLBACK. Expect : nofallback
+PASS : Receiver Server issued REPLNOTLS as an error
+PASS : Receiver Server did not issue REPLNOTLS as a warning
+PASS : Receiver Server did not fall back to plaintext
+# Top level : -, INSTANCE2 section : 0, qualifier : NOPLAINTEXTFALLBACK. Expect : nofallback
+PASS : Receiver Server issued REPLNOTLS as an error
+PASS : Receiver Server did not issue REPLNOTLS as a warning
+PASS : Receiver Server did not fall back to plaintext
+# Top level : 0, INSTANCE2 section : -, qualifier : NOPLAINTEXTFALLBACK. Expect : nofallback
+PASS : Receiver Server issued REPLNOTLS as an error
+PASS : Receiver Server did not issue REPLNOTLS as a warning
+PASS : Receiver Server did not fall back to plaintext
+# Top level : 0, INSTANCE2 section : 0, qualifier : NOPLAINTEXTFALLBACK. Expect : nofallback
+PASS : Receiver Server issued REPLNOTLS as an error
+PASS : Receiver Server did not issue REPLNOTLS as a warning
+PASS : Receiver Server did not fall back to plaintext
+# Top level : 0, INSTANCE2 section : 1, qualifier : NOPLAINTEXTFALLBACK. Expect : nofallback
+PASS : Receiver Server issued REPLNOTLS as an error
+PASS : Receiver Server did not issue REPLNOTLS as a warning
+PASS : Receiver Server did not fall back to plaintext
+# Top level : 1, INSTANCE2 section : 0, qualifier : NOPLAINTEXTFALLBACK. Expect : nofallback
+PASS : Receiver Server issued REPLNOTLS as an error
+PASS : Receiver Server did not issue REPLNOTLS as a warning
+PASS : Receiver Server did not fall back to plaintext
+# Top level : 1, INSTANCE2 section : 1, qualifier : NOPLAINTEXTFALLBACK. Expect : nofallback
+PASS : Receiver Server issued REPLNOTLS as an error
+PASS : Receiver Server did not issue REPLNOTLS as a warning
+PASS : Receiver Server did not fall back to plaintext
+

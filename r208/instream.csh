@@ -208,6 +208,7 @@
 # socket_pass_zstatus-ydb1450		[nars]	Test $ZSTATUS has the message text and nothing goes to stderr when WRITE /ACCEPT or WRITE /PASS on a LOCAL socket fails
 # zroutines_after_shlib-ydb1451		[nars]	Test auto-relink and MUPIP RUNDOWN -RELINKCTL work for object directories after a shared library in $ZROUTINES
 # json_decimal_comma-ydb1283		[david]	Test ZYDECODE, ZYENCODE, and the SimpleAPI keep numbers intact in a decimal comma locale
+# tls_plaintext_fallback-ydb1299	[nars]	Test the plaintext-fallback TLS configuration option and the -[NO]PLAINTEXTFALLBACK qualifier of the replication servers
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -412,6 +413,7 @@ setenv subtest_list_replic	"$subtest_list_replic enospc_mupip_stop-ydb1300"
 setenv subtest_list_replic	"$subtest_list_replic tptend_null_jnlpool-ydb1411"
 setenv subtest_list_replic	"$subtest_list_replic xoffack_heartbeat-ydb1442"
 setenv subtest_list_replic	"$subtest_list_replic tls_reject_alert-ydb1449"
+setenv subtest_list_replic	"$subtest_list_replic tls_plaintext_fallback-ydb1299"
 
 if ($?test_replic == 1) then
 	setenv subtest_list "$subtest_list_common $subtest_list_replic"

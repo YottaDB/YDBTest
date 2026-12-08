@@ -236,10 +236,8 @@ TEST-I-PASSED Receiver Server fell back to plaintext
 ## 'plaintext-fallback' in the configuration the default is not to fall back, so -plaintextfallback on the
 ## command line is what allows the fallback here. The negotiation is made to fail exactly as in Test 8.
 ##
-## Note that only this direction of the override is reachable. The Servers compute plaintext fallback as
-## the logical OR of the command line qualifier and the configuration file setting, so -noplaintextfallback
-## cannot disallow a fallback that the configuration file has enabled. See the thread at
-## https://gitlab.com/YottaDB/DB/YDBTest/-/issues/716 for details.
+## The other direction, -noplaintextfallback disallowing a fallback that the configuration file allows, is
+## tested by r208/tls_plaintext_fallback-ydb1299.
 
 # Restore both configs to their initial state, leaving 'plaintext-fallback' out of both
 # Remove the Source Server's client certificate so the TLS handshake cannot succeed

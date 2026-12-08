@@ -1,6 +1,6 @@
 #################################################################
 #								#
-# Copyright (c) 2023 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2023-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -35,6 +35,8 @@ if (("TRUE" == $gtm_test_tls) && (`expr $ver ">" "V60003"`)) then
 		set tlsparm = "-tlsid=$instname"
 		if ($?gtm_test_plaintext_fallback) then
 			set tlsparm = "$tlsparm -plaintext"
+		else if ($?gtm_test_noplaintext_fallback) then
+			set tlsparm = "$tlsparm -noplaintextfallback"
 		endif
 		if ($?gtm_test_tls_renegotiate) then
 			set tls_reneg_parm = "-renegotiate_interval=$gtm_test_tls_renegotiate"
