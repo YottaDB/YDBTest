@@ -1,0 +1,61 @@
+#-------------------------------------------------------------------------------------------------#
+# [YDB#1445] An error while parsing $ZROUTINES frees the copy of the string that was being parsed #
+#-------------------------------------------------------------------------------------------------#
+
+# Each stage runs in a new process whose ydb_routines (or the value set for $ZROUTINES) names a
+# directory that does not exist, so that each load of $ZROUTINES fails with ZROSYNTAX. The error goes
+# to a condition handler other than mdb_condition_handler(). Each stage checks that the next load of
+# $ZROUTINES works (a Debug build failed an assert in zro_load.c there), and that $ZUSEDSTOR grows by
+# less than 1 byte per call over 10000 more failed calls (a Release build leaked memory at each call).
+# ydb_routines and ydb_ci are used, not gtmroutines and GTMCI, as the test framework sets ydb_routines,
+# which takes precedence, and stages 3 and 4 use the SimpleAPI and call-ins of YottaDB.
+
+# Stage 1 : $TEXT() of a routine that is not linked, which loads $ZROUTINES from ydb_routines, and
+# fntext_ch() takes the error, so $TEXT() returns an empty string
+# Command : env ydb_routines=/nonexistent $gtm_dist/mumps -direct < stage1.in, which has:
+#   set x1=$text(+1^foo),x2=$text(+1^foo)
+#   write $select((""=x1)&(""=x2):"PASS",1:"FAIL")," : $TEXT(+1^foo) returned an empty string twice",!
+#   set before=$zusedstor for i=1:1:10000 set x=$text(+1^foo)
+#   set growth=$zusedstor-before,msg=$select(10000>growth:"PASS : $ZUSEDSTOR grew by less than 10000",1:"FAIL : $ZUSEDSTOR grew by "_growth)
+#   write msg," bytes over 10000 more calls of $TEXT(+1^foo)",!
+# Before the fix : a Debug build failed an assert in zro_load.c at the second $TEXT(); a Release build
+#                  returned an empty string twice, and leaked the copy of the string at each call
+# With the fix   : expect an empty string twice, and $ZUSEDSTOR to grow by less than 10000 bytes
+PASS : $TEXT(+1^foo) returned an empty string twice
+PASS : $ZUSEDSTOR grew by less than 10000 bytes over 10000 more calls of $TEXT(+1^foo)
+PASS : no core file
+
+# Stage 2 : $ZJOBEXAM(), which loads $ZROUTINES from ydb_routines to show it, and jobexam_dump_ch()
+# takes the error, so $ZJOBEXAM() logs JOBEXAMFAIL in the system log and writes what it can
+# Command : env ydb_routines=/nonexistent $gtm_dist/mumps -direct < stage2.in, which has:
+#   set x1=$zjobexam(),x2=$zjobexam()
+#   write $select((""'=x1)&(""'=x2)&(x1'=x2):"PASS",1:"FAIL")," : $ZJOBEXAM() returned the names of two dump files",!
+# Before the fix : a Debug build failed an assert in zro_load.c at the second $ZJOBEXAM(), which logged
+#                  it and created core files; a Release build returned the names of two dump files
+# With the fix   : expect the names of two dump files, and no core file
+PASS : $ZJOBEXAM() returned the names of two dump files
+PASS : no core file
+
+# Stage 3 : ydb_set_s() of $ZROUTINES to /nonexistent twice, then to ".", and ydb_simpleapi_ch() takes
+# the error
+# Command : ./ydb1445_sapi
+# Before the fix : a Debug build failed an assert in zro_load.c at the second ydb_set_s(); a Release
+#                  build returned the expected codes, and leaked the copy of the string at each call
+# With the fix   : expect ZROSYNTAX twice, then YDB_OK, and $ZUSEDSTOR to grow by less than 10000 bytes
+PASS : the first ydb_set_s() of $ZROUTINES to /nonexistent returned YDB_ERR_ZROSYNTAX
+PASS : the second ydb_set_s() of $ZROUTINES to /nonexistent returned YDB_ERR_ZROSYNTAX
+PASS : the third ydb_set_s() of $ZROUTINES to . returned YDB_OK
+PASS : $ZUSEDSTOR grew by less than 10000 bytes over 10000 more failed ydb_set_s() calls
+PASS : no core file
+
+# Stage 4 : ydb_ci(), which loads $ZROUTINES from ydb_routines to find the routine, and gtmci_ch()
+# takes the error
+# Command : env ydb_ci=ydb1445.tab ydb_routines=/nonexistent ./ydb1445_ci
+# Before the fix : a Debug build failed an assert in zro_load.c at the second ydb_ci(); a Release build
+#                  returned ZROSYNTAX each time, and leaked the copy of the string at each call
+# With the fix   : expect ZROSYNTAX twice, and $ZUSEDSTOR to grow by less than 10000 bytes
+PASS : the first ydb_ci() returned YDB_ERR_ZROSYNTAX
+PASS : the second ydb_ci() returned YDB_ERR_ZROSYNTAX
+PASS : $ZUSEDSTOR grew by less than 10000 bytes over 10000 more failed ydb_ci() calls
+PASS : no core file
+
