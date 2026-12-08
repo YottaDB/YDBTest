@@ -1,0 +1,28 @@
+#-------------------------------------------------------------------------------------------------------------#
+# [YDB#1444] Test a socket WRITE /WAIT with no timeout handles a MUPIP INTRPT or $ZTIMEOUT that arrives just  #
+# before it waits at once                                                                                     #
+#-------------------------------------------------------------------------------------------------------------#
+
+# A socket WRITE /WAIT with no timeout waited with no timeout, and checked for out-of-band events (a MUPIP
+# INTRPT, a $ZTIMEOUT) only when the signal of an event interrupted the wait. The signal of an event that arrived
+# before the wait started did not interrupt the wait, so the event was not handled until a socket became ready.
+#
+# White-box case 416 makes the process sleep just before each wait, until an out-of-band event happens or a
+# socket is ready, so the event always arrives in that window. Without the fix, every stage prints FAIL.
+
+# Stage 1 : WRITE /WAIT with no timeout on a listening socket, and a MUPIP INTRPT while the WRITE /WAIT is
+#           about to wait
+# Command : $gtm_dist/mumps -run waiter^ydb1444 1, $gtm_dist/mupip intrpt <pid>, then connect to the socket
+# Before the fix : $ZINTERRUPT did not run until the connection
+# With the fix   : expect $ZINTERRUPT to run in less than 20 seconds, and the WRITE /WAIT to return with
+#                  $KEY CONNECT after the connection
+PASS: the WRITE /WAIT handled the MUPIP INTRPT in less than 20 seconds
+PASS: the WRITE /WAIT then returned with $KEY CONNECT
+
+# Stage 2 : WRITE /WAIT with no timeout on a listening socket, and a $ZTIMEOUT that expires while the WRITE
+#           /WAIT is about to wait
+# Command : $gtm_dist/mumps -run waiter^ydb1444 2, which sets $ZTIMEOUT to 2 seconds before the WRITE /WAIT
+# Before the fix : the $ZTIMEOUT code did not run until a connection
+# With the fix   : expect the $ZTIMEOUT code to run in less than 20 seconds
+PASS: the WRITE /WAIT handled the $ZTIMEOUT in less than 20 seconds
+

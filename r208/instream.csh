@@ -199,6 +199,7 @@
 # reorg_trunc_scan_gbuffs-ydb1245	[nars]	Test MUPIP REORG -TRUNCATE finishes on a database with few global buffers whose last local bitmap maps only busy blocks
 # xoffack_heartbeat-ydb1442		[nars]	Test the Source Server completes the replication handshake after an Update Process restart when a heartbeat is due right after the REPL_XOFF_ACK
 # tt_read_outofband_wait-ydb1443	[nars]	Test a terminal READ handles a Ctrl-C, MUPIP INTRPT or $ZTIMEOUT that arrives just before it waits for input at once
+# socket_wait_outofband-ydb1444	[nars]	Test a socket WRITE /WAIT with no timeout handles a MUPIP INTRPT or $ZTIMEOUT that arrives just before it waits at once
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -390,6 +391,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic incr_no_lost_update-ydb
 setenv subtest_list_non_replic	"$subtest_list_non_replic rundown_killed_frozen-ydb1438"
 setenv subtest_list_non_replic	"$subtest_list_non_replic reorg_trunc_scan_gbuffs-ydb1245"
 setenv subtest_list_non_replic	"$subtest_list_non_replic tt_read_outofband_wait-ydb1443"
+setenv subtest_list_non_replic	"$subtest_list_non_replic socket_wait_outofband-ydb1444"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic enospc_mupip_stop-ydb1300"
 setenv subtest_list_replic	"$subtest_list_replic tptend_null_jnlpool-ydb1411"
@@ -473,6 +475,8 @@ if ("pro" == "$tst_image") then
 	setenv subtest_exclude_list "$subtest_exclude_list xoffack_heartbeat-ydb1442"
 	# tt_read_outofband_wait-ydb1443 needs white-box case 416, which only Debug builds have
 	setenv subtest_exclude_list "$subtest_exclude_list tt_read_outofband_wait-ydb1443"
+	# socket_wait_outofband-ydb1444 needs white-box case 416, which only Debug builds have
+	setenv subtest_exclude_list "$subtest_exclude_list socket_wait_outofband-ydb1444"
 endif
 
 # recload_encr_index-ydb1310 needs an encrypted database, and devparm_key_len-ydb1419 the encryption setup of the test
