@@ -1,0 +1,85 @@
+#---------------------------------------------------------------------------------------------------#
+# [YDB#1440] ZYENCODE to a global variable whose region has a maximum record size that is too small #
+#---------------------------------------------------------------------------------------------------#
+
+# ZYENCODE to a global variable stores the JSON string in chunk nodes, one per maximum record size of
+# the region, with the chunk number as an added subscript, and the number of chunks in the destination
+# node. Each stage runs stage<N>^ydb1440 in a new process on a separate database, created with the
+# maximum record size of the stage, which checks the error that ZYENCODE issues (if any) and what
+# ZYENCODE stored, and then checks the database with MUPIP INTEG (dbcheck.csh).
+
+# Stage 1 : ZYENCODE ^gvn=lvn, with a maximum record size of 0, which has room for no chunk
+# Command : $gtm_tst/com/dbcreate.csh mumps 1 -record_size=0
+# Command : $gtm_dist/mumps -run stage1^ydb1440
+# Before the fix : the process was killed by SIGINTDIV (an integer division by zero)
+# With the fix   : expect REC2BIG for a record of 1 byte (maximum 0) at ^y, nothing stored, no INTEG error
+PASS : REC2BIG as expected
+PASS : REC2BIG reports a record size (1) is greater than maximum (0)
+PASS : REC2BIG reports the destination ^y
+PASS : $data(^y)=0 (nothing was stored)
+PASS : dbcheck.csh found no database integrity errors
+
+# Stage 2 : ZYENCODE ^gvn=^gvn, with a maximum record size of 0
+# Command : $gtm_tst/com/dbcreate.csh mumps 1 -record_size=0
+# Command : $gtm_dist/mumps -run stage2^ydb1440
+# Before the fix : the process was killed by SIGINTDIV (an integer division by zero)
+# With the fix   : expect REC2BIG for a record of 1 byte (maximum 0) at ^y, nothing stored, no INTEG error
+PASS : REC2BIG as expected
+PASS : REC2BIG reports a record size (1) is greater than maximum (0)
+PASS : REC2BIG reports the destination ^y
+PASS : $data(^y)=0 (nothing was stored)
+PASS : dbcheck.csh found no database integrity errors
+
+# Stage 3 : ZYENCODE ^gvn=lvn, with a maximum record size of 1 and a JSON string of 16 bytes, so 16
+# chunks, as the number 16 needs 2 bytes
+# Command : $gtm_tst/com/dbcreate.csh mumps 1 -record_size=1
+# Command : $gtm_dist/mumps -run stage3^ydb1440
+# Before the fix : ZYENCODE stored the 16 chunks and then issued REC2BIG for the number of chunks,
+#                  leaving the chunks in ^y(1) to ^y(16) without the number of chunks in ^y
+# With the fix   : expect REC2BIG for a record of 2 bytes (maximum 1) at ^y, nothing stored, no INTEG error
+PASS : the JSON string is 16 bytes
+PASS : REC2BIG as expected
+PASS : REC2BIG reports a record size (2) is greater than maximum (1)
+PASS : REC2BIG reports the destination ^y
+PASS : $data(^y)=0 (nothing was stored)
+PASS : dbcheck.csh found no database integrity errors
+
+# Stage 4 : ZYENCODE ^gvn=^gvn, with a maximum record size of 1 and a JSON string of 16 bytes
+# Command : $gtm_tst/com/dbcreate.csh mumps 1 -record_size=1
+# Command : $gtm_dist/mumps -run stage4^ydb1440
+# Before the fix : ZYENCODE stored the 16 chunks and then issued REC2BIG for the number of chunks,
+#                  leaving the chunks in ^y(1) to ^y(16) without the number of chunks in ^y
+# With the fix   : expect REC2BIG for a record of 2 bytes (maximum 1) at ^y, nothing stored, no INTEG error
+PASS : the JSON string is 16 bytes
+PASS : REC2BIG as expected
+PASS : REC2BIG reports a record size (2) is greater than maximum (1)
+PASS : REC2BIG reports the destination ^y
+PASS : $data(^y)=0 (nothing was stored)
+PASS : dbcheck.csh found no database integrity errors
+
+# Stage 5 : ZYENCODE ^gvn=lvn, with a maximum record size of 2 and a JSON string of 198 bytes, so
+# 99 chunks, as the number 99 fits in 2 bytes
+# Command : $gtm_tst/com/dbcreate.csh mumps 1 -record_size=2
+# Command : $gtm_dist/mumps -run stage5^ydb1440
+# Before the fix : the same result (this stage is a control)
+# With the fix   : expect no error, ^y is 99, ZYDECODE of ^y gives back the source, no INTEG error
+PASS : the JSON string is 198 bytes
+PASS : no error as expected
+PASS : ^y is 99 (the number of chunks)
+PASS : ZYDECODE of ^y gives back the source
+PASS : dbcheck.csh found no database integrity errors
+
+# Stage 6 : ZYENCODE ^gvn=lvn, with a maximum record size of 2 and a JSON string of 199 bytes, so
+# 100 chunks, as the number 100 needs 3 bytes
+# Command : $gtm_tst/com/dbcreate.csh mumps 1 -record_size=2
+# Command : $gtm_dist/mumps -run stage6^ydb1440
+# Before the fix : ZYENCODE stored the 100 chunks and then issued REC2BIG for the number of chunks,
+#                  leaving the chunks in ^y(1) to ^y(100) without the number of chunks in ^y
+# With the fix   : expect REC2BIG for a record of 3 bytes (maximum 2) at ^y, nothing stored, no INTEG error
+PASS : the JSON string is 199 bytes
+PASS : REC2BIG as expected
+PASS : REC2BIG reports a record size (3) is greater than maximum (2)
+PASS : REC2BIG reports the destination ^y
+PASS : $data(^y)=0 (nothing was stored)
+PASS : dbcheck.csh found no database integrity errors
+
