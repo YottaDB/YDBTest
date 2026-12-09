@@ -21,8 +21,9 @@
 # there are any processes (of the different version) actively accessing the shared memory.
 # -------------------------------------------------------------------------------------------------------
 #
-# Randomly choose a prior version (to simulate a VERMISMATCH error).
-set prior_ver = `$gtm_tst/com/random_ver.csh -type any`
+# Randomly choose a prior version (to simulate a VERMISMATCH error). V6.2-001 is the oldest version that supports the
+# MUPIP RUNDOWN -RELINKCTL that this subtest runs with the prior version after the subtest kills the child.
+set prior_ver = `$gtm_tst/com/random_ver.csh -gte V62001`
 if ("$prior_ver" =~ "*-E-*") then
 	echo "No prior versions available: $prior_ver"
 	exit -1
