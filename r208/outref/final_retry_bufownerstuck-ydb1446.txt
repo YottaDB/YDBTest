@@ -1,0 +1,37 @@
+#----------------------------------------------------------------------------------------------------#
+# [YDB#1446] A process in the final retry of a transaction keeps crit while it waits for another     #
+# process to finish reading a database block                                                         #
+#----------------------------------------------------------------------------------------------------#
+
+# A process in the final retry of a transaction holds crit. When it had waited long enough for another
+# process to finish reading a block from disk to report BUFOWNERSTUCK, it released crit, and then went
+# on with the transaction without crit. A Debug build failed an assert in t_qread.c, and a Release
+# build could fail with GVPUTFAIL.
+#
+# White-box case 418 makes a reader process sleep 90 seconds while it holds the read lock on the
+# buffer of the leaf block of ^a(1), before it reads the block from disk. A waiter process in the final
+# retry of a TP transaction then reads ^a(1). Without the fix, the waiter fails the assert and exits
+# with a core.
+
+# Create the database
+
+# Stage 1 : fill ^a, and find the leaf block of ^a(1)
+# Command : $gtm_dist/mumps -run fill^ydb1446
+PASS : ^a(1) to ^a(2000) are set
+# Command : $DSE find -key="^a(1)"
+PASS : DSE shows a root block and a leaf block for ^a(1)
+
+# Stage 2 : the reader holds the read lock on the leaf block while the waiter, in the final retry of
+# a TP transaction, reads ^a(1)
+# Command : env ydb_white_box_test_case_enable=1 ydb_white_box_test_case_number=418 \
+#           ydb_white_box_test_case_count=<leaf block> $gtm_dist/mumps -run reader^ydb1446   (in the background)
+# Command : $gtm_dist/mumps -run waiter^ydb1446
+# The waiter is in the final retry ($TRESTART=3) and reads ^a(1)
+PASS : the waiter read ^a(1) and committed the transaction
+# Output of the reader :
+PASS : the reader read ^a(1)
+# Command : $gtm_tst/com/getoper.csh "$syslog_start" "" syslog.txt "" "BUFOWNERSTUCK, Pid <waiter> waiting for Pid <reader>"
+PASS : the operator log shows the waiter waited for the reader long enough to report BUFOWNERSTUCK
+
+# Check the database
+PASS : dbcheck.csh found no integrity errors
