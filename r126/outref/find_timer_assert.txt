@@ -15,10 +15,10 @@ SHELLsetenv term_env `tty`; echo $term_env > term_env.txt
 SHELL$ydb_dist/mumps -direct
 
 YDB>OPEN "unicodefifoM.pipe":(FIFO:WRITE:RECORDSIZE=-1:CHSET="M"):60
-^C%YDB-I-CTRLC, CTRL_C encountered
+##TEST_AWK(\^C)?%YDB-I-CTRLC, CTRL_C encountered
 
 YDB>OPEN "unicodefifoM.pipe":(FIFO:WRITE:RECORDSIZE=-1:CHSET="M"):60
-^C%YDB-I-CTRLC, CTRL_C encountered
+##TEST_AWK(\^C)?%YDB-I-CTRLC, CTRL_C encountered
 
 YDB>halt
 SHELL

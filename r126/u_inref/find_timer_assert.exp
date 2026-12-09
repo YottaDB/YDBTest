@@ -1,7 +1,7 @@
 #!/usr/bin/expect -f
 #################################################################
 #								#
-# Copyright (c) 2019-2024 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2019-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -24,6 +24,9 @@ proc send_ctrlc {} {
 	# newlines also get displayed depending on where in the libreadline code we are when the SIGINT is received. Therefore,
 	# to avoid this and wait for the OPEN command to start # executing, sleep for a small bit (1 second) before moving on to
 	# the next step (which is to send the Ctrl-C).
+	# The sleep is not always long enough on a loaded system, so the reference file accepts the CTRLC message with
+	# or without the "^C" echo. The sleep is still needed so that the Ctrl-C arrives while the OPEN runs (which the
+	# subtest tests) and not while libreadline handles the command line, which can also print an extra newline.
 	if {$::env(ydb_readline) == 1} {
 		sleep 1
 	}
