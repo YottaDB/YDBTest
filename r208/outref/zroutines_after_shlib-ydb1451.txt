@@ -1,0 +1,23 @@
+#--------------------------------------------------------------------------------------------------------#
+# [YDB#1451] Auto-relink and MUPIP RUNDOWN -RELINKCTL work for object directories after a shared library #
+#--------------------------------------------------------------------------------------------------------#
+
+# $ZROUTINES has an object directory d1, then a shared library, then an auto-relink-enabled object directory
+# d2. Without the fix, the code that looks up the auto-relink history of a routine, and the code of MUPIP
+# RUNDOWN -RELINKCTL without an argument, stop at the shared library and never see d2.
+# Both gtmroutines and ydb_routines are set, as the test framework sets ydb_routines, which takes precedence,
+# and GT.M uses only gtmroutines. The relinkctl files go to the subtest directory.
+
+# Stage 1 : a process calls $$^x, which comes from d2 and returns 1. Then a new version of x.m, which returns 2,
+# is compiled into d2 and ZRUPDATEd. The next call of $$^x by the process must return 2.
+$gtm_exe/mumps -run stage1
+PASS : the second call of $$^x returned 2 after the ZRUPDATE (first call returned 1, expected 1 then 2)
+
+# Stage 2 : a process links x from d2 and is then killed, which leaves the relinkctl file of d2 in place.
+# MUPIP RUNDOWN -RELINKCTL without an argument must then run down the relinkctl file of d2.
+$gtm_exe/mumps -run stage2
+Killed
+PASS : the killed process left 1 relinkctl file
+$gtm_exe/mupip rundown -relinkctl
+%YDB-I-RLNKCTLRNDWNSUC, Relinkctl file for $ZROUTINES directory ##TEST_PATH##/d2 successfully rundown
+PASS : MUPIP RUNDOWN -RELINKCTL removed the relinkctl file of d2
