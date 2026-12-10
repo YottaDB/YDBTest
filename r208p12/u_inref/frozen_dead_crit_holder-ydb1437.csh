@@ -151,7 +151,8 @@ CAT_EOF
 ($DSE < dse_holder.cmd >&! dse_holder.outx & ; echo $! >&! dse_holder.pid) >&! /dev/null
 set dsepid = `cat dse_holder.pid`
 @ waited = 0
-while (($waited < 120) && ! { $grep -q "Seized write critical section" dse_holder.outx })
+# The background DSE can create dse_holder.outx after the first check, so -s suppresses the message for a missing file
+while (($waited < 120) && ! { $grep -qs "Seized write critical section" dse_holder.outx })
 	sleep 1
 	@ waited++
 end
