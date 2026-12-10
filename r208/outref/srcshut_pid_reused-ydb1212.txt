@@ -1,0 +1,54 @@
+#--------------------------------------------------------------------------------------------------------#
+# [YDB#1212] Source server commands do not treat a process that reused a source server pid as the server #
+#--------------------------------------------------------------------------------------------------------#
+
+# Stage 1 : start passive source servers for secondary instances INSTB and INSTC
+# Command : $MUPIP replicate -instance_create -name=INSTA
+# Command : $MUPIP set -replication=on -region DEFAULT
+PASS : the instance file was created and replication is on
+# Command : $MUPIP replicate -source -start -passive -instsecondary=INSTB -log=src_INSTB.log
+# Command : $MUPIP replicate -source -start -passive -instsecondary=INSTC -log=src_INSTC.log
+# Command : $MUPIP replicate -source -checkhealth
+PASS : MUPIP REPLICATE -SOURCE -CHECKHEALTH reports both source servers alive
+
+# Start an M process (standin^ydb1212) that stands in for a process that reused the pid of a source server
+PASS : the M process started
+
+# Stage 2 : kill the source server for INSTB with SIGKILL, which leaves its pid in the journal pool
+PASS : the source server for INSTB was killed
+
+# Stage 3 : CHECKHEALTH for INSTB, with white box case 417
+# Command : $MUPIP replicate -source -checkhealth -instsecondary=INSTB
+PASS : CHECKHEALTH reports that the source server for INSTB is not alive
+
+# Stage 4 : SHOWBACKLOG for INSTB, with white box case 417
+# Command : $MUPIP replicate -source -showbacklog -instsecondary=INSTB
+PASS : SHOWBACKLOG does not report a passive source server for INSTB
+
+# Stage 5 : START a passive source server for INSTB, with white box case 417
+# Command : $MUPIP replicate -source -start -passive -instsecondary=INSTB -log=src_INSTB_5.log
+PASS : the source server for INSTB started
+
+# Stage 6 : kill the source server for INSTB again, then EDITINSTANCE CLEANSLOTS, with white box case 417
+# Command : $MUPIP replicate -editinstance -cleanslots mumps.repl
+PASS : CLEANSLOTS cleaned the slot of the source server for INSTB
+
+# Stage 7 : START a source server that needs the slot of a killed source server, with white box case 417
+# Start passive source servers for INSTD to INSTR, so that all 16 slots are in use, and kill the one for INSTR
+# Command : $MUPIP replicate -source -start -passive -instsecondary=INSTS -log=src_INSTS.log
+PASS : the source server for INSTS started in the slot of the killed source server
+
+# Stage 8 : shut down the source server for INSTC, with white box case 417
+# Command : $MUPIP replicate -source -shutdown -instsecondary=INSTC -timeout=0
+PASS : the shutdown command exited with status 0
+PASS : the shutdown command reported that the shutdown finished
+PASS : the shutdown took less than 60 seconds
+
+# Stage 9 : shut down all source servers, with white box case 417
+# Command : $MUPIP replicate -source -shutdown -timeout=0
+PASS : the shutdown command exited with status 0
+PASS : the shutdown command reported that the shutdown finished
+PASS : the shutdown took less than 60 seconds
+
+# Stop the M process (standin^ydb1212)
+PASS : the M process exited
