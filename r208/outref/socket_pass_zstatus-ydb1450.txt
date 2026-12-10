@@ -1,0 +1,27 @@
+#-------------------------------------------------------------------------------------------------------------#
+# [YDB#1450] Test $ZSTATUS has the message text and nothing goes to stderr when WRITE /ACCEPT or WRITE /PASS #
+# on a LOCAL socket fails                                                                                     #
+#-------------------------------------------------------------------------------------------------------------#
+
+# When WRITE /ACCEPT or WRITE /PASS on a LOCAL socket device opened with IOERROR="TRAP" failed, the error
+# handler got SOCKACCEPT or SOCKPASS with no message text in $ZSTATUS, and the text of the error and of the
+# system error went to stderr instead.
+
+# Stage 1 : WRITE /ACCEPT when the peer connects and closes the connection without passing a socket
+# Command : $gtm_dist/mumps -run accept^ydb1450
+# Before the fix : $ZSTATUS had no message text, and the text went to stderr
+# With the fix   : expect the text of the error and of the system error in $ZSTATUS, and nothing on stderr
+PASS : the error is SOCKACCEPT
+PASS : $ZSTATUS has the text of the SOCKACCEPT error
+PASS : $ZSTATUS has the text of the system error (Connection reset by peer)
+PASS : nothing was written to stderr
+
+# Stage 2 : WRITE /PASS when the peer has closed the connection
+# Command : $gtm_dist/mumps -run pass^ydb1450
+# Before the fix : $ZSTATUS had no message text, and the text went to stderr
+# With the fix   : expect the text of the error and of the system error in $ZSTATUS, and nothing on stderr
+PASS : the error is SOCKPASS
+PASS : $ZSTATUS has the text of the SOCKPASS error
+PASS : $ZSTATUS has the text of the system error (Broken pipe)
+PASS : nothing was written to stderr
+

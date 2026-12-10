@@ -205,6 +205,7 @@
 # zroutines_parse_error_free-ydb1445	[nars]	Test an error while parsing $ZROUTINES in $TEXT(), $ZJOBEXAM(), ydb_set_s() or ydb_ci() frees the copy of the string being parsed
 # final_retry_bufownerstuck-ydb1446	[nars]	Test a TP final retry keeps crit while it waits long enough for another process's disk read to report BUFOWNERSTUCK
 # tls_reject_alert-ydb1449		[nars]	Test a Source Server whose certificate the Receiver Server rejects under TLS 1.3 reads the alert and falls back to plaintext
+# socket_pass_zstatus-ydb1450		[nars]	Test $ZSTATUS has the message text and nothing goes to stderr when WRITE /ACCEPT or WRITE /PASS on a LOCAL socket fails
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -401,6 +402,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic srcshut_pid_reused-ydb1
 setenv subtest_list_non_replic	"$subtest_list_non_replic zyencode_record_size-ydb1440"
 setenv subtest_list_non_replic	"$subtest_list_non_replic zroutines_parse_error_free-ydb1445"
 setenv subtest_list_non_replic	"$subtest_list_non_replic final_retry_bufownerstuck-ydb1446"
+setenv subtest_list_non_replic	"$subtest_list_non_replic socket_pass_zstatus-ydb1450"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic enospc_mupip_stop-ydb1300"
 setenv subtest_list_replic	"$subtest_list_replic tptend_null_jnlpool-ydb1411"
