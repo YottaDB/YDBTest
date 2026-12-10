@@ -1,0 +1,28 @@
+# [YDB#1449] Test a Source Server whose certificate the Receiver Server rejects under TLS 1.3 reads the alert of
+# the Receiver Server, and so falls back to plaintext with -PLAINTEXTFALLBACK, even when the Receiver Server
+# closes the connection before the Source Server sends its next message.
+# With TLS 1.3, the Source Server completes its side of the TLS handshake before the Receiver Server checks its
+# certificate. Before the fix, the Receiver Server closed the connection right after the failed handshake, with
+# data from the Source Server still unread, so the connection was reset. The Source Server then got a connection
+# reset error instead of the alert, reconnected with TLS, and did so forever, without a TLS error or a fallback.
+# White box test case 419 (WBTEST_TLS_SRC_SLEEP_AFTER_HANDSHAKE) makes the Source Server sleep 500 milliseconds
+# after its side of the TLS handshake, so the Receiver Server always closes the connection first.
+
+# Remove the certificate of the TLSID INSTANCE1 from the TLS configuration file of INST1, so the Receiver Server
+# of INST2 rejects the TLS handshake of the Source Server of INST1
+# Start the Source Server of INST1 with -PLAINTEXTFALLBACK and white box test case 419
+==Executing MULTISITE_REPLIC 'STARTSRC INST1 INST2 RP'==
+# Start the Receiver Server of INST2 (no plaintext fallback)
+==Executing MULTISITE_REPLIC 'STARTRCV INST1 INST2'==
+# Wait for the Source Server of INST1 to fall back to plaintext, and for the Receiver Server of INST2 to reject
+# the plaintext connection with REPLNOTLS
+==Executing MULTISITE_REPLIC 'STOP INST1 INST2'==
+Shutting down Passive Source Server and Receiver Server in ##FILTERED##_REMOTE_TEST_PATH_/instance2
+Shutting down Primary Source Server Server in ##TEST_PATH##
+# Check the logs
+PASS : the Source Server slept after its side of the TLS handshake (white box test case 419)
+PASS : the Receiver Server issued TLSHANDSHAKE as an error
+PASS : the Source Server read the alert of the Receiver Server (tlsv13 alert certificate required)
+PASS : the Source Server fell back to plaintext
+PASS : the Receiver Server issued REPLNOTLS as an error
+

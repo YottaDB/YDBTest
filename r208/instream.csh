@@ -204,6 +204,7 @@
 # zyencode_record_size-ydb1440		[nars]	Test ZYENCODE to a global variable issues REC2BIG, and stores nothing, when a record is too small for a chunk or for the number of chunks
 # zroutines_parse_error_free-ydb1445	[nars]	Test an error while parsing $ZROUTINES in $TEXT(), $ZJOBEXAM(), ydb_set_s() or ydb_ci() frees the copy of the string being parsed
 # final_retry_bufownerstuck-ydb1446	[nars]	Test a TP final retry keeps crit while it waits long enough for another process's disk read to report BUFOWNERSTUCK
+# tls_reject_alert-ydb1449		[nars]	Test a Source Server whose certificate the Receiver Server rejects under TLS 1.3 reads the alert and falls back to plaintext
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -404,6 +405,7 @@ setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic enospc_mupip_stop-ydb1300"
 setenv subtest_list_replic	"$subtest_list_replic tptend_null_jnlpool-ydb1411"
 setenv subtest_list_replic	"$subtest_list_replic xoffack_heartbeat-ydb1442"
+setenv subtest_list_replic	"$subtest_list_replic tls_reject_alert-ydb1449"
 
 if ($?test_replic == 1) then
 	setenv subtest_list "$subtest_list_common $subtest_list_replic"
@@ -489,6 +491,8 @@ if ("pro" == "$tst_image") then
 	setenv subtest_exclude_list "$subtest_exclude_list srcshut_pid_reused-ydb1212"
 	# final_retry_bufownerstuck-ydb1446 needs white-box case 418, which only a Debug build has
 	setenv subtest_exclude_list "$subtest_exclude_list final_retry_bufownerstuck-ydb1446"
+	# tls_reject_alert-ydb1449 needs white-box case 419, which only Debug builds have
+	setenv subtest_exclude_list "$subtest_exclude_list tls_reject_alert-ydb1449"
 endif
 
 # recload_encr_index-ydb1310 needs an encrypted database, and devparm_key_len-ydb1419 the encryption setup of the test
