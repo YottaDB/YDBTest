@@ -214,6 +214,7 @@
 # statshare_nostatsdir-ydb1094		[nars]	Test VIEW "STATSHARE" after a reference to ^%YGS works when the statistics database cannot be created
 # ctrap_during_ctrap_reset-ydb1454	[nars]	Test a CTRAP that arrives while a CTRAP error is being reset gives a CTRAP error and no GTMASSERT2
 # ctrap_pops_queued_intrpt-ydb1455	[nars]	Test a CTRAP that pops a queued MUPIP INTRPT does not lose the MUPIP INTRPT or leave events stuck
+# compile_error_limit-ydb1225		[nars]	Test the compiler produces an object file for a routine with more than 128 lines that have a syntax error
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -418,6 +419,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic gld_inode_reuse-ydb1271
 setenv subtest_list_non_replic	"$subtest_list_non_replic statshare_nostatsdir-ydb1094"
 setenv subtest_list_non_replic	"$subtest_list_non_replic ctrap_during_ctrap_reset-ydb1454"
 setenv subtest_list_non_replic	"$subtest_list_non_replic ctrap_pops_queued_intrpt-ydb1455"
+setenv subtest_list_non_replic	"$subtest_list_non_replic compile_error_limit-ydb1225"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic enospc_mupip_stop-ydb1300"
 setenv subtest_list_replic	"$subtest_list_replic tptend_null_jnlpool-ydb1411"

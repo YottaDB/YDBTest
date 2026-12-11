@@ -4,8 +4,9 @@
 # Below is a test case from the commit message of YDB@4d509b3e
 # Generate M program [test.m] with 129 compile time errors
 # Run [mumps -machine -lis=test.lis test.m]
-# We expect lots of SPOREOL errors followed by ZLINKFILE and ZLNOOBJECT errors
-# Before YDB@4d509b3e, we used to see assert failures (instead of ZLINKFILE/ZLNOOBJECT) with a Debug build of YottaDB
+# We expect 129 SPOREOL errors and no assert failure
+# Before YDB@4d509b3e, we used to see assert failures with a Debug build of YottaDB
+# Before YDB#1225, the compiler stopped after 128 errors and we also saw ZLINKFILE and ZLNOOBJECT errors
 	 s x='a'
 	       ^-----
 		At column 8, line 1, source module ##TEST_PATH##/test.m
@@ -522,5 +523,5 @@
 	       ^-----
 		At column 8, line 129, source module ##TEST_PATH##/test.m
 %YDB-E-SPOREOL, Either a space or an end-of-line was expected but not found
-%YDB-E-ZLINKFILE, Error while zlinking "##TEST_PATH##/test.m"
-%YDB-E-ZLNOOBJECT, No object module was produced
+# Check that the compiler produced an object file [test.o] (YDB#1225 removed the limit of 128 errors)
+PASS : test.o exists

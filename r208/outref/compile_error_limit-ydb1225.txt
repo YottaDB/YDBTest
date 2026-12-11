@@ -1,0 +1,69 @@
+#----------------------------------------------------------------------------------------------------#
+# [YDB#1225] The compiler compiles a routine with more than 128 lines that have a syntax error, and  #
+# produces an object file for the routine                                                            #
+#----------------------------------------------------------------------------------------------------#
+
+# Without the fix, the compiler stopped reading a routine after the 129th line with a syntax error,
+# and did not produce an object file even with -IGNORE (the default), so the routine could not run.
+# A routine with lines that have syntax errors, but that never runs those lines, is valid M code.
+# With the fix, the compiler reads the whole routine, reports every error, and produces an object
+# file with -IGNORE, as it does for a routine with fewer errors.
+# Each routine eNNN.m below has NNN lines with a syntax error (" set x="), followed by the label ok,
+# which writes "ok reached". Each stage prints PASS or FAIL for each check.
+
+# Stage 1 : A routine with 128 lines that have a syntax error (the most that compiled without the
+#           fix). Expect 128 errors, an object file, and the label ok to run.
+# Before the fix : this stage passed, with the output below.
+# Command : $gtm_exe/mumps e128.m
+PASS : 128 EXPR errors reported (expected 128)
+PASS : e128_stage1.out has the errors EXPR
+PASS : object file e128.o exists is 1 (expected 1)
+# Command : $gtm_exe/mumps -run ok^e128
+PASS : ok^e128 wrote ok reached
+
+# Stage 2 : A routine with 129 lines that have a syntax error. Expect 129 errors, an object file,
+#           and the label ok to run.
+# Before the fix : no object file was produced (ZLNOOBJECT), so the object file check was a FAIL
+#                  line, and the check of the label ok was a FAIL line followed by ZLNOOBJECT, as
+#                  the compile on the ZLINK of e129 failed the same way.
+# Command : $gtm_exe/mumps e129.m
+PASS : 129 EXPR errors reported (expected 129)
+PASS : e129_stage2.out has the errors EXPR
+PASS : object file e129.o exists is 1 (expected 1)
+# Command : $gtm_exe/mumps -run ok^e129
+PASS : ok^e129 wrote ok reached
+
+# Stage 3 : A routine with 1000 lines that have a syntax error. Expect 1000 errors, an object file,
+#           and the label ok, which follows all the errors, to run.
+# Before the fix : the compiler reported only 129 errors and produced no object file, so the checks of
+#                  the number of errors, the object file and the label ok were FAIL lines.
+# Command : $gtm_exe/mumps e1000.m
+PASS : 1000 EXPR errors reported (expected 1000)
+PASS : e1000_stage3.out has the errors EXPR
+PASS : object file e1000.o exists is 1 (expected 1)
+# Command : $gtm_exe/mumps -run ok^e1000
+PASS : ok^e1000 wrote ok reached
+
+# Stage 4 : The routine of stage 3 compiled with -NOIGNORE. Expect 1000 errors, ZLINKFILE and
+#           ZLNOOBJECT, and no object file, as -NOIGNORE produces no object file for a routine
+#           with errors.
+# Before the fix : the compiler reported only 129 errors, so the first check was a FAIL line.
+# Command : $gtm_exe/mumps -noignore e1000.m
+PASS : 1000 EXPR errors reported (expected 1000)
+PASS : e1000_stage4.out has the errors EXPR ZLINKFILE ZLNOOBJECT
+PASS : object file e1000.o exists is 0 (expected 0)
+
+# Stage 5 : The routine of stage 3 compiled with -LIST. Expect 1000 errors, an object file, and a
+#           listing that ends with "1000 errors" and has no "COMPILATION TERMINATED DUE TO EXCESS
+#           ERRORS" line.
+# Before the fix : the compiler reported only 129 errors and produced no object file, and the
+#                  listing ended with "129 errors" and "COMPILATION TERMINATED DUE TO EXCESS
+#                  ERRORS", so all the checks but the one for the errors that were reported were
+#                  FAIL lines.
+# Command : $gtm_exe/mumps -list=e1000.lis e1000.m
+PASS : 1000 EXPR errors reported (expected 1000)
+PASS : e1000_stage5.out has the errors EXPR
+PASS : object file e1000.o exists is 1 (expected 1)
+PASS : listing has the line 1000 errors
+PASS : listing has no COMPILATION TERMINATED line
+
