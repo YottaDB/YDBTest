@@ -1,0 +1,80 @@
+#--------------------------------------------------------------------------------------------------#
+# [YDB#1452] ZYENCODE of a node whose subscripts are 0 to n - 1 and "" with GT.M null collation    #
+#--------------------------------------------------------------------------------------------------#
+
+# With GT.M null collation, a "" subscript collates after the integers and before the strings. Each
+# case runs case^ydb1452 in a new process, which ZYDECODEs a JSON string with a "" key next to keys
+# that are integers from 0, ZYENCODEs the variable back, and checks the JSON string ZYENCODE gives.
+# ZYENCODE writes the keys of an object in collation order. Each process gets 60 seconds.
+
+# Command : $gtm_tst/com/dbcreate.csh mumps 1 -null_subscripts=TRUE -nostdnull (in gtmcoll)
+# Command : $gtm_tst/com/dbcreate.csh mumps 1 -null_subscripts=TRUE -stdnull (in stdcoll)
+
+# Stage 1 : global variable ^t, region with GT.M null collation
+# Command : env ydb_lct_stdnull=1 timeout 60 $gtm_dist/mumps -run case^ydb1452 <case> gvn gtm
+# Before the fix : cases 1, 2, 8 and 9 encode the node as a JSON array and lose the "" key,
+#                  and ZYENCODE does not return in cases 3 to 6
+# With the fix   : expect PASS in every case
+PASS : case 1 : {"": [], "0": 1} gives {"0": 1, "": []}
+PASS : case 2 : {"": {}, "0": 1} gives {"0": 1, "": {}}
+PASS : case 3 : {"0": 1, "": [7]} gives {"0": 1, "": [7]}
+PASS : case 4 : {"0": 1, "": [7], "a": 2} gives {"0": 1, "": [7], "a": 2}
+PASS : case 5 : {"x": {"0": 1, "": {"b": 7}}, "y": 2} gives {"x": {"0": 1, "": {"b": 7}}, "y": 2}
+PASS : case 6 : [{"0": 1, "": [7]}, 2] gives [{"0": 1, "": [7]}, 2]
+PASS : case 7 : [1, 2, 3] gives [1, 2, 3]
+PASS : case 8 : {"0": 1, "1": 2, "": []} gives {"0": 1, "1": 2, "": []}
+PASS : case 9 : {"0": 1, "": [], "a": 2} gives {"0": 1, "": [], "a": 2}
+
+# Stage 2 : local variable t, with ydb_lct_stdnull 0 (GT.M null collation for local variables)
+# Command : env ydb_lct_stdnull=0 timeout 60 $gtm_dist/mumps -run case^ydb1452 <case> lvn gtm
+# Before the fix : cases 1, 2, 8 and 9 encode the node as a JSON array and lose the "" key,
+#                  and ZYENCODE does not return in cases 3 to 6
+# With the fix   : expect PASS in every case
+PASS : case 1 : {"": [], "0": 1} gives {"0": 1, "": []}
+PASS : case 2 : {"": {}, "0": 1} gives {"0": 1, "": {}}
+PASS : case 3 : {"0": 1, "": [7]} gives {"0": 1, "": [7]}
+PASS : case 4 : {"0": 1, "": [7], "a": 2} gives {"0": 1, "": [7], "a": 2}
+PASS : case 5 : {"x": {"0": 1, "": {"b": 7}}, "y": 2} gives {"x": {"0": 1, "": {"b": 7}}, "y": 2}
+PASS : case 6 : [{"0": 1, "": [7]}, 2] gives [{"0": 1, "": [7]}, 2]
+PASS : case 7 : [1, 2, 3] gives [1, 2, 3]
+PASS : case 8 : {"0": 1, "1": 2, "": []} gives {"0": 1, "1": 2, "": []}
+PASS : case 9 : {"0": 1, "": [], "a": 2} gives {"0": 1, "": [], "a": 2}
+
+# Stage 3 : global variable ^t, region with standard null collation
+# Command : env ydb_lct_stdnull=1 timeout 60 $gtm_dist/mumps -run case^ydb1452 <case> gvn std
+# Before the fix : the same result (this stage is a control)
+# With the fix   : expect PASS in every case
+PASS : case 1 : {"": [], "0": 1} gives {"": [], "0": 1}
+PASS : case 2 : {"": {}, "0": 1} gives {"": {}, "0": 1}
+PASS : case 3 : {"0": 1, "": [7]} gives {"": [7], "0": 1}
+PASS : case 4 : {"0": 1, "": [7], "a": 2} gives {"": [7], "0": 1, "a": 2}
+PASS : case 5 : {"x": {"0": 1, "": {"b": 7}}, "y": 2} gives {"x": {"": {"b": 7}, "0": 1}, "y": 2}
+PASS : case 6 : [{"0": 1, "": [7]}, 2] gives [{"": [7], "0": 1}, 2]
+PASS : case 7 : [1, 2, 3] gives [1, 2, 3]
+PASS : case 8 : {"0": 1, "1": 2, "": []} gives {"": [], "0": 1, "1": 2}
+PASS : case 9 : {"0": 1, "": [], "a": 2} gives {"": [], "0": 1, "a": 2}
+
+# Stage 4 : local variable t, with ydb_lct_stdnull 1 (standard null collation for local variables)
+# Command : env ydb_lct_stdnull=1 timeout 60 $gtm_dist/mumps -run case^ydb1452 <case> lvn std
+# Before the fix : the same result (this stage is a control)
+# With the fix   : expect PASS in every case
+PASS : case 1 : {"": [], "0": 1} gives {"": [], "0": 1}
+PASS : case 2 : {"": {}, "0": 1} gives {"": {}, "0": 1}
+PASS : case 3 : {"0": 1, "": [7]} gives {"": [7], "0": 1}
+PASS : case 4 : {"0": 1, "": [7], "a": 2} gives {"": [7], "0": 1, "a": 2}
+PASS : case 5 : {"x": {"0": 1, "": {"b": 7}}, "y": 2} gives {"x": {"": {"b": 7}, "0": 1}, "y": 2}
+PASS : case 6 : [{"0": 1, "": [7]}, 2] gives [{"": [7], "0": 1}, 2]
+PASS : case 7 : [1, 2, 3] gives [1, 2, 3]
+PASS : case 8 : {"0": 1, "1": 2, "": []} gives {"": [], "0": 1, "1": 2}
+PASS : case 9 : {"0": 1, "": [], "a": 2} gives {"": [], "0": 1, "a": 2}
+
+# Stage 5 : $QUERY() of a "" subscript after ZYENCODE, with GT.M null collation (a control)
+# Command : env ydb_lct_stdnull=<1 for ^t, 0 for t> $gtm_dist/mumps -run query^ydb1452 <gvn|lvn>
+# Before the fix : the same result
+# With the fix   : expect $QUERY(^t("")) to give ^t(0) and $QUERY(t("")) to give t(0), the first node, as
+#                  ZYENCODE changes how $QUERY() takes a "" subscript only while ZYENCODE runs
+PASS : $QUERY() of the "" subscript after ZYENCODE gives ^t(0)
+PASS : $QUERY() of the "" subscript after ZYENCODE gives t(0)
+
+PASS : dbcheck.csh found no database integrity errors in gtmcoll
+PASS : dbcheck.csh found no database integrity errors in stdcoll

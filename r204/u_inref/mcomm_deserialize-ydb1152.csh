@@ -28,8 +28,10 @@ endif
 # Set ydb_readline to prevent byte sequences in expect output below that occur when ydb_readline is unset
 setenv ydb_readline 1
 
-echo "# Create database with key_size of 256, record_size of 15 and null_subscripts TRUE"
-$gtm_tst/com/dbcreate.csh mumps -key_size=256 -record_size=15 -null_subscripts=TRUE >& dbcreate.out
+# The reference file has the order of a "" subscript and of a "" key with standard null collation, so ask for it, as a
+# GT.M V6 GDE (gtm_test_use_V6_DBs) creates a region with GT.M null collation by default
+echo "# Create database with key_size of 256, record_size of 15, null_subscripts TRUE and standard null collation"
+$gtm_tst/com/dbcreate.csh mumps -key_size=256 -record_size=15 -null_subscripts=TRUE -stdnull >& dbcreate.out
 echo
 
 echo "### Test 0: Test ZYENCODE and ZYDECODE compilation errors "

@@ -209,6 +209,7 @@
 # zroutines_after_shlib-ydb1451		[nars]	Test auto-relink and MUPIP RUNDOWN -RELINKCTL work for object directories after a shared library in $ZROUTINES
 # json_decimal_comma-ydb1283		[david]	Test ZYDECODE, ZYENCODE, and the SimpleAPI keep numbers intact in a decimal comma locale
 # tls_plaintext_fallback-ydb1299	[nars]	Test the plaintext-fallback TLS configuration option and the -[NO]PLAINTEXTFALLBACK qualifier of the replication servers
+# zyencode_gtm_null_coll-ydb1452	[nars]	Test ZYENCODE keeps the "" key of a node whose subscripts are 0 to n - 1 and "" with GT.M null collation, and returns
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -408,6 +409,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic final_retry_bufownerstu
 setenv subtest_list_non_replic	"$subtest_list_non_replic socket_pass_zstatus-ydb1450"
 setenv subtest_list_non_replic	"$subtest_list_non_replic zroutines_after_shlib-ydb1451"
 setenv subtest_list_non_replic	"$subtest_list_non_replic json_decimal_comma-ydb1283"
+setenv subtest_list_non_replic	"$subtest_list_non_replic zyencode_gtm_null_coll-ydb1452"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic enospc_mupip_stop-ydb1300"
 setenv subtest_list_replic	"$subtest_list_replic tptend_null_jnlpool-ydb1411"
