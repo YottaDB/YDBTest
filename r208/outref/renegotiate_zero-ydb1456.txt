@@ -1,0 +1,37 @@
+# -----------------------------------------------------------------------------------------------------------------
+# [YDB#1456] Test MUPIP REPLICATE -SOURCE -START accepts -RENEGOTIATE_INTERVAL=0, and that the Source Server then
+# never attempts a TLS renegotiation and schedules none. Before the fix, MUPIP compared the HEARTBEAT_PERIOD of
+# -CONNECTPARAMS with the interval even when the interval was 0, so MUPIP reported
+# RENEGOTIATE_INTERVAL [0] (in minutes) cannot be less than HEARTBEAT_PERIOD [<n>],
+# and did not start the Source Server.
+# The subtest uses a HEARTBEAT_PERIOD of 4 seconds. If an interval of 0 were treated as the minimum interval of
+# 1 minute, the Source Server would renegotiate 60 seconds after the TLS handshake, so the subtest waits 70 seconds.
+# -----------------------------------------------------------------------------------------------------------------
+
+# Step 1 : start replication from INST1 to INST2. The Source Server of INST1 is started with
+#          mupip replicate -source -start -connectparams=5,500,5,0,4 -tlsid=INSTANCE1 -renegotiate_interval=0 ...
+#          expect the Source Server to start
+PASS : the Source Server start command has -connectparams=5,500,5,0,4 -tlsid=INSTANCE1 -renegotiate_interval=0
+PASS : MUPIP did not report that RENEGOTIATE_INTERVAL cannot be less than HEARTBEAT_PERIOD
+PASS : replication started
+
+# Step 2 : mupip replicate -source -jnlpool -show
+#          expect HEARTBEAT_PERIOD 4, and both the input and the actual renegotiate interval 0
+PASS : Connect Parms Heartbeat Period is 4
+PASS : Input Renegotiate Interval is 0
+PASS : Actual Renegotiate Interval is 0
+
+# Step 3 : wait for the Source Server to connect to the Receiver Server
+#          expect the connection to use TLS
+PASS : the Source Server enabled TLS
+
+# Step 4 : wait 70 seconds (about 17 heartbeats), then mupip replicate -source -jnlpool -show
+#          expect no renegotiation in the Source Server log, the number of renegotiations to be 0, and no
+#          renegotiation to be scheduled (Next Renegotiate Time 0)
+PASS : the Source Server did not ask the Receiver Server for a renegotiation (no REPL_RENEG_ACK_ME)
+PASS : Number of TLS/SSL renegotiations is 0
+PASS : Next Renegotiate Time is 0
+
+# Step 5 : update INST1 with mumps -run %XCMD 'for i=1:1:1000 set ^x(i)=i', and wait for INST2 to catch up
+#          expect INST2 to have the same data as INST1
+PASS : INST2 has the same data as INST1

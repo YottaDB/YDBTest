@@ -215,6 +215,7 @@
 # ctrap_during_ctrap_reset-ydb1454	[nars]	Test a CTRAP that arrives while a CTRAP error is being reset gives a CTRAP error and no GTMASSERT2
 # ctrap_pops_queued_intrpt-ydb1455	[nars]	Test a CTRAP that pops a queued MUPIP INTRPT does not lose the MUPIP INTRPT or leave events stuck
 # compile_error_limit-ydb1225		[nars]	Test the compiler produces an object file for a routine with more than 128 lines that have a syntax error
+# renegotiate_zero-ydb1456		[nars]	Test MUPIP REPLICATE -SOURCE -START accepts -RENEGOTIATE_INTERVAL=0, and the Source Server then never renegotiates TLS
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -426,6 +427,7 @@ setenv subtest_list_replic	"$subtest_list_replic tptend_null_jnlpool-ydb1411"
 setenv subtest_list_replic	"$subtest_list_replic xoffack_heartbeat-ydb1442"
 setenv subtest_list_replic	"$subtest_list_replic tls_reject_alert-ydb1449"
 setenv subtest_list_replic	"$subtest_list_replic tls_plaintext_fallback-ydb1299"
+setenv subtest_list_replic	"$subtest_list_replic renegotiate_zero-ydb1456"
 
 if ($?test_replic == 1) then
 	setenv subtest_list "$subtest_list_common $subtest_list_replic"
