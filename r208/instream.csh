@@ -210,6 +210,7 @@
 # json_decimal_comma-ydb1283		[david]	Test ZYDECODE, ZYENCODE, and the SimpleAPI keep numbers intact in a decimal comma locale
 # tls_plaintext_fallback-ydb1299	[nars]	Test the plaintext-fallback TLS configuration option and the -[NO]PLAINTEXTFALLBACK qualifier of the replication servers
 # zyencode_gtm_null_coll-ydb1452	[nars]	Test ZYENCODE keeps the "" key of a node whose subscripts are 0 to n - 1 and "" with GT.M null collation, and returns
+# gld_inode_reuse-ydb1271		[nars]	Test SET $ZGBLDIR loads a new global directory that has the inode of a deleted or renamed one
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -410,6 +411,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic socket_pass_zstatus-ydb
 setenv subtest_list_non_replic	"$subtest_list_non_replic zroutines_after_shlib-ydb1451"
 setenv subtest_list_non_replic	"$subtest_list_non_replic json_decimal_comma-ydb1283"
 setenv subtest_list_non_replic	"$subtest_list_non_replic zyencode_gtm_null_coll-ydb1452"
+setenv subtest_list_non_replic	"$subtest_list_non_replic gld_inode_reuse-ydb1271"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic enospc_mupip_stop-ydb1300"
 setenv subtest_list_replic	"$subtest_list_replic tptend_null_jnlpool-ydb1411"

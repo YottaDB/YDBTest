@@ -1,0 +1,115 @@
+#-----------------------------------------------------------------------------------------------------#
+# [YDB#1271] SET $ZGBLDIR loads a new global directory that has the inode of a global directory that  #
+# the process loaded before, once the path of that global directory no longer names that file         #
+#-----------------------------------------------------------------------------------------------------#
+
+# A process keeps every global directory that the process loads, and before loading a global directory
+# file, looks for one that the process loaded from a file with the same device and inode. Without the
+# fix, a match on the device and inode alone was enough, so when the file that the process loaded a
+# global directory from was deleted or renamed, a new global directory file that had the same inode
+# got the global directory that the process loaded before. With the fix, the process also checks that
+# the path that the process loaded the global directory from still names a file with that inode.
+# a.gld names the database a.dat and b.gld the database b.dat. Each stage runs in a new process.
+
+# Stage 1 : SET $ZGBLDIR to s1.gld, a copy of a.gld. Then copy b.gld over s1.gld, which keeps the inode of
+#           s1.gld, and rename s1.gld to s1new.gld, so the path s1.gld no longer exists. Then SET $ZGBLDIR
+#           to s1new.gld and SET ^x=1. Expect the process to load s1new.gld and so use b.dat.
+# Before the fix : the process used the global directory that the process loaded from s1.gld, so
+#                  $VIEW("GVFILE","DEFAULT") was a.dat after SET $ZGBLDIR to s1new.gld, ^x went to a.dat,
+#                  and the new process saw $DATA(^x) 0. Those two lines below were FAIL lines.
+$gtm_exe/mumps -run stage1^ydb1271
+PASS : after SET $ZGBLDIR to s1.gld, $VIEW("GVFILE","DEFAULT") is a.dat (expected a.dat)
+# Command : cp b.gld s1.gld && mv s1.gld s1new.gld
+PASS : s1new.gld has the inode that s1.gld had
+PASS : after SET $ZGBLDIR to s1new.gld, $VIEW("GVFILE","DEFAULT") is b.dat (expected b.dat)
+# Command : SET ^x=1, then in a new process, SET $ZGBLDIR to s1new.gld and WRITE $DATA(^x)
+PASS : the new process sees ^x ($DATA(^x) is 1, expected 1)
+
+# Stage 2 : SET $ZGBLDIR to c2.gld, a copy of a.gld. Then copy b.gld over c2.gld, which keeps the inode
+#           of c2.gld, and SET $ZGBLDIR to c2link.gld, a hard link to c2.gld made before the stage.
+#           As c2.gld still exists with the same inode, expect the process to keep using the global
+#           directory that the process loaded from that file, and so a.dat.
+# Before the fix : this stage passed, with the output below.
+$gtm_exe/mumps -run stage2^ydb1271 c2 c2link.gld
+PASS : after SET $ZGBLDIR to c2.gld, $VIEW("GVFILE","DEFAULT") is a.dat (expected a.dat)
+# Command : cp b.gld c2.gld
+PASS : c2.gld kept its inode
+PASS : after SET $ZGBLDIR to c2link.gld, $VIEW("GVFILE","DEFAULT") is a.dat (expected a.dat)
+
+# Stage 3 : SET $ZGBLDIR to c3.gld, a copy of a.gld. Then copy b.gld over c3.gld, which keeps the inode
+#           of c3.gld, and SET $ZGBLDIR to c3link.gld, a symbolic link to c3.gld.
+#           As c3.gld still exists with the same inode, expect the process to keep using the global
+#           directory that the process loaded from that file, and so a.dat.
+# Before the fix : this stage passed, with the output below.
+$gtm_exe/mumps -run stage2^ydb1271 c3 c3link.gld
+PASS : after SET $ZGBLDIR to c3.gld, $VIEW("GVFILE","DEFAULT") is a.dat (expected a.dat)
+# Command : cp b.gld c3.gld
+PASS : c3.gld kept its inode
+PASS : after SET $ZGBLDIR to c3link.gld, $VIEW("GVFILE","DEFAULT") is a.dat (expected a.dat)
+
+# Stage 4 : SET $ZGBLDIR to <dir>/c4.gld, a copy of a.gld. Then copy b.gld over c4.gld, which keeps the
+#           inode of c4.gld, and SET $ZGBLDIR to <dir>/./c4.gld, another spelling of the same path.
+#           As c4.gld still exists with the same inode, expect the process to keep using the global
+#           directory that the process loaded from that file, and so a.dat.
+# Before the fix : this stage passed, with the output below.
+$gtm_exe/mumps -run stage2^ydb1271 c4 ./c4.gld
+PASS : after SET $ZGBLDIR to c4.gld, $VIEW("GVFILE","DEFAULT") is a.dat (expected a.dat)
+# Command : cp b.gld c4.gld
+PASS : c4.gld kept its inode
+PASS : after SET $ZGBLDIR to ./c4.gld, $VIEW("GVFILE","DEFAULT") is a.dat (expected a.dat)
+
+# Stage 5 : SET $ZGBLDIR to c5.gld, a copy of a.gld, and then to c5link.gld, a hard link to c5.gld. Remove
+#           c5link.gld, copy b.gld over c5.gld, which keeps the inode, and SET $ZGBLDIR to <dir>/./c5.gld.
+#           The path c5link.gld, the later of the two, no longer exists, but c5.gld still names the file, so
+#           expect the process to keep using the global directory that the process loaded, and so a.dat.
+# Before the fix : this stage passed, with the output below.
+$gtm_exe/mumps -run stage5^ydb1271 c5 c5link.gld hard link
+PASS : after SET $ZGBLDIR to c5.gld, $VIEW("GVFILE","DEFAULT") is a.dat (expected a.dat)
+PASS : after SET $ZGBLDIR to c5link.gld, $VIEW("GVFILE","DEFAULT") is a.dat (expected a.dat)
+# Command : rm c5link.gld && cp b.gld c5.gld
+PASS : c5.gld kept its inode
+PASS : after SET $ZGBLDIR to ./c5.gld, $VIEW("GVFILE","DEFAULT") is a.dat (expected a.dat)
+
+# Stage 6 : SET $ZGBLDIR to c6.gld, a copy of a.gld, and then to c6link.gld, a hard link to c6.gld. Remove
+#           c6.gld, copy b.gld over c6link.gld, which keeps the inode, and SET $ZGBLDIR to
+#           <dir>/./c6link.gld. c6link.gld still names the file, so expect the process to keep using the
+#           global directory that the process loaded, and so a.dat.
+# Before the fix : this stage passed, with the output below.
+$gtm_exe/mumps -run stage5^ydb1271 c6 c6link.gld hard orig
+PASS : after SET $ZGBLDIR to c6.gld, $VIEW("GVFILE","DEFAULT") is a.dat (expected a.dat)
+PASS : after SET $ZGBLDIR to c6link.gld, $VIEW("GVFILE","DEFAULT") is a.dat (expected a.dat)
+# Command : rm c6.gld && cp b.gld c6link.gld
+PASS : c6link.gld has the inode that c6.gld had
+PASS : after SET $ZGBLDIR to ./c6link.gld, $VIEW("GVFILE","DEFAULT") is a.dat (expected a.dat)
+
+# Stage 7 : SET $ZGBLDIR to c7.gld, a copy of a.gld, and then to c7link.gld, a symbolic link to c7.gld.
+#           Remove c7link.gld, copy b.gld over c7.gld, which keeps the inode, and SET $ZGBLDIR to
+#           <dir>/./c7.gld. The path c7link.gld, the later of the two, no longer exists, but c7.gld still
+#           names the file, so expect the process to keep using the global directory that the process
+#           loaded, and so a.dat.
+# Before the fix : this stage passed, with the output below.
+$gtm_exe/mumps -run stage5^ydb1271 c7 c7link.gld soft link
+PASS : after SET $ZGBLDIR to c7.gld, $VIEW("GVFILE","DEFAULT") is a.dat (expected a.dat)
+PASS : after SET $ZGBLDIR to c7link.gld, $VIEW("GVFILE","DEFAULT") is a.dat (expected a.dat)
+# Command : rm c7link.gld && cp b.gld c7.gld
+PASS : c7.gld kept its inode
+PASS : after SET $ZGBLDIR to ./c7.gld, $VIEW("GVFILE","DEFAULT") is a.dat (expected a.dat)
+
+# Stage 8 : SET $ZGBLDIR to c8.gld, a copy of a.gld, and then to c8link.gld, a symbolic link to c8.gld.
+#           Copy b.gld over c8.gld, which keeps the inode, and rename c8.gld to c8new.gld, so c8.gld no
+#           longer exists and c8link.gld names no file. Then SET $ZGBLDIR to c8new.gld. No path that the
+#           process loaded the global directory from names the file, so expect the process to load
+#           c8new.gld and so use b.dat.
+# Before the fix : the process used the global directory that the process loaded from c8.gld, so
+#                  $VIEW("GVFILE","DEFAULT") was a.dat after SET $ZGBLDIR to c8new.gld. The last line
+#                  below was a FAIL line.
+$gtm_exe/mumps -run stage5^ydb1271 c8 c8link.gld soft orig
+PASS : after SET $ZGBLDIR to c8.gld, $VIEW("GVFILE","DEFAULT") is a.dat (expected a.dat)
+PASS : after SET $ZGBLDIR to c8link.gld, $VIEW("GVFILE","DEFAULT") is a.dat (expected a.dat)
+# Command : cp b.gld c8.gld && mv c8.gld c8new.gld
+PASS : c8new.gld has the inode that c8.gld had
+PASS : after SET $ZGBLDIR to c8new.gld, $VIEW("GVFILE","DEFAULT") is b.dat (expected b.dat)
+
+# Check the integrity of a.dat and b.dat
+PASS : MUPIP INTEG of a.dat
+PASS : MUPIP INTEG of b.dat

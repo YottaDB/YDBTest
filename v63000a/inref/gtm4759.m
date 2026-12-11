@@ -3,7 +3,7 @@
 ; Copyright (c) 2016 Fidelity National Information		;
 ; Services, Inc. and/or its subsidiaries. All rights reserved.	;
 ;								;
-; Copyright (c) 2018 YottaDB LLC and/or its subsidiaries.	;
+; Copyright (c) 2018-2026 YottaDB LLC and/or its subsidiaries.	;
 ; All rights reserved.						;
 ;								;
 ;	This source code contains the intellectual property	;
@@ -131,5 +131,7 @@ test7
 	.	zsystem rm
 	kill ^a
 	write "TEST-I-PASS",!
-	set $zgbldir=zdir_"mumps.gld",^done($job)=1
+	; Go back to the test directory, as the relative database file name in mumps.gld is resolved against $zdir if
+	; mumps.gld has to be loaded again
+	set $zdir=zdir,$zgbldir=zdir_"mumps.gld",^done($job)=1
 	quit
