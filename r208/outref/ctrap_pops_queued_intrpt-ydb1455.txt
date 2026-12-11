@@ -1,0 +1,36 @@
+#---------------------------------------------------------------------------------------------------------------------#
+# [YDB#1455] Test a CTRAP that pops a queued MUPIP INTRPT does not lose the MUPIP INTRPT or leave events stuck        #
+# A process sets <CTRL-C> as a CTRAP character, a $ZINTERRUPT, and a $ZTIMEOUT that expires during a long ZCOMPILE    #
+# (which does not act on events before it ends), so the ztimeout event waits for the next M line. During the          #
+# ZCOMPILE, an expect script types <CTRL-C> and then sends a MUPIP INTRPT, so the ctrap event and the jobinterrupt    #
+# event are queued behind the ztimeout event, the jobinterrupt event at the head of the queue. The $ZTIMEOUT vector   #
+# then waits 3 seconds without a HANG and without anything that pops the event queue, and the expect script types a   #
+# second <CTRL-C>, which pops the jobinterrupt event. A later MUPIP INTRPT goes to the process after the CTRAP error. #
+#   Case 1 : no other event. Before the fix, the popped jobinterrupt event was lost, and $ZINTERRUPT ran only for     #
+#            the later MUPIP INTRPT.                                                                                  #
+#   Case 2 : the window is resized (with a SIGWINCH device parameter) before the first <CTRL-C>, so a sigwinch        #
+#            event is queued ahead of the ctrap event. Before the fix, a Debug build failed an assert, and a Release  #
+#            build acted on no event until the next HANG.                                                             #
+# With the fix, $ZINTERRUPT runs in the $ZTIMEOUT vector for the first MUPIP INTRPT, and again for the later one.     #
+#---------------------------------------------------------------------------------------------------------------------#
+
+# Create big.m, a routine of 200000 lines, for the ZCOMPILE that runs while the events arrive
+
+# Case 1 : run [expect ctrap_pops_queued_intrpt-ydb1455.exp 1]
+# Case 1 : expect no TEST-E-FAIL and no fatal error in the expect output
+# Case 1 : show result.txt, which the process writes at the end
+One CTRAP error : PASS
+$ZINTERRUPT ran in the $ZTIMEOUT vector for the first MUPIP INTRPT : PASS
+$ZINTERRUPT ran for both MUPIP INTRPTs : PASS
+# Case 1 : check that there is no fatal error file and no core file
+PASS
+
+# Case 2 : run [expect ctrap_pops_queued_intrpt-ydb1455.exp 2]
+# Case 2 : expect no TEST-E-FAIL and no fatal error in the expect output
+# Case 2 : show result.txt, which the process writes at the end
+One CTRAP error : PASS
+$ZINTERRUPT ran in the $ZTIMEOUT vector for the first MUPIP INTRPT : PASS
+$ZINTERRUPT ran for both MUPIP INTRPTs : PASS
+The SIGWINCH code ran : PASS
+# Case 2 : check that there is no fatal error file and no core file
+PASS

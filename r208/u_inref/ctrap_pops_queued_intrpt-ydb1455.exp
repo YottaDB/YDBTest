@@ -1,0 +1,58 @@
+#################################################################
+#								#
+# Copyright (c) 2026 YottaDB LLC and/or its subsidiaries.	#
+# All rights reserved.						#
+#								#
+#	This source code contains the intellectual property	#
+#	of its copyright holder(s), and is made available	#
+#	under a license.  If you do not know the terms of	#
+#	the license, please stop and do not read further.	#
+#								#
+#################################################################
+# The case (1 or 2) is the first argument. See the subtest script for the test flow.
+set case [lindex $argv 0]
+# The ZCOMPILE of big.m takes about 2 minutes in a Debug build on a loaded system, so wait up to 600 seconds for each step
+set timeout 600
+proc waitfile {f} {
+	set n 0
+	while {![file exists $f] && ($n < 6000)} {
+		after 100
+		incr n
+	}
+	if {![file exists $f]} {
+		puts "TEST-E-FAIL : no $f after 600 seconds"
+		exit 1
+	}
+}
+proc intrpt {pid} {
+	# MUPIP INTRPT reports on stderr, which "exec" treats as an error, so use "catch"
+	catch {exec $::env(gtm_dist)/mupip intrpt $pid} out
+}
+spawn $env(gtm_dist)/mumps -run target^ydb1455 $case
+waitfile ready.txt
+set fp [open ready.txt r]
+set pid [string trim [gets $fp]]
+close $fp
+# Let the $ZTIMEOUT of 0.1 seconds expire during the ZCOMPILE
+after 300
+if {2 == $case} {
+	exec stty rows 30 columns 90 < $spawn_out(slave,name)
+	after 100
+}
+send -- "\003"
+after 100
+intrpt $pid
+if {[file exists invector.txt]} {
+	puts "TEST-E-FAIL : the ZCOMPILE ended before the events arrived"
+}
+waitfile invector.txt
+after 200
+send -- "\003"
+waitfile indone.txt
+intrpt $pid
+expect {
+	timeout { puts "TEST-E-FAIL : the process did not end in 600 seconds" }
+	eof {}
+}
+catch {close}
+catch {wait}
