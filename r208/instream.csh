@@ -193,7 +193,7 @@
 # backup_exdev_fdclose-ydb1434		[nars]	Test a MUPIP BACKUP to another file system closes the files of the failed copy attempt before removing its temporary directory
 # reorg_keyorder_loop-ydb1436		[nars]	Test MUPIP REORG reports MUREORGFAIL instead of looping on a database whose index keys are out of order
 # frozen_dead_crit_holder-ydb1437	[nars]	Test a process waiting for a critical section salvages it if its holder was killed while the instance was frozen
-# extcall_tpnotacidsafe-ydb1439		[nars]	Test an external call declared TPNOTACIDSAFE keeps crit in the final retry and does not raise TPNOTACID
+# extcall_tpacidsafe-ydb1439		[nars]	Test an external call declared TPACIDSAFE keeps crit in the final retry and does not raise TPNOTACID
 # incr_no_lost_update-ydb1441		[nars]	Test processes that use $INCREMENT() on the same global variable node outside TP lose no increment
 # rundown_killed_frozen-ydb1438		[nars]	Test processes, MUPIP JOURNAL ROLLBACK and MUPIP RUNDOWN work on a database after a process that ran down the database was killed while waiting for an instance freeze
 # reorg_trunc_scan_gbuffs-ydb1245	[nars]	Test MUPIP REORG -TRUNCATE finishes on a database with few global buffers whose last local bitmap maps only busy blocks
@@ -394,7 +394,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic jnl_extract_memfd-ydb14
 setenv subtest_list_non_replic	"$subtest_list_non_replic backup_exdev_fdclose-ydb1434"
 setenv subtest_list_non_replic	"$subtest_list_non_replic reorg_keyorder_loop-ydb1436"
 setenv subtest_list_non_replic	"$subtest_list_non_replic frozen_dead_crit_holder-ydb1437"
-setenv subtest_list_non_replic	"$subtest_list_non_replic extcall_tpnotacidsafe-ydb1439"
+setenv subtest_list_non_replic	"$subtest_list_non_replic extcall_tpacidsafe-ydb1439"
 setenv subtest_list_non_replic	"$subtest_list_non_replic incr_no_lost_update-ydb1441"
 setenv subtest_list_non_replic	"$subtest_list_non_replic rundown_killed_frozen-ydb1438"
 setenv subtest_list_non_replic	"$subtest_list_non_replic reorg_trunc_scan_gbuffs-ydb1245"

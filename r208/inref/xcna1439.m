@@ -9,14 +9,14 @@
 ;	the license, please stop and do not read further.	;
 ;								;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-xcna1439	; Helper routines for the r208/extcall_tpnotacidsafe-ydb1439 subtest
+xcna1439	; Helper routines for the r208/extcall_tpacidsafe-ydb1439 subtest
 	quit
 	;
 xctable	; Write the entries of the external call table, with keywords chosen at random so that runs cover both orders
-	; of SIGSAFE and TPNOTACIDSAFE, and upper and lower case:
+	; of SIGSAFE and TPACIDSAFE, and upper and lower case:
 	;   unsafe		no keyword, or SIGSAFE alone (which does not skip the TPNOTACID check)
-	;   safe, safeset	TPNOTACIDSAFE alone, SIGSAFE before TPNOTACIDSAFE, or SIGSAFE after TPNOTACIDSAFE
-	;   both		SIGSAFE before or after TPNOTACIDSAFE, after a space following the colon
+	;   safe, safeset	TPACIDSAFE alone, SIGSAFE before TPACIDSAFE, or SIGSAFE after TPACIDSAFE
+	;   both		SIGSAFE before or after TPACIDSAFE, after a space following the colon
 	; Each keyword is in upper or lower case at random.
 	new tab
 	set tab=$char(9)
@@ -26,10 +26,10 @@ xctable	; Write the entries of the external call table, with keywords chosen at 
 	write "safeset:",tab,"ydb_long_t",tab,"set_y(I:ydb_long_t):",$$keywords($random(3)),!
 	quit
 	;
-keywords(order)	; TPNOTACIDSAFE alone (order 0), SIGSAFE before TPNOTACIDSAFE (1), or SIGSAFE after TPNOTACIDSAFE (2)
-	quit:0=order $$case("TPNOTACIDSAFE")
-	quit:1=order $$case("SIGSAFE")_" "_$$case("TPNOTACIDSAFE")
-	quit $$case("TPNOTACIDSAFE")_" "_$$case("SIGSAFE")
+keywords(order)	; TPACIDSAFE alone (order 0), SIGSAFE before TPACIDSAFE (1), or SIGSAFE after TPACIDSAFE (2)
+	quit:0=order $$case("TPACIDSAFE")
+	quit:1=order $$case("SIGSAFE")_" "_$$case("TPACIDSAFE")
+	quit $$case("TPACIDSAFE")_" "_$$case("SIGSAFE")
 	;
 case(keyword)	; "keyword" in upper or lower case, at random
 	quit $select($random(2):keyword,1:$zconvert(keyword,"L"))

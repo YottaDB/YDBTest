@@ -10,7 +10,7 @@
  *								*
  ****************************************************************/
 
-/* External routines for the r208/extcall_tpnotacidsafe-ydb1439 subtest */
+/* External routines for the r208/extcall_tpacidsafe-ydb1439 subtest */
 
 #include <stdio.h>
 #include "libyottadb.h"

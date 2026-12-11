@@ -1,16 +1,16 @@
 #---------------------------------------------------------------------------------------------------------------------#
-# [YDB#1439] Test the TPNOTACIDSAFE keyword of an external call table entry                                           #
+# [YDB#1439] Test the TPACIDSAFE keyword of an external call table entry                                              #
 # Inside a transaction, the final retry of an external call releases crit before the call (TPNOTACID check), and      #
-# once $TRESTART is greater than ydb_tpnotacidtries, the check raises TPNOTACID. An entry declared TPNOTACIDSAFE      #
+# once $TRESTART is greater than ydb_tpnotacidtries, the check raises TPNOTACID. An entry declared TPACIDSAFE         #
 # skips the check, so the final retry keeps crit across the call and the transaction commits.                         #
 # Each stage restarts a transaction with ydb_tpnotacidtries=4, calls an external routine in each try, and shows       #
 # whether the process holds crit on DEFAULT after the call. The final retry starts at $TRESTART=3.                    #
-#   1. an entry without TPNOTACIDSAFE (no keyword, or SIGSAFE alone): crit is not held after the call, and the call   #
+#   1. an entry without TPACIDSAFE (no keyword, or SIGSAFE alone): crit is not held after the call, and the call      #
 #      raises TPNOTACID after 5 restarts                                                                              #
-#   2. an entry with TPNOTACIDSAFE: crit is held after the call from $TRESTART=3 on, and the transaction commits at   #
+#   2. an entry with TPACIDSAFE: crit is held after the call from $TRESTART=3 on, and the transaction commits at      #
 #      $TRESTART=4 (the process stays in the final retry, where TRESTART is allowed only once)                        #
-#   3. an entry with SIGSAFE and TPNOTACIDSAFE, after a space following the colon: same as stage 2                    #
-#   4. an entry with TPNOTACIDSAFE whose routine updates ^y with ydb_set_s(): same as stage 2, and the update of the  #
+#   3. an entry with SIGSAFE and TPACIDSAFE, after a space following the colon: same as stage 2                       #
+#   4. an entry with TPACIDSAFE whose routine updates ^y with ydb_set_s(): same as stage 2, and the update of the     #
 #      final try is committed                                                                                         #
 # Whether SIGSAFE is present in stages 1, 2 and 4, the order of the keywords and their case are chosen at random.     #
 #---------------------------------------------------------------------------------------------------------------------#
@@ -18,9 +18,9 @@
 # Build the external routines and the external call table
 # The external call table (keywords chosen at random by xctable^xcna1439) :
 ##TEST_AWKunsafe:		ydb_long_t	ret_arg\(I:ydb_long_t\)(:(SIGSAFE|sigsafe))?
-##TEST_AWKsafe:		ydb_long_t	ret_arg\(I:ydb_long_t\):((TPNOTACIDSAFE|tpnotacidsafe)|(SIGSAFE|sigsafe) (TPNOTACIDSAFE|tpnotacidsafe)|(TPNOTACIDSAFE|tpnotacidsafe) (SIGSAFE|sigsafe))
-##TEST_AWKboth:		ydb_long_t	ret_arg\(I:ydb_long_t\): ((SIGSAFE|sigsafe) (TPNOTACIDSAFE|tpnotacidsafe)|(TPNOTACIDSAFE|tpnotacidsafe) (SIGSAFE|sigsafe))
-##TEST_AWKsafeset:	ydb_long_t	set_y\(I:ydb_long_t\):((TPNOTACIDSAFE|tpnotacidsafe)|(SIGSAFE|sigsafe) (TPNOTACIDSAFE|tpnotacidsafe)|(TPNOTACIDSAFE|tpnotacidsafe) (SIGSAFE|sigsafe))
+##TEST_AWKsafe:		ydb_long_t	ret_arg\(I:ydb_long_t\):((TPACIDSAFE|tpacidsafe)|(SIGSAFE|sigsafe) (TPACIDSAFE|tpacidsafe)|(TPACIDSAFE|tpacidsafe) (SIGSAFE|sigsafe))
+##TEST_AWKboth:		ydb_long_t	ret_arg\(I:ydb_long_t\): ((SIGSAFE|sigsafe) (TPACIDSAFE|tpacidsafe)|(TPACIDSAFE|tpacidsafe) (SIGSAFE|sigsafe))
+##TEST_AWKsafeset:	ydb_long_t	set_y\(I:ydb_long_t\):((TPACIDSAFE|tpacidsafe)|(SIGSAFE|sigsafe) (TPACIDSAFE|tpacidsafe)|(TPACIDSAFE|tpacidsafe) (SIGSAFE|sigsafe))
 
 # Create the database
 

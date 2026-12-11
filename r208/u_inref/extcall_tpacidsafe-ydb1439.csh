@@ -12,18 +12,18 @@
 #################################################################
 
 echo "#---------------------------------------------------------------------------------------------------------------------#"
-echo '# [YDB#1439] Test the TPNOTACIDSAFE keyword of an external call table entry                                           #'
+echo '# [YDB#1439] Test the TPACIDSAFE keyword of an external call table entry                                              #'
 echo '# Inside a transaction, the final retry of an external call releases crit before the call (TPNOTACID check), and      #'
-echo '# once $TRESTART is greater than ydb_tpnotacidtries, the check raises TPNOTACID. An entry declared TPNOTACIDSAFE      #'
+echo '# once $TRESTART is greater than ydb_tpnotacidtries, the check raises TPNOTACID. An entry declared TPACIDSAFE         #'
 echo '# skips the check, so the final retry keeps crit across the call and the transaction commits.                         #'
 echo '# Each stage restarts a transaction with ydb_tpnotacidtries=4, calls an external routine in each try, and shows       #'
 echo '# whether the process holds crit on DEFAULT after the call. The final retry starts at $TRESTART=3.                    #'
-echo '#   1. an entry without TPNOTACIDSAFE (no keyword, or SIGSAFE alone): crit is not held after the call, and the call   #'
+echo '#   1. an entry without TPACIDSAFE (no keyword, or SIGSAFE alone): crit is not held after the call, and the call      #'
 echo '#      raises TPNOTACID after 5 restarts                                                                              #'
-echo '#   2. an entry with TPNOTACIDSAFE: crit is held after the call from $TRESTART=3 on, and the transaction commits at   #'
+echo '#   2. an entry with TPACIDSAFE: crit is held after the call from $TRESTART=3 on, and the transaction commits at      #'
 echo '#      $TRESTART=4 (the process stays in the final retry, where TRESTART is allowed only once)                        #'
-echo '#   3. an entry with SIGSAFE and TPNOTACIDSAFE, after a space following the colon: same as stage 2                    #'
-echo '#   4. an entry with TPNOTACIDSAFE whose routine updates ^y with ydb_set_s(): same as stage 2, and the update of the  #'
+echo '#   3. an entry with SIGSAFE and TPACIDSAFE, after a space following the colon: same as stage 2                       #'
+echo '#   4. an entry with TPACIDSAFE whose routine updates ^y with ydb_set_s(): same as stage 2, and the update of the     #'
 echo '#      final try is committed                                                                                         #'
 echo '# Whether SIGSAFE is present in stages 1, 2 and 4, the order of the keywords and their case are chosen at random.     #'
 echo "#---------------------------------------------------------------------------------------------------------------------#"
