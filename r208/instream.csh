@@ -212,6 +212,7 @@
 # zyencode_gtm_null_coll-ydb1452	[nars]	Test ZYENCODE keeps the "" key of a node whose subscripts are 0 to n - 1 and "" with GT.M null collation, and returns
 # gld_inode_reuse-ydb1271		[nars]	Test SET $ZGBLDIR loads a new global directory that has the inode of a deleted or renamed one
 # statshare_nostatsdir-ydb1094		[nars]	Test VIEW "STATSHARE" after a reference to ^%YGS works when the statistics database cannot be created
+# ctrap_during_ctrap_reset-ydb1454	[nars]	Test a CTRAP that arrives while a CTRAP error is being reset gives a CTRAP error and no GTMASSERT2
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -414,6 +415,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic json_decimal_comma-ydb1
 setenv subtest_list_non_replic	"$subtest_list_non_replic zyencode_gtm_null_coll-ydb1452"
 setenv subtest_list_non_replic	"$subtest_list_non_replic gld_inode_reuse-ydb1271"
 setenv subtest_list_non_replic	"$subtest_list_non_replic statshare_nostatsdir-ydb1094"
+setenv subtest_list_non_replic	"$subtest_list_non_replic ctrap_during_ctrap_reset-ydb1454"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic enospc_mupip_stop-ydb1300"
 setenv subtest_list_replic	"$subtest_list_replic tptend_null_jnlpool-ydb1411"
@@ -507,6 +509,8 @@ if ("pro" == "$tst_image") then
 	setenv subtest_exclude_list "$subtest_exclude_list final_retry_bufownerstuck-ydb1446"
 	# tls_reject_alert-ydb1449 needs white-box case 419, which only Debug builds have
 	setenv subtest_exclude_list "$subtest_exclude_list tls_reject_alert-ydb1449"
+	# ctrap_during_ctrap_reset-ydb1454 needs white-box case 420, which only Debug builds have
+	setenv subtest_exclude_list "$subtest_exclude_list ctrap_during_ctrap_reset-ydb1454"
 endif
 
 # recload_encr_index-ydb1310 needs an encrypted database, and devparm_key_len-ydb1419 the encryption setup of the test

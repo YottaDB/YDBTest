@@ -1,0 +1,30 @@
+#################################################################
+#								#
+# Copyright (c) 2026 YottaDB LLC and/or its subsidiaries.	#
+# All rights reserved.						#
+#								#
+#	This source code contains the intellectual property	#
+#	of its copyright holder(s), and is made available	#
+#	under a license.  If you do not know the terms of	#
+#	the license, please stop and do not read further.	#
+#								#
+#################################################################
+# Type <CTRL-C> once the process has set the CTRAP character, then wait for the process to end
+set timeout 60
+spawn $env(gtm_dist)/mumps -run target^ydb1454
+set n 0
+while {![file exists ready.txt] && ($n < 600)} {
+	after 100
+	incr n
+}
+if {![file exists ready.txt]} {
+	puts "TEST-E-FAIL : the process did not start in 60 seconds"
+	exit 1
+}
+send -- "\003"
+expect {
+	timeout { puts "TEST-E-FAIL : the process did not end in 60 seconds" }
+	eof {}
+}
+catch {close}
+catch {wait}

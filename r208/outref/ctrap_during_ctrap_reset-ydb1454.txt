@@ -1,0 +1,20 @@
+#---------------------------------------------------------------------------------------------------------------------#
+# [YDB#1454] Test a CTRAP that arrives while a CTRAP error is being reset gives a CTRAP error and no GTMASSERT2       #
+# A process sets <CTRL-C> as a CTRAP character on its principal device and a $ETRAP that clears $ECODE and goes to a  #
+# label, and an expect script types <CTRL-C>. White box case 420 (WBTEST_CTRAP_DURING_CTRAP_RESET) makes two more     #
+# <CTRL-C> CTRAPs arrive, both of which a high rate of <CTRL-C> can also make arrive:                                 #
+#   1. while the error handling of the first CTRAP resets its event, after the transfer table reset and before the    #
+#      event state reset                                                                                              #
+#   2. right after the $ETRAP code leaves the error frame (in op_unwind(), after the last event check before the next #
+#      M line)                                                                                                        #
+# Before the fix, the CTRAP of item 1 is left in the transfer table with its event state "not in play", the CTRAP of  #
+# item 2 then sets the event to "no event" with the transfer table unchanged, and the next M line fails with          #
+# GTMASSERT2 in async_action(). With the fix, the CTRAP of item 1 is a second CTRAP error and item 2 adds nothing.    #
+#---------------------------------------------------------------------------------------------------------------------#
+
+# Run [expect ctrap_during_ctrap_reset-ydb1454.exp] with white box case 420 enabled
+# Expect no TEST-E-FAIL and no fatal error in the expect output
+# Show result.txt, which the process writes at the end
+The CTRAP that arrived during the reset was a second CTRAP error : PASS
+# Check that there is no fatal error file and no core file
+PASS
