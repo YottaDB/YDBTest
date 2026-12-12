@@ -24,13 +24,18 @@ target	; ct and zi are not NEWed as the $ETRAP and $ZINTERRUPT code below update
 	set end=$zut+10000000
 loop	;
 	for  set x=$increment(i) quit:$zut>end
+	; The expect script types <CTRL-C> until result.txt exists, which the OPEN below creates before the WRITEs. Turn off
+	; CTRAP first, so a <CTRL-C> after the OPEN does not go to loop again and write the first line of result.txt twice.
+	; A CTRAP that is recognized before this USE goes to loop, which ends the FOR loop at once and gets here again.
+	use $principal:(ctrap="")
 	set file="result.txt"
-	open file:newversion
-	use file
-	write "Process ran for 10 seconds : PASS",!
-	write "More than one CTRAP was handled : ",$select(ct>1:"PASS",1:"FAIL ("_ct_")"),!
-	write "More than one interrupt was handled : ",$select(zi>1:"PASS",1:"FAIL ("_zi_")"),!
-	close file
+	; A <CTRL-C> that arrived before the USE above can still be recognized later, at the start of a line. So
+	; OPEN, write and CLOSE result.txt on one line: if that CTRAP then goes to loop, result.txt is closed, and
+	; the OPEN with NEWVERSION here starts the file again.
+	set x="Process ran for 10 seconds : PASS"_$char(10)
+	set x=x_"More than one CTRAP was handled : "_$select(ct>1:"PASS",1:"FAIL ("_ct_")")_$char(10)
+	set x=x_"More than one interrupt was handled : "_$select(zi>1:"PASS",1:"FAIL ("_zi_")")
+	open file:newversion use file write x,! close file
 	set file="counts.txt" open file:newversion use file write "ct=",ct," zi=",zi," i=",i,! close file
 	halt
 
