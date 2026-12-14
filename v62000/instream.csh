@@ -155,6 +155,12 @@ if ($gtm_test_libyottadb_asan_enabled) then
 	# That creates shadow memory to keep track of memory leaks and allocates that at a very big address.
 	# That fails with tests that limit virtual memory. Therefore disable such subtests when ASAN is enabled.
 	setenv subtest_exclude_list "$subtest_exclude_list gtm8047"
+else if ($gtm_test_coverage_enabled) then
+	# YottaDB was built with coverage enabled. The gtm8047 subtest limits virtual memory, and with some random limits the
+	# coverage code that writes the gtm.c.gcda file at process exit cannot map that file, and gets a SIG-11 that repeats
+	# forever while the process holds a write lock on that file. Every other "mumps" process then hangs at exit waiting for
+	# that lock. Therefore disable this subtest if coverage is enabled, as the v53002/C9D12002471 subtest is disabled.
+	setenv subtest_exclude_list "$subtest_exclude_list gtm8047"
 endif
 
 # Submit the list of subtests
