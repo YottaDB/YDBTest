@@ -28,6 +28,8 @@ YDB>
 YDB>
 
 YDB>
+# Wait for INST2 to apply the updates so the kill below does not stop the update process in the middle of a commit
+==Executing MULTISITE_REPLIC 'SYNC INST1 INST2'==
 # Kill the update process on INST2
 ==Executing MULTISITE_REPLIC 'RUN INST1 $gtm_tst/com/simpleinstanceupdate.csh 50'==
 

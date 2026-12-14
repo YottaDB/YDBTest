@@ -75,6 +75,8 @@ $MSR RUN INST1 '$gtm_tst/com/simpleinstanceupdate.csh 50'
 
 
 # =========== Test case (2) begin ===========
+echo "# Wait for INST2 to apply the updates so the kill below does not stop the update process in the middle of a commit"
+$MSR SYNC INST1 INST2
 # Get the pid of update process on the secondary and kill/restart it
 $MSR RUN INST2 '$MUPIP replic -receiver -checkhealth ' >&! checkhealthINST2_2.out
 set updprocpid = `$tst_awk '/PID.*Update process/{print $2}' checkhealthINST2_2.out`
@@ -111,7 +113,7 @@ endif
 $MSR RUN INST1 '$gtm_tst/com/simpleinstanceupdate.csh 50'
 # =========== Test case (3) end ===========
 
-# Since the framework is manually hacked to introduce prior versions at the remote sides, regular framework commands like MSR SYNC or MSR STOP won't work
+# The receiver sides are started by hand (prior versions), not with MSR STARTRCV, so they are stopped by hand too
 $MSR RUN SRC=INST1 RCV=INST2 '$gtm_tst/com/wait_until_src_backlog_below.csh 0'
 $MSR RUN SRC=INST1 RCV=INST3 '$gtm_tst/com/wait_until_src_backlog_below.csh 0'
 $MSR RUN RCV=INST2 SRC=INST1 '$gtm_tst/com/wait_until_rcvr_backlog_clear.csh'
