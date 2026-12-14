@@ -149,6 +149,26 @@ PASS : kip_set_by_dse is 1
 # Command : $DSE maps -restore
 PASS : kip_set_by_dse and kill_in_prog are both 0
 
+# Stage 9 : MUPIP FREEZE while a KILL ends. The FREEZE reads a non-zero kill_in_prog, and then scans
+# the list of processes doing a KILL to see whether any of them is alive. A KILL that ends between the
+# two lowers kill_in_prog first and then removes its process id, so the scan can find the list empty
+# although the KILL ended normally. Hold a KILL in phase II with WBTEST_ABANDONEDKILL, and run the
+# FREEZE with WBTEST_FREEZE_KIP_SCAN_AFTER_KILL_ENDS, which makes it wait for that KILL to end after it
+# reads kill_in_prog and before it scans the list.
+# Expected : the FREEZE freezes all regions
+# Before the fix : the FREEZE fails with MUNOFINISH, taking the KILL for one with no process left
+##SUSPEND_OUTPUT PRO
+# Command : $gtm_dist/mumps -run setupc^ydb1231
+setupc done
+# Command : $gtm_dist/mumps -run hold^ydb1231 1, in the background
+# Command : $MUPIP freeze -on "*"
+PASS : the FREEZE waited for the KILL to end and then froze all regions
+##ALLOW_OUTPUT PRO
+##SUSPEND_OUTPUT DBG
+# WBTEST_ABANDONEDKILL and WBTEST_FREEZE_KIP_SCAN_AFTER_KILL_ENDS are DEBUG only, so with a pro build
+# this stage is skipped
+##ALLOW_OUTPUT DBG
+
 # Done
 ##SOURCE_PATH##/mupip
 ##SOURCE_PATH##/mupip integ -REG *

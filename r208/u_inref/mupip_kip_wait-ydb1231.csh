@@ -360,5 +360,50 @@ else
 endif
 echo
 
+echo "# Stage 9 : MUPIP FREEZE while a KILL ends. The FREEZE reads a non-zero kill_in_prog, and then scans"
+echo "# the list of processes doing a KILL to see whether any of them is alive. A KILL that ends between the"
+echo "# two lowers kill_in_prog first and then removes its process id, so the scan can find the list empty"
+echo "# although the KILL ended normally. Hold a KILL in phase II with WBTEST_ABANDONEDKILL, and run the"
+echo "# FREEZE with WBTEST_FREEZE_KIP_SCAN_AFTER_KILL_ENDS, which makes it wait for that KILL to end after it"
+echo "# reads kill_in_prog and before it scans the list."
+echo "# Expected : the FREEZE freezes all regions"
+echo "# Before the fix : the FREEZE fails with MUNOFINISH, taking the KILL for one with no process left"
+if ("pro" == "$tst_image") then
+	echo "# WBTEST_ABANDONEDKILL and WBTEST_FREEZE_KIP_SCAN_AFTER_KILL_ENDS are DEBUG only, so with a pro build"
+	echo "# this stage is skipped"
+else
+	echo '# Command : $gtm_dist/mumps -run setupc^ydb1231'
+	$gtm_dist/mumps -run setupc^ydb1231
+	setenv gtm_white_box_test_case_enable 1
+	setenv gtm_white_box_test_case_number 21
+	setenv gtm_white_box_test_case_count 1
+	echo '# Command : $gtm_dist/mumps -run hold^ydb1231 1, in the background'
+	($gtm_dist/mumps -run hold^ydb1231 1 >&! hold_freeze.outx &)
+	$gtm_tst/com/wait_for_log.csh -log hold_freeze.outx -waitcreation -duration 60 -message "WBTEST_ABANDONEDKILL waiting in Phase II of Kill"
+	# WBTEST_FREEZE_KIP_SCAN_AFTER_KILL_ENDS is 421
+	setenv gtm_white_box_test_case_number 421
+	echo '# Command : $MUPIP freeze -on "*"'
+	$MUPIP freeze -on "*" >&! freeze_kill_ends.out
+	unsetenv gtm_white_box_test_case_enable
+	unsetenv gtm_white_box_test_case_number
+	unsetenv gtm_white_box_test_case_count
+	$MUPIP freeze -off "*" >&! unfreeze_kill_ends.out
+	$gtm_tst/com/wait_for_proc_to_die.csh `cat hold1.pid` 120
+	set waited = `$grep -c "WBTEST_FREEZE_KIP_SCAN_AFTER_KILL_ENDS waiting for the KILL to end" freeze_kill_ends.out`
+	set frozen = `$grep -c "All requested regions frozen" freeze_kill_ends.out`
+	set kipset = `$grep -c "Kill in progress indicator is set" freeze_kill_ends.out`
+	if ((1 == $waited) && (1 == $frozen) && (0 == $kipset)) then
+		echo "PASS : the FREEZE waited for the KILL to end and then froze all regions"
+	else
+		echo "FAIL : the FREEZE waited for the KILL $waited times, froze all regions $frozen times and"
+		echo "       reported the kill in progress indicator $kipset times, expected 1, 1 and 0. See"
+		echo "       freeze_kill_ends.out"
+		$tst_gzip freeze_kill_ends.out
+	endif
+	$grep -q "kill done" hold_freeze.outx
+	if ($status) echo "FAIL : hold^ydb1231 1 did not finish its KILL, see hold_freeze.outx"
+endif
+echo
+
 echo "# Done"
 $gtm_tst/com/dbcheck.csh
