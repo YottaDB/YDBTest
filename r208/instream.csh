@@ -216,6 +216,7 @@
 # ctrap_pops_queued_intrpt-ydb1455	[nars]	Test a CTRAP that pops a queued MUPIP INTRPT does not lose the MUPIP INTRPT or leave events stuck
 # compile_error_limit-ydb1225		[nars]	Test the compiler produces an object file for a routine with more than 128 lines that have a syntax error
 # renegotiate_zero-ydb1456		[nars]	Test MUPIP REPLICATE -SOURCE -START accepts -RENEGOTIATE_INTERVAL=0, and the Source Server then never renegotiates TLS
+# reorg_upgrade_split-ydb1059		[nars]	Test MUPIP REORG -UPGRADE works when the MUPIP REORG it invokes splits an index block whose right half would not fit in a block at the fill factor
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -421,6 +422,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic statshare_nostatsdir-yd
 setenv subtest_list_non_replic	"$subtest_list_non_replic ctrap_during_ctrap_reset-ydb1454"
 setenv subtest_list_non_replic	"$subtest_list_non_replic ctrap_pops_queued_intrpt-ydb1455"
 setenv subtest_list_non_replic	"$subtest_list_non_replic compile_error_limit-ydb1225"
+setenv subtest_list_non_replic	"$subtest_list_non_replic reorg_upgrade_split-ydb1059"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic enospc_mupip_stop-ydb1300"
 setenv subtest_list_replic	"$subtest_list_replic tptend_null_jnlpool-ydb1411"

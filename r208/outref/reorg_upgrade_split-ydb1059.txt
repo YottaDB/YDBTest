@@ -1,0 +1,28 @@
+#-----------------------------------------------------------------------------------------------------------#
+# [YDB#1059] MUPIP REORG -UPGRADE works when the MUPIP REORG it invokes splits an index block whose right   #
+# half would not fit in a block if the left half stopped at the fill factor                                 #
+#-----------------------------------------------------------------------------------------------------------#
+
+# Stage 1 : create a V6 database with a prior V6 version and set the nodes of ^intp in the order of the test run
+# Command : $GDE @gde.cmd   (with the prior version)
+# Command : $MUPIP create   (with the prior version)
+PASS : the global directory and the database file were created
+# Command : $gtm_exe/mumps -run ydb1059split   (with the prior version)
+# Before the fix : same output as below
+PASS : the 10150 nodes of ^intp were set
+
+# Stage 2 : run MUPIP UPGRADE with this version
+# Command : $GDE exit   (converts the global directory)
+# Command : $MUPIP upgrade -region DEFAULT
+# Before the fix : same output as below
+PASS : MUPIP UPGRADE completed
+
+# Stage 3 : run MUPIP REORG -UPGRADE, which invokes MUPIP REORG -select=intp with -index_fill_factor=67 and then 62
+# Command : $MUPIP reorg -upgrade -region DEFAULT
+# Before the fix : the MUPIP REORG with -index_fill_factor=62 failed, with MUREORGFAIL (Release build) or an
+#                  assert in sr_port/mu_split.c (Debug build), so the second line below was a FAIL line
+# With the fix   : expect both MUPIP REORG invocations, then MUPGRDSUCC
+PASS : MUPIP REORG -UPGRADE invoked MUPIP REORG -select=intp with -index_fill_factor=67 and then 62
+PASS : MUPIP REORG -UPGRADE upgraded the database (MUPGRDSUCC), with no other message
+
+PASS : dbcheck.csh found no integrity errors
