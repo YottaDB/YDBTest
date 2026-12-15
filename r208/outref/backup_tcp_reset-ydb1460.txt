@@ -1,0 +1,25 @@
+#---------------------------------------------------------------------------------------------------------#
+# [YDB#1460] MUPIP BACKUP to a TCP destination completes when MUPIP RESTORE has received the whole backup #
+#---------------------------------------------------------------------------------------------------------#
+
+# At the end of a TCP backup, MUPIP BACKUP sends an end marker and then zeros up to the next 512-byte
+# boundary, and closes the connection. MUPIP RESTORE used to exit as soon as MUPIP RESTORE had read the end
+# marker, without reading the zeros. Closing a TCP socket with unread data resets the connection, so if part
+# of the zeros had arrived and MUPIP BACKUP then sent the rest in a second send(), that send() failed with
+# ECONNRESET and MUPIP BACKUP reported MUNOFINISH, although MUPIP RESTORE had received the whole backup. This
+# subtest runs MUPIP BACKUP under gdb, which cuts the send() of the zeros to 1 byte, so that MUPIP BACKUP
+# sends the rest in a retry, and holds that retry for 3 seconds, long enough for MUPIP RESTORE to exit if
+# MUPIP RESTORE does not wait for the end of the connection.
+
+# Create the database restore.dat, with the global directory restore.gld, for MUPIP RESTORE to restore into
+# Start [mupip restore -nettimeout=120 restore.dat "tcp://<host>:<port>"] in the background
+# Run [mupip backup -online -incremental -transaction=1 -nettimeout=60 DEFAULT "tcp://<host>:<port>"] under gdb
+# Check that gdb cut the send() of the zeros, and held the retry
+gdb cut the send() of the zeros to 1 byte and held the retry for 3 seconds : PASS
+# Check MUPIP RESTORE
+MUPIP RESTORE completed : PASS
+# Check MUPIP BACKUP
+# Before the fix : %SYSTEM-E-ENO104, Connection reset by peer, then %YDB-E-MUNOFINISH
+MUPIP BACKUP completed : PASS
+# Check that restore.dat has the data of mumps.dat
+Nodes of ^x restored : PASS

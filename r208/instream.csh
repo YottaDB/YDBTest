@@ -218,6 +218,7 @@
 # renegotiate_zero-ydb1456		[nars]	Test MUPIP REPLICATE -SOURCE -START accepts -RENEGOTIATE_INTERVAL=0, and the Source Server then never renegotiates TLS
 # reorg_upgrade_split-ydb1059		[nars]	Test MUPIP REORG -UPGRADE works when the MUPIP REORG it invokes splits an index block whose right half would not fit in a block at the fill factor
 # renegotiate_max-ydb1458		[nars]	Test MUPIP REPLICATE -SOURCE -START accepts -RENEGOTIATE_INTERVAL=35791394, and rejects larger values instead of overflowing
+# backup_tcp_reset-ydb1460		[nars]	Test MUPIP BACKUP to a TCP destination completes when MUPIP RESTORE exits right after the end of the backup
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -424,6 +425,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic ctrap_during_ctrap_rese
 setenv subtest_list_non_replic	"$subtest_list_non_replic ctrap_pops_queued_intrpt-ydb1455"
 setenv subtest_list_non_replic	"$subtest_list_non_replic compile_error_limit-ydb1225"
 setenv subtest_list_non_replic	"$subtest_list_non_replic reorg_upgrade_split-ydb1059"
+setenv subtest_list_non_replic	"$subtest_list_non_replic backup_tcp_reset-ydb1460"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic enospc_mupip_stop-ydb1300"
 setenv subtest_list_replic	"$subtest_list_replic tptend_null_jnlpool-ydb1411"
