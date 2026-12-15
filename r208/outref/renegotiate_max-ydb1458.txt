@@ -1,0 +1,63 @@
+# -----------------------------------------------------------------------------------------------------------------
+# [YDB#1458] Test MUPIP REPLICATE -SOURCE -START with -RENEGOTIATE_INTERVAL values around 35791394 minutes, the
+# largest value whose value in seconds (2147483640) fits in a signed 32-bit integer. MUPIP should accept 35791394,
+# and reject a larger value with an error that names the limit. Before the fix, the conversion of a larger value to
+# seconds overflowed. From 35791395 through 71582788 minutes, MUPIP reported
+# RENEGOTIATE_INTERVAL [<n>] (in minutes) cannot be less than HEARTBEAT_PERIOD [<n>],
+# and at 71582789 minutes, MUPIP started the Source Server with a renegotiation interval of 44 seconds.
+# -----------------------------------------------------------------------------------------------------------------
+
+# Step 1 : start replication from INST1 to INST2. The Source Server of INST1 is started with
+#          mupip replicate -source -start -connectparams=5,500,5,0,15 -tlsid=INSTANCE1 -renegotiate_interval=35791394 ...
+#          expect the Source Server to start
+#          Before the fix, this step passed, with the output below.
+PASS : the Source Server start command has -connectparams=5,500,5,0,15 -tlsid=INSTANCE1 -renegotiate_interval=35791394
+PASS : replication started
+
+# Step 2 : mupip replicate -source -jnlpool -show
+#          expect HEARTBEAT_PERIOD 15, and both the input and the actual renegotiate interval 2147483640 seconds
+#          (0x7FFFFFF8)
+#          Before the fix, this step passed, with the output below.
+PASS : Connect Parms Heartbeat Period is 15
+PASS : Input Renegotiate Interval is 2147483640 [0x7FFFFFF8]
+PASS : Actual Renegotiate Interval is 2147483640 [0x7FFFFFF8]
+
+# Step 3 : wait for the Source Server to connect to the Receiver Server, then update INST1 with
+#          mumps -run %XCMD 'for i=1:1:1000 set ^x(i)=i', and wait for INST2 to catch up
+#          expect the connection to use TLS, and the Source Server to replicate the updates
+#          Before the fix, this step passed, with the output below.
+PASS : the Source Server enabled TLS
+PASS : INST2 caught up with INST1
+
+# Step 4 : shut down the Source Server of INST1
+PASS : the Source Server shut down
+
+# Step 5 : mupip replicate -source -start -instsecondary=INSTANCE2 -secondary=... -buffsize=1048576
+#          -log=src_35791395.log -tlsid=INSTANCE1 -renegotiate_interval=35791395
+#          expect MUPIP to report that RENEGOTIATE_INTERVAL [35791395] (in minutes) cannot be greater than
+#          [35791394], and not to start the Source Server
+#          Before the fix, MUPIP reported RENEGOTIATE_INTERVAL [35791395] (in minutes) cannot be less than
+#          HEARTBEAT_PERIOD [15], and did not start the Source Server.
+PASS : MUPIP reported that RENEGOTIATE_INTERVAL [35791395] (in minutes) cannot be greater than [35791394]
+----------
+Error MUPCLIERR seen in start_35791395.out as expected:
+%YDB-E-MUPCLIERR, Action not taken due to CLI errors
+----------
+PASS : no Source Server is running
+
+# Step 6 : mupip replicate -source -start -instsecondary=INSTANCE2 -secondary=... -buffsize=1048576
+#          -log=src_71582789.log -tlsid=INSTANCE1 -renegotiate_interval=71582789
+#          expect MUPIP to report that RENEGOTIATE_INTERVAL [71582789] (in minutes) cannot be greater than
+#          [35791394], and not to start the Source Server
+#          Before the fix, MUPIP started the Source Server, with an input renegotiate interval of 44 seconds
+#          and an actual renegotiate interval of 30 seconds.
+PASS : MUPIP reported that RENEGOTIATE_INTERVAL [71582789] (in minutes) cannot be greater than [35791394]
+----------
+Error MUPCLIERR seen in start_71582789.out as expected:
+%YDB-E-MUPCLIERR, Action not taken due to CLI errors
+----------
+PASS : no Source Server is running
+
+# Step 7 : start the Source Server of INST1 again, with -renegotiate_interval=35791394, and check the data
+#          expect INST2 to have the same data as INST1
+PASS : INST2 has the same data as INST1

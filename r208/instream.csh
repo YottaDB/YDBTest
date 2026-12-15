@@ -217,6 +217,7 @@
 # compile_error_limit-ydb1225		[nars]	Test the compiler produces an object file for a routine with more than 128 lines that have a syntax error
 # renegotiate_zero-ydb1456		[nars]	Test MUPIP REPLICATE -SOURCE -START accepts -RENEGOTIATE_INTERVAL=0, and the Source Server then never renegotiates TLS
 # reorg_upgrade_split-ydb1059		[nars]	Test MUPIP REORG -UPGRADE works when the MUPIP REORG it invokes splits an index block whose right half would not fit in a block at the fill factor
+# renegotiate_max-ydb1458		[nars]	Test MUPIP REPLICATE -SOURCE -START accepts -RENEGOTIATE_INTERVAL=35791394, and rejects larger values instead of overflowing
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -430,6 +431,7 @@ setenv subtest_list_replic	"$subtest_list_replic xoffack_heartbeat-ydb1442"
 setenv subtest_list_replic	"$subtest_list_replic tls_reject_alert-ydb1449"
 setenv subtest_list_replic	"$subtest_list_replic tls_plaintext_fallback-ydb1299"
 setenv subtest_list_replic	"$subtest_list_replic renegotiate_zero-ydb1456"
+setenv subtest_list_replic	"$subtest_list_replic renegotiate_max-ydb1458"
 
 if ($?test_replic == 1) then
 	setenv subtest_list "$subtest_list_common $subtest_list_replic"
