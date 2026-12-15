@@ -1,0 +1,41 @@
+#-----------------------------------------------------------------------------------------------#
+# [#1459] Many processes that update and read globals while the global buffers keep being       #
+#         reused do not damage the database or read wrong data                                  #
+#-----------------------------------------------------------------------------------------------#
+
+# A search outside crit can read the block number of a child as 0 from an index block whose global
+# buffer another process is reusing. Before the fix, if the global buffer of block 0 was then also
+# reused before the level check of the search, the search returned a history that ended at that 0,
+# and an update or a read went through it unchecked. This subtest does that without a white box
+# test case : for 60 seconds, 2 setter processes SET new nodes after the end of ^x and read each one
+# back, 2 tree processes build a new global of 21 nodes over about 10 leaf blocks, check it and KILL
+# it, over and over, and 7 churn processes read random ^y nodes, so that the 64 global buffers of a
+# database with 1024-byte blocks keep being reused for ^y data blocks full of NUL bytes. The damage
+# needs two buffers reused at the right moments, which is rare when each process has a CPU of its
+# own. All the processes run on 2 CPUs chosen at random, so that they keep preempting one another,
+# which makes those moments far more likely.
+
+Files Created in ##TEST_PATH##:
+Using: ##SOURCE_PATH##/mumps -run GDE
+mumps.gld
+Using: ##SOURCE_PATH##/mupip
+mumps.dat
+
+# Stage 1 : create ^y(1) to ^y(300), 900 NUL bytes each, one node per data block
+# Command : $gtm_dist/mumps -run setup^ydb1459stress
+
+# Stage 2 : run the setter, tree and churn processes for 60 seconds on 2 CPUs, then check what they found
+# Command : taskset -c <2 CPUs> $gtm_dist/mumps -run %XCMD 'do stress^ydb1459stress(60)'
+# Before the fix : FAIL in more than 1 of 3 runs, with wrong values read back, globals missing nodes, or
+#                  GVGETFAIL errors in the churn processes
+PASS : all 11 processes ended normally (11 did)
+PASS : the 2 setter processes read back every value they SET
+PASS : the 2 tree processes found every global they built intact
+
+# Stage 3 : MUPIP INTEG of the database
+# Command : $gtm_tst/com/dbcheck.csh
+# Before the fix : in most failed runs, INTEG also reported DBINCLVL, or DBLVLINC and DBMBSIZMX for block 0,
+#                  the local bitmap that an update overwrote
+##SOURCE_PATH##/mupip
+##SOURCE_PATH##/mupip integ -REG *
+No errors detected by integ.

@@ -1,0 +1,67 @@
+#-----------------------------------------------------------------------------------------------#
+# [#1459] A search that reads a child block number of 0 restarts instead of returning a history #
+#         that ends at that 0, which damaged the database                                       #
+#-----------------------------------------------------------------------------------------------#
+
+# A search outside crit can read the block number of a child as 0 from an index block that another
+# process is changing. If the buffer that the search gets for block 0 (a local bitmap) is reused for
+# another block before its level check, the check passes and the search returns a history whose
+# block number at that level is 0. A history ends at its first block number of 0, so t_end validated
+# none of it, and an update committed through it. With a non-TP SET, that update was written to
+# block 0, or made another leaf block a level 1 block (DBINCLVL).
+#
+# The WBTEST_SEARCH_CHILD_ZERO white box test case makes the first search of a process that reads a
+# leaf block number from a level 1 block read it as 0, and still get the real leaf block, as if the
+# buffer of block 0 had been reused for that leaf.
+#
+# The WBTEST_RTSIB_CHILD_ZERO and WBTEST_LFTSIB_CHILD_ZERO white box test cases do the same in the
+# first gvcst_rtsib and the first gvcst_lftsib of a process, which build the path to the right and
+# the left sibling of a leaf block for $ORDER and $ORDER(,-1). A read through such a history returns
+# the right data here, because the white box test cases still get the real block, so these stages
+# check that the read restarts once.
+
+Files Created in ##TEST_PATH##:
+Using: ##SOURCE_PATH##/mumps -run GDE
+mumps.gld
+Using: ##SOURCE_PATH##/mupip
+mumps.dat
+
+# Stage 1 : create ^x(1) to ^x(5), which fit in one leaf block under the root block of ^x
+# Command : $gtm_dist/mumps -run setup^ydb1459
+
+# Stage 2 : SET ^x(3)="new" with the WBTEST_SEARCH_CHILD_ZERO white box test case enabled
+# Command : $gtm_dist/mumps -run update^ydb1459, with gtm_white_box_test_case_number 422
+# Before the fix : the SET went to block 0, and a Debug build failed an assert in bml_status_check.c
+#                  for expression (blk), or in t_end.c for expression
+#                  (cs->blk == cache_start[bufindx].blk), depending on the random test settings
+PASS : the SET of ^x(3) restarted once in its first try (NR0 is 1)
+
+# Stage 3 : check the contents of ^x
+# Command : $gtm_dist/mumps -run verify^ydb1459
+# Before the fix : FAIL, because ^x(3) was still 3
+PASS : ^x holds its 5 nodes, with ^x(3) updated to "new"
+
+# Stage 4 : create ^y(1) to ^y(1000), 200 bytes each, which need many leaf blocks
+# Command : $gtm_dist/mumps -run setupsib^ydb1459
+
+# Stage 5 : $ORDER through all of ^y with the WBTEST_RTSIB_CHILD_ZERO white box test case enabled
+# Command : $gtm_dist/mumps -run scanfwd^ydb1459, with gtm_white_box_test_case_number 423
+# Before the fix : FAIL for the restart (NR0 is 0), because the history to the right sibling held
+#                  block 0 and t_end did not validate it
+PASS : $ORDER visits ^y(1) to ^y(1000) in order
+PASS : the $ORDER that went to the right sibling restarted once in its first try (NR0 is 1)
+
+# Stage 6 : $ORDER(,-1) through all of ^y with the WBTEST_LFTSIB_CHILD_ZERO white box test case enabled
+# Command : $gtm_dist/mumps -run scanbwd^ydb1459, with gtm_white_box_test_case_number 424
+# Before the fix : FAIL for the restart (NR0 is 0), because the history to the left sibling held
+#                  block 0 and t_end did not validate it
+PASS : $ORDER(,-1) visits ^y(1000) to ^y(1) in reverse order
+PASS : the $ORDER(,-1) that went to the left sibling restarted once in its first try (NR0 is 1)
+
+# Stage 7 : MUPIP INTEG of the database
+# Command : $gtm_tst/com/dbcheck.csh
+# Before the fix : INTEG reported DBLVLINC and DBMBSIZMN for block 0, the local bitmap that the SET
+#                  of stage 2 overwrote
+##SOURCE_PATH##/mupip
+##SOURCE_PATH##/mupip integ -REG *
+No errors detected by integ.
