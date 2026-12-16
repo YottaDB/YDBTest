@@ -1,0 +1,80 @@
+#---------------------------------------------------------------------------------------------------------------------#
+# [YDB#1462] Test ONLINE ROLLBACK removes the Receive Pool semaphore set that the rollback created when a process     #
+# that defines custom errors starts while the rollback runs                                                           #
+# On an instance with a Journal Pool and no Receive Pool, ONLINE ROLLBACK creates a Receive Pool semaphore set and    #
+# holds the access control semaphores of both pools. A process that defines custom errors calls jnlpool_init() before #
+# opening the database, so the process holds the ftok semaphore of the replication instance file while the process    #
+# waits for the Journal Pool access control semaphore. White box case 426 (WBTEST_ORLBK_FTOK_HELD_BY_OTHER) makes the #
+# rollback wait until another process holds that ftok semaphore before the rollback tries to get the ftok semaphore   #
+# at the end. Before the fix, the rollback then only released the Receive Pool semaphores, so the Receive Pool        #
+# semaphore set stayed in the system, and MUPIP REPLICATE -SOURCE -SHUTDOWN logged "Receive pool semaphore IDs were   #
+# not removed". With the fix, the rollback waits for the ftok semaphore after releasing the access control semaphores #
+# and removes the semaphore set.                                                                                      #
+#---------------------------------------------------------------------------------------------------------------------#
+
+# Stage 1 : make this instance an originating instance with an active source server and 10 updates (no receiver
+#   server runs, so the source server keeps trying to connect)
+# Command : $MUPIP replicate -instance_create -name=INSTA
+# Command : $MUPIP set -journal=enable,on,before -replication=on -region DEFAULT
+# Command : $MUPIP replicate -source -start -secondary=<host>:<port> -instsecondary=INSTB -buffsize=1048576 -log=src.log
+# Command : $gtm_dist/mumps -run %XCMD 'for i=1:1:10 set ^x(i)=i'
+# Before the fix : the same result
+PASS : the instance was created, replication is on, the source server started and the updates committed
+
+# Stage 2 : start ONLINE ROLLBACK with white box case 426, in the background
+# Command : $MUPIP journal -rollback -backward -online "*"
+# Before the fix : the same result
+PASS : the rollback waits for another process to hold the ftok semaphore of the replication instance file
+PASS : the instance file header has the Receive Pool semaphore id that the rollback created
+
+# Stage 3 : start a process that defines custom errors, in the background. The process holds the ftok semaphore
+#   while the process waits for the rollback, and the rollback then continues
+# Command : $gtm_dist/mumps -run %XCMD 'set ^y=1'
+# Before the fix : the same result
+PASS : the rollback finished
+PASS : the rollback reported ORLBKCMPLT
+PASS : the process that defines custom errors committed its update
+
+# Stage 4 : check the rollback removed the Receive Pool semaphore set
+# Before the fix : the instance file header still had the Receive Pool semaphore id, and the semaphore set still
+#                  existed
+# With the fix   : the rollback removed the semaphore set and reset the id in the instance file header
+PASS : the instance file header has no Receive Pool semaphore id
+PASS : the Receive Pool semaphore set no longer exists
+
+# Stage 5 : check MUPIP REPLICATE -SOURCE -SHUTDOWN does not log "Receive pool semaphore IDs were not removed"
+# Command : $MUPIP replicate -source -shutdown -timeout=0
+# Before the fix : the source server shutdown logged that message after every ONLINE ROLLBACK on this instance, even
+#                  when the rollback had removed the semaphore set
+# With the fix   : the source server shutdown logs that message only for a Receive Pool that still exists
+PASS : the source server shutdown did not log that message
+
+# Stage 6 : ONLINE ROLLBACK keeps the Receive Pool semaphore set on an instance whose Receive Pool exists. A second
+#   instance INSTB (in the instb directory) runs a passive source server and a receiver server, so INSTB has a
+#   Receive Pool that the receiver server owns. Stages 2 and 3 then run again on INSTB, with a process that only
+#   reads a global in place of the update, as INSTB is a secondary.
+# Before the fix : the same result (the rollback did not remove any Receive Pool semaphore set)
+# With the fix   : the rollback still does not wait for the ftok semaphore to remove the semaphore set, as the
+#                  instance file header names a Receive Pool
+# Command : $MUPIP create
+# Command : $MUPIP replicate -instance_create -name=INSTB
+# Command : $MUPIP set -journal=enable,on,before -replication=on -region DEFAULT
+# Command : $MUPIP replicate -source -start -passive -instsecondary=INSTA -buffsize=1048576 -log=passive.log
+# Command : $MUPIP replicate -receiver -start -listenport=<port> -buffsize=1048576 -log=rcvr.log
+PASS : INSTB was created in the instb directory, and the passive source server and the receiver server started
+PASS : the instance file header of INSTB names a Receive Pool semaphore set and a Receive Pool
+# Command : $MUPIP journal -rollback -backward -online "*"
+PASS : the rollback waits for another process to hold the ftok semaphore of the replication instance file
+# Command : $gtm_dist/mumps -run %XCMD 'write $get(^x(1),"none"),!'
+PASS : the rollback finished
+PASS : the rollback reported ORLBKCMPLT
+PASS : the process that defines custom errors read the global
+PASS : the instance file header of INSTB still names the Receive Pool semaphore set and the Receive Pool
+PASS : the Receive Pool semaphore set still exists
+# Command : $MUPIP replicate -receiver -checkhealth
+PASS : the receiver server is alive
+# Command : $MUPIP replicate -receiver -shutdown -timeout=0
+# Command : $MUPIP replicate -source -shutdown -timeout=0
+PASS : the receiver server and the passive source server shut down, and MUPIP INTEG found no errors in INSTB
+
+PASS : dbcheck.csh found no integrity errors
