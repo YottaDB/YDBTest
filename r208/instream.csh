@@ -221,6 +221,7 @@
 # backup_tcp_reset-ydb1460		[nars]	Test MUPIP BACKUP to a TCP destination completes when MUPIP RESTORE exits right after the end of the backup
 # search_child_zero-ydb1459		[nars]	Test a search that reads a child block number of 0 restarts, for a SET, a $ORDER and a $ORDER(,-1)
 # search_child_stress-ydb1459		[nars]	Test many processes that update and read globals while the global buffers keep being reused do not damage the database
+# fork_core_child_rundown-ydb1463	[nars]	Test a process sent a fatal signal inside gtm_free() while the process opens an encrypted database does not leave the database needing MUPIP RUNDOWN
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -430,6 +431,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic reorg_upgrade_split-ydb
 setenv subtest_list_non_replic	"$subtest_list_non_replic backup_tcp_reset-ydb1460"
 setenv subtest_list_non_replic	"$subtest_list_non_replic search_child_zero-ydb1459"
 setenv subtest_list_non_replic	"$subtest_list_non_replic search_child_stress-ydb1459"
+setenv subtest_list_non_replic	"$subtest_list_non_replic fork_core_child_rundown-ydb1463"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic enospc_mupip_stop-ydb1300"
 setenv subtest_list_replic	"$subtest_list_replic tptend_null_jnlpool-ydb1411"
@@ -529,6 +531,8 @@ if ("pro" == "$tst_image") then
 	setenv subtest_exclude_list "$subtest_exclude_list ctrap_during_ctrap_reset-ydb1454"
 	# search_child_zero-ydb1459 needs white-box cases 422 to 424, which only Debug builds have
 	setenv subtest_exclude_list "$subtest_exclude_list search_child_zero-ydb1459"
+	# fork_core_child_rundown-ydb1463 needs white-box case 425, which only Debug builds have
+	setenv subtest_exclude_list "$subtest_exclude_list fork_core_child_rundown-ydb1463"
 endif
 
 # recload_encr_index-ydb1310 needs an encrypted database, and devparm_key_len-ydb1419 the encryption setup of the test
@@ -536,6 +540,8 @@ endif
 if ("ENCRYPT" != $test_encryption) then
 	setenv subtest_exclude_list "$subtest_exclude_list recload_encr_index-ydb1310"
 	setenv subtest_exclude_list "$subtest_exclude_list devparm_key_len-ydb1419"
+	# fork_core_child_rundown-ydb1463 needs an encrypted database
+	setenv subtest_exclude_list "$subtest_exclude_list fork_core_child_rundown-ydb1463"
 endif
 
 if ("dbg" == "$tst_image") then

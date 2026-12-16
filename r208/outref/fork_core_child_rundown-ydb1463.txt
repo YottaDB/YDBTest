@@ -1,0 +1,40 @@
+#------------------------------------------------------------------------------------------------#
+# [YDB#1463] A process sent a fatal signal inside gtm_free() while the process opens an encrypted #
+# database does not leave the database needing MUPIP RUNDOWN                                     #
+#------------------------------------------------------------------------------------------------#
+
+# A fatal signal that another process sends while a process opens a database file defers the exit until
+# the database file is open, but the signal handler forks a core right away. If the signal arrived
+# inside gtm_free(), the forked child got MEMORYRECURSIVE when the encryption plugin called gtm_free()
+# to release the encryption keys before the core. The child then went through the condition handlers
+# of the database open, which removed the database shared memory and semaphores of the parent. The
+# parent terminated with KILLBYSIGUINFO, and the next process to open the database got REQRUNDOWN
+# (REQRECOV if the database has before-image journaling).
+#
+# White box case WBTEST_SIGNAL_IN_GTM_FREE (425) makes the first gtm_free() call from the encryption
+# plugin send SIGILL to the process. Without the fix, step 2 prints FAIL for ASSERT messages, and
+# step 3 prints FAIL for REQRUNDOWN or REQRECOV.
+
+# Step 1 : create an encrypted database and set ^x=1
+# Command : $gtm_tst/com/dbcreate.csh mumps
+PASS : the encrypted database was created
+# Command : $gtm_exe/mumps -run %XCMD 'set ^x=1'
+PASS : ^x was set
+
+# Step 2 : open the database with white box case 425 enabled
+#          expect the process to be killed by the signal, with no other message
+# Command : $gtm_exe/mumps -run %XCMD 'write ^x,!'
+PASS : %YDB-F-KILLBYSIGUINFO message seen
+PASS : no other message
+PASS : core file found
+PASS : YDB_FATAL_ERROR file found
+
+# Step 3 : open the database again
+#          expect ^x to be 1, with no REQRUNDOWN or REQRECOV error
+# Command : $gtm_exe/mumps -run %XCMD 'write ^x,!'
+PASS : ^x is 1
+
+# Step 4 : check the database
+PASS : dbcheck.csh found no integrity errors
+
+# Done
