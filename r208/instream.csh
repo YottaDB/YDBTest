@@ -226,6 +226,7 @@
 # orlbk_srcstart_deadlock-ydb1464	[nars]	Test ONLINE ROLLBACK and a MUPIP REPLICATE -SOURCE -START that runs during the rollback both complete
 # orlbk_stale_recvsem-ydb1467		[nars]	Test a receiver server starts on a supplementary instance after an ONLINE ROLLBACK and an activate command that enables updates
 # orlbk_upgrdreq_srcstart-ydb1464	[nars]	Test ONLINE ROLLBACK that stops with ORLBKDBUPGRDREQ, and a MUPIP REPLICATE -SOURCE -START that runs during the rollback, both complete
+# orlbk_backup_deadlock-ydb1465		[nars]	Test MUPIP BACKUP -REPLINSTANCE and a concurrent ONLINE ROLLBACK both finish
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -440,6 +441,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic orlbk_rcvpool_sem-ydb14
 setenv subtest_list_non_replic	"$subtest_list_non_replic orlbk_srcstart_deadlock-ydb1464"
 setenv subtest_list_non_replic	"$subtest_list_non_replic orlbk_stale_recvsem-ydb1467"
 setenv subtest_list_non_replic	"$subtest_list_non_replic orlbk_upgrdreq_srcstart-ydb1464"
+setenv subtest_list_non_replic	"$subtest_list_non_replic orlbk_backup_deadlock-ydb1465"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic enospc_mupip_stop-ydb1300"
 setenv subtest_list_replic	"$subtest_list_replic tptend_null_jnlpool-ydb1411"

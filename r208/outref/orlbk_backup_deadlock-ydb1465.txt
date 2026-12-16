@@ -1,0 +1,61 @@
+#---------------------------------------------------------------------------------------------------------------------#
+# [YDB#1465] Test MUPIP BACKUP -REPLINSTANCE and a concurrent ONLINE ROLLBACK both finish                             #
+# Without custom errors, ONLINE ROLLBACK held the access control semaphore of the Journal Pool while the rollback     #
+# waited for a region freeze to end. MUPIP BACKUP -NOONLINE -REPLINSTANCE freezes the regions and then waits for that #
+# semaphore, so both commands hung. Separately, with no source server running, the rollback left that semaphore in  #
+# the system if a backup waited for it, and MUPIP BACKUP -REPLINSTANCE then looped until a source server started.     #
+# Each stage freezes AREG so that the rollback waits while holding the semaphore, starts a backup of DEFAULT, and     #
+# then turns off the freeze of AREG.                                                                                  #
+#---------------------------------------------------------------------------------------------------------------------#
+
+# Stage 1 : create an instance with two regions
+# Command : $MUPIP replicate -instance_create -name=INSTA
+# Command : $MUPIP set -journal=enable,on,before -replication=on -region "*"
+PASS : the instance was created and replication is on
+
+# Stage 2 : MUPIP BACKUP -noonline -REPLINSTANCE during ONLINE ROLLBACK, with a source server
+# Command : $MUPIP freeze -on AREG
+# Command : $MUPIP journal -rollback -backward -online "*"
+# Command : $MUPIP backup -noonline -replinstance=bak2 DEFAULT bak2
+# Command : $MUPIP freeze -off AREG
+# Before the fix : the backup and the rollback hung
+# With the fix   : the rollback releases its locks while waiting for the freeze, and both commands finish
+PASS : the rollback waits for the freeze of AREG to end
+PASS : the rollback released its locks (ORLBKREL)
+PASS : the backup finished while the rollback waits for the freeze of AREG to end
+PASS : the backup finished and reported BACKUPSUCCESS
+PASS : the rollback finished and reported ORLBKCMPLT
+PASS : bak2/mumps.repl has no Journal Pool and no Receive Pool semaphore id
+
+# Stage 3 : MUPIP BACKUP -noonline -REPLINSTANCE during ONLINE ROLLBACK, with no source server
+# Command : $MUPIP freeze -on AREG
+# Command : $MUPIP journal -rollback -backward -online "*"
+# Command : $MUPIP backup -noonline -replinstance=bak3 DEFAULT bak3
+# Command : $MUPIP freeze -off AREG
+# Before the fix : the backup and the rollback hung
+# With the fix   : the rollback releases its locks while waiting for the freeze, and both commands finish
+PASS : the rollback waits for the freeze of AREG to end
+PASS : the rollback released its locks (ORLBKREL)
+PASS : the backup finished while the rollback waits for the freeze of AREG to end
+PASS : the backup finished and reported BACKUPSUCCESS
+PASS : the rollback finished and reported ORLBKCMPLT
+PASS : mumps.repl has no Journal Pool and no Receive Pool semaphore id
+PASS : bak3/mumps.repl has no Journal Pool and no Receive Pool semaphore id
+
+# Stage 4 : MUPIP BACKUP -online -REPLINSTANCE during ONLINE ROLLBACK, with no source server
+# Command : $MUPIP freeze -on AREG
+# Command : $MUPIP journal -rollback -backward -online "*"
+# Command : $MUPIP backup -online -replinstance=bak4 DEFAULT bak4
+# Command : $MUPIP freeze -off AREG
+# Before the fix : the rollback finished, and the backup looped (Release) or failed with an assert (Debug)
+# With the fix   : the rollback releases its locks while waiting for the freeze, and both commands finish
+PASS : the rollback waits for the freeze of AREG to end
+PASS : the rollback released its locks (ORLBKREL)
+PASS : the backup finished while the rollback waits for the freeze of AREG to end
+PASS : the backup finished and reported BACKUPSUCCESS
+PASS : the rollback finished and reported ORLBKCMPLT
+PASS : mumps.repl has no Journal Pool and no Receive Pool semaphore id
+PASS : bak4/mumps.repl has no Journal Pool and no Receive Pool semaphore id
+
+# Stage 5 : check the database
+PASS : dbcheck.csh found no integrity errors
