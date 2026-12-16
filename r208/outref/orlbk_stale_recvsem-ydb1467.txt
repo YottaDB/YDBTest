@@ -1,0 +1,41 @@
+#---------------------------------------------------------------------------------------------------------------------#
+# [YDB#1467] Test MUPIP REPLICATE -RECEIVER -START works on a supplementary instance after an ONLINE ROLLBACK and a   #
+# MUPIP REPLICATE -SOURCE -ACTIVATE -UPDOK                                                                            #
+# On an instance with a Journal Pool and no Receive Pool, ONLINE ROLLBACK creates a Receive Pool semaphore set, records#
+# its id in the instance file header and in the copy of the file header in the Journal Pool, and removes the semaphore#
+# set at the end. The rollback resets the id only in the instance file header. Before the fix, the activate command   #
+# then wrote the copy in the Journal Pool, with the id of the removed semaphore set, to the instance file header, and #
+# the next MUPIP REPLICATE -RECEIVER -START failed with a REPLREQROLLBACK error.                                      #
+#---------------------------------------------------------------------------------------------------------------------#
+
+# Stage 1 : make this instance a supplementary instance with updates disabled and a passive source server
+# Command : $MUPIP replicate -instance_create -name=INSTP -supplementary
+# Command : $MUPIP set -journal=enable,on,before -replication=on -region DEFAULT
+# Command : $MUPIP replicate -source -start -passive -instsecondary=INSTQ -updnotok -buffsize=1048576 -log=src.log
+# Before the fix : the same result
+PASS : the instance was created, replication is on and the passive source server started
+
+# Stage 2 : run ONLINE ROLLBACK
+# Command : $MUPIP journal -rollback -backward -online "*"
+# Before the fix : the same result
+PASS : the rollback reported ORLBKCMPLT
+PASS : the instance file header has no Receive Pool semaphore id
+
+# Stage 3 : activate the source server and enable updates
+# Command : $MUPIP replicate -source -activate -secondary=<host>:<port> -instsecondary=INSTQ -updok -log=src2.log
+# Before the fix : the instance file header had the id of the semaphore set that the rollback had removed
+# With the fix   : the instance file header still has no Receive Pool semaphore id
+PASS : the activate command succeeded
+PASS : the instance file header has no Receive Pool semaphore id
+
+# Stage 4 : start a receiver server
+# Command : $MUPIP replicate -receiver -start -listenport=<port> -buffsize=1048576 -log=rcvr.log
+# Before the fix : the command failed with a REPLREQROLLBACK error
+# With the fix   : the receiver server starts
+PASS : the receiver server started
+PASS : the instance file header names the Receive Pool semaphore set and the Receive Pool of the receiver server
+
+# Stage 5 : shut down the servers
+PASS : the receiver server shut down
+PASS : the source server shut down
+PASS : dbcheck.csh found no integrity errors
