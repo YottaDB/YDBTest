@@ -733,7 +733,7 @@ Added SET trigger on ^x named x#1
 # Set nodes in LVN
 # Run ZYENCODE to encode nodes into ^x
 ZSTATUS=T12c+3^ydb1152,%YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-BADZYENZYDENEST, Unsupported nesting of ZYENCODE or ZYDECODE command
-ZSTATUS=T12c+4^ydb1152,%YDB-E-ZYDECODEWRONGCNT, Error encountered during ZYDECODE; JSON chunk count in root of source variable must be a positive integer
+ZSTATUS=T12c+4^ydb1152,%YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-BADZYENZYDENEST, Unsupported nesting of ZYENCODE or ZYDECODE command
 ZSTATUS=T12b+8^ydb1152,%YDB-E-TRIGTLVLCHNG, Detected a net transaction level ($TLEVEL) change during trigger x#1#. Transaction level must be the same at exit as when the trigger started
 # Run MERGE of ^x into ^y
 # Kill ^x
@@ -746,7 +746,7 @@ Added SET trigger on ^x named x#1
 # Set nodes in LVN
 # Run ZYENCODE to encode nodes into ^x
 ZSTATUS=T12d+2^ydb1152,%YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-BADZYENZYDENEST, Unsupported nesting of ZYENCODE or ZYDECODE command
-ZSTATUS=T12d+3^ydb1152,%YDB-E-ZYDECODEWRONGCNT, Error encountered during ZYDECODE; JSON chunk count in root of source variable must be a positive integer
+ZSTATUS=T12d+3^ydb1152,%YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-BADZYENZYDENEST, Unsupported nesting of ZYENCODE or ZYDECODE command
 ZSTATUS=T12b+8^ydb1152,%YDB-E-TRIGTLVLCHNG, Detected a net transaction level ($TLEVEL) change during trigger x#1#. Transaction level must be the same at exit as when the trigger started
 # Run MERGE of ^x into ^y
 # Kill ^x

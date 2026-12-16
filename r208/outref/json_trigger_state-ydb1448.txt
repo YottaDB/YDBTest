@@ -1,0 +1,180 @@
+#--------------------------------------------------------------------------------------------------------------------#
+# [YDB#1448] ZYDECODE and ZYENCODE keep their state when a trigger that they fire handles an error                   #
+#--------------------------------------------------------------------------------------------------------------------#
+
+# The M error handler cleared the state of a running ZYDECODE or ZYENCODE on every error. But a trigger that the command
+# fires can handle an error with $ETRAP, and so can the $ZINTERRUPT of a MUPIP INTRPT there, and an implicit TP restart
+# there goes on in the trigger. The command then went on without its state, so ZYENCODE stored corrupt JSON in the
+# global, and a ZYDECODE or ZYENCODE in a trigger that ZYDECODE fired ran nested, and the process died with a SIG-11. A
+# ZGOTO out of a trigger that ZYENCODE fires, or that ZYDECODE fires for a spanning node, left the state set, so a later
+# ZYDECODE or ZYENCODE got BADZYENZYDENEST, and ZYDECODE went on after a ZGOTO out of a trigger that it fires for any
+# other node. When ZYDECODE in a trigger fired another trigger, a Debug build failed an assert.
+#
+# A SET trigger on ^t runs trig^ydb1448state, which on its first firing does what ^act says, and on every firing runs
+# the command that ^nested names. A SET trigger on ^s runs decsub^ydb1448state, which ZYDECODEs into ^t.
+# enc^ydb1448state ZYENCODEs a local variable into ^t, in 6 records, and compares the JSON with that of ZYENCODE to a
+# local variable. dec^ydb1448state ZYDECODEs JSON in 2 nodes into ^t, which sets 3 nodes. The third argument of each, if
+# 1, runs the command in a transaction.
+
+# Stage 1 : an error that $ETRAP handles in the trigger, outside and inside a transaction
+# Before the fix : ZYENCODE stored JSON that is not the same as that of ZYENCODE o=l, or failed an assert in Debug
+#                  builds, and ZYDECODE set every node, as it does with the fix
+# With the fix   : expect $ETRAP to run, ZYENCODE to store the same JSON as ZYENCODE o=l, and ZYDECODE to set every node
+# Command : $ydb_dist/yottadb -run %XCMD 'do enc^ydb1448state("error","",0)'
+ZYENCODE ^t=l done: 6 records, the same as ZYENCODE o=l, $ETRAP ran
+# Command : $ydb_dist/yottadb -run %XCMD 'do dec^ydb1448state("error","",0)'
+ZYDECODE ^t=j done: ^t("p"), ^t("q"), and ^t("r") are 1, 2, and 3, $ETRAP ran
+# Command : $ydb_dist/yottadb -run %XCMD 'do enc^ydb1448state("error","",1)'
+ZYENCODE ^t=l done in a transaction ($TRESTART=0): 6 records, the same as ZYENCODE o=l, $ETRAP ran
+# Command : $ydb_dist/yottadb -run %XCMD 'do dec^ydb1448state("error","",1)'
+ZYDECODE ^t=j done in a transaction ($TRESTART=0): ^t("p"), ^t("q"), and ^t("r") are 1, 2, and 3, $ETRAP ran
+
+# Stage 2 : ZYENCODE and ZYDECODE from a global to a local variable in the trigger, which handles the BADZYENZYDENEST
+#           that they get. The command that fires the trigger is from a local to a global variable, so only the trigger
+#           depth tells that the one in the trigger is nested.
+# Before the fix : the first nested command got BADZYENZYDENEST, but the error cleared the state of the command that
+#                  fired the trigger, so the other nested commands ran, then ZYENCODE stored JSON that is not the same
+#                  as that of ZYENCODE o=l, and ZYDECODE died with a SIG-11. Debug builds failed an assert with
+#                  ZYDECODE, and could with ZYENCODE.
+# With the fix   : expect BADZYENZYDENEST for each nested command, and the command that fires the trigger to work
+# Command : $ydb_dist/yottadb -run %XCMD 'do enc^ydb1448state("","zyencode",0)'
+  nested zyencode : %YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-BADZYENZYDENEST, Unsupported nesting of ZYENCODE or ZYDECODE command
+  nested zyencode : %YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-BADZYENZYDENEST, Unsupported nesting of ZYENCODE or ZYDECODE command
+  nested zyencode : %YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-BADZYENZYDENEST, Unsupported nesting of ZYENCODE or ZYDECODE command
+  nested zyencode : %YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-BADZYENZYDENEST, Unsupported nesting of ZYENCODE or ZYDECODE command
+  nested zyencode : %YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-BADZYENZYDENEST, Unsupported nesting of ZYENCODE or ZYDECODE command
+  nested zyencode : %YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-BADZYENZYDENEST, Unsupported nesting of ZYENCODE or ZYDECODE command
+ZYENCODE ^t=l done: 6 records, the same as ZYENCODE o=l
+# Command : $ydb_dist/yottadb -run %XCMD 'do dec^ydb1448state("","zyencode",0)'
+  nested zyencode : %YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-BADZYENZYDENEST, Unsupported nesting of ZYENCODE or ZYDECODE command
+  nested zyencode : %YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-BADZYENZYDENEST, Unsupported nesting of ZYENCODE or ZYDECODE command
+  nested zyencode : %YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-BADZYENZYDENEST, Unsupported nesting of ZYENCODE or ZYDECODE command
+ZYDECODE ^t=j done: ^t("p"), ^t("q"), and ^t("r") are 1, 2, and 3
+# Command : $ydb_dist/yottadb -run %XCMD 'do enc^ydb1448state("","zydecode",0)'
+  nested zydecode : %YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-BADZYENZYDENEST, Unsupported nesting of ZYENCODE or ZYDECODE command
+  nested zydecode : %YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-BADZYENZYDENEST, Unsupported nesting of ZYENCODE or ZYDECODE command
+  nested zydecode : %YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-BADZYENZYDENEST, Unsupported nesting of ZYENCODE or ZYDECODE command
+  nested zydecode : %YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-BADZYENZYDENEST, Unsupported nesting of ZYENCODE or ZYDECODE command
+  nested zydecode : %YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-BADZYENZYDENEST, Unsupported nesting of ZYENCODE or ZYDECODE command
+  nested zydecode : %YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-BADZYENZYDENEST, Unsupported nesting of ZYENCODE or ZYDECODE command
+ZYENCODE ^t=l done: 6 records, the same as ZYENCODE o=l
+# Command : $ydb_dist/yottadb -run %XCMD 'do dec^ydb1448state("","zydecode",0)'
+  nested zydecode : %YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-BADZYENZYDENEST, Unsupported nesting of ZYENCODE or ZYDECODE command
+  nested zydecode : %YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-BADZYENZYDENEST, Unsupported nesting of ZYENCODE or ZYDECODE command
+  nested zydecode : %YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-BADZYENZYDENEST, Unsupported nesting of ZYENCODE or ZYDECODE command
+ZYDECODE ^t=j done: ^t("p"), ^t("q"), and ^t("r") are 1, 2, and 3
+
+# Stage 3 : a TP restart in the trigger, both in the implicit transaction of the trigger and in one that TSTART begins
+# Before the fix : ZYENCODE outside a transaction stored JSON that is not the same as that of ZYENCODE o=l, and ZYDECODE
+#                  in a transaction restarted it twice, or failed an assert in Debug builds.
+# With the fix   : expect each transaction, the implicit one or the one that TSTART begins, to restart once from the
+#                  trigger, ZYENCODE to store the same JSON as ZYENCODE o=l, and ZYDECODE to set every node
+# Command : $ydb_dist/yottadb -run %XCMD 'do enc^ydb1448state("restart","",0)'
+ZYENCODE ^t=l done: 6 records, the same as ZYENCODE o=l, the trigger restarted ($TRESTART=1)
+# Command : $ydb_dist/yottadb -run %XCMD 'do dec^ydb1448state("restart","",0)'
+ZYDECODE ^t=j done: ^t("p"), ^t("q"), and ^t("r") are 1, 2, and 3, the trigger restarted ($TRESTART=1)
+# Command : $ydb_dist/yottadb -run %XCMD 'do enc^ydb1448state("restart","",1)'
+ZYENCODE ^t=l done in a transaction ($TRESTART=1): 6 records, the same as ZYENCODE o=l, the trigger restarted ($TRESTART=1)
+# Command : $ydb_dist/yottadb -run %XCMD 'do dec^ydb1448state("restart","",1)'
+ZYDECODE ^t=j done in a transaction ($TRESTART=1): ^t("p"), ^t("q"), and ^t("r") are 1, 2, and 3, the trigger restarted ($TRESTART=1)
+
+# Stage 4 : a MUPIP INTRPT during the trigger, whose $ZINTERRUPT handles an error, outside and inside a transaction
+# Before the fix : ZYENCODE stored JSON that is not the same as that of ZYENCODE o=l, or failed an assert in Debug
+#                  builds, and ZYDECODE set every node, as it does with the fix
+# With the fix   : expect $ZINTERRUPT to run in the trigger, which then goes on, ZYENCODE to store the same JSON as
+#                  ZYENCODE o=l, and ZYDECODE to set every node
+# Command : $ydb_dist/yottadb -run %XCMD 'do enc^ydb1448state("intrpt","",0)'
+ZYENCODE ^t=l done: 6 records, the same as ZYENCODE o=l, $ZINTERRUPT ran
+# Command : $ydb_dist/yottadb -run %XCMD 'do dec^ydb1448state("intrpt","",0)'
+ZYDECODE ^t=j done: ^t("p"), ^t("q"), and ^t("r") are 1, 2, and 3, $ZINTERRUPT ran
+# Command : $ydb_dist/yottadb -run %XCMD 'do enc^ydb1448state("intrpt","",1)'
+ZYENCODE ^t=l done in a transaction ($TRESTART=0): 6 records, the same as ZYENCODE o=l, $ZINTERRUPT ran
+# Command : $ydb_dist/yottadb -run %XCMD 'do dec^ydb1448state("intrpt","",1)'
+ZYDECODE ^t=j done in a transaction ($TRESTART=0): ^t("p"), ^t("q"), and ^t("r") are 1, 2, and 3, $ZINTERRUPT ran
+
+# Stage 5 : an error that the trigger does not handle, then each command without it, and a TP restart while ZYDECODE
+#           reads the second node of the JSON in ^j, which another process changed after the transaction read it
+# Before the fix : the same results
+# With the fix   : expect the errors, then each command to work, and one restart, from within ZYDECODE
+# Command : $ydb_dist/yottadb -run %XCMD 'do unhandled^ydb1448state'
+enc : %YDB-E-DIVZERO, Attempt to divide by zero
+dec : %YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-DIVZERO, Attempt to divide by zero
+ZYENCODE ^t=l done: 6 records, the same as ZYENCODE o=l
+ZYDECODE ^t=j done: ^t("p"), ^t("q"), and ^t("r") are 1, 2, and 3
+# Command : $ydb_dist/yottadb -run %XCMD 'do chunks^ydb1448state'
+ZYDECODE ^d=^j done in a transaction ($TRESTART=1, finished on the first try=0): ^d("p") and ^d("q") are 1 and 2
+
+# Stage 6 : a ZGOTO out of the trigger on its first firing, back to the frame that runs ZYENCODE, then a ZYDECODE and a
+#           ZYENCODE in triggers, and each command outside a trigger
+# Before the fix : the ZGOTO left the state of ZYENCODE set, so the nested ZYDECODE got BADZYENZYDENEST, which reset it
+# With the fix   : expect each ZYDECODE and ZYENCODE to run
+# Command : $ydb_dist/yottadb -run %XCMD 'do zgoto^ydb1448state'
+ZGOTO done: ^t is not defined, $TLEVEL is 0, $ECODE is "", and $ZSTATUS is ""
+  nested zydecode ran
+  nested zyencode ran
+  zydecode t=j ran
+  zyencode o=l ran
+
+# Stage 7 : ZYDECODE in a subroutine, whose trigger ZGOTOs out of it on its first firing, to after in its frame, to
+#           after in the frame of its caller, also with the subroutine in a transaction, and to the frame of its caller
+#           with no entryref, then ZYDECODE in the trigger on ^s, which fires the trigger on ^t, with no ZGOTO and then
+#           with a ZGOTO out of both triggers
+# Before the fix : ZYDECODE went on after each ZGOTO, every update that it made rolled back, and each ZGOTO added Z0 to
+#                  $ECODE. After the ZGOTO to after in the frame of the caller, the rest of decsub ran in that frame,
+#                  and its QUIT returned from it, and with decsub in a transaction, its TCOMMIT got TLVLZERO in a
+#                  Release build and a Debug build failed an assert. The ZGOTO with no entryref ended the process with
+#                  ZYDECODEINCOMPL and ZGOTOINVLVL. A Debug build failed an assert in gtm_trigger() when the ZYDECODE in
+#                  the trigger on ^s fired the trigger on ^t, and after the ZGOTO out of both triggers, the nested
+#                  ZYDECODE got BADZYENZYDENEST in a Release build
+# With the fix   : expect each ZGOTO with an entryref to go on at after, with $TLEVEL 0 and $ECODE and $ZSTATUS empty,
+#                  where each ZYDECODE and ZYENCODE runs, the ZGOTO with no entryref to go on after DO decsub, with
+#                  $ECODE empty, and the ZYDECODE in the trigger on ^s to set both nodes when there is no ZGOTO
+# Command : $ydb_dist/yottadb -run %XCMD 'do zgotodec^ydb1448state(1,"zgoto")'
+ZGOTO done: ^t is not defined, $TLEVEL is 0, $ECODE is "", and $ZSTATUS is ""
+  nested zydecode ran
+  nested zyencode ran
+  zydecode t=j ran
+  zyencode o=l ran
+DO decsub finished: ^t("p") is not defined, and $ECODE is ""
+# Command : $ydb_dist/yottadb -run %XCMD 'do zgotodec^ydb1448state(0,"zgoto")'
+ZGOTO done: ^t is not defined, $TLEVEL is 0, $ECODE is "", and $ZSTATUS is ""
+  nested zydecode ran
+  nested zyencode ran
+  zydecode t=j ran
+  zyencode o=l ran
+# Command : $ydb_dist/yottadb -run %XCMD 'do zgotodec^ydb1448state(0,"zgoto",1)'
+ZGOTO done: ^t is not defined, $TLEVEL is 0, $ECODE is "", and $ZSTATUS is ""
+  nested zydecode ran
+  nested zyencode ran
+  zydecode t=j ran
+  zyencode o=l ran
+# Command : $ydb_dist/yottadb -run %XCMD 'do zgotodec^ydb1448state(0,"zgotolvl")'
+DO decsub finished: ^t("p") is not defined, and $ECODE is ""
+# Command : $ydb_dist/yottadb -run %XCMD 'do intrig^ydb1448state'
+ZYDECODE ^t=j finished
+SET ^s(1) done: ^t("p") and ^t("q") are 1 and 2
+ZGOTO done: ^t is not defined, $TLEVEL is 0, $ECODE is "", and $ZSTATUS is ""
+  nested zydecode ran
+  nested zyencode ran
+  zydecode t=j ran
+  zyencode o=l ran
+
+# Stage 8 : ZYDECODE into ^t(1) in a subroutine, whose first SET, outside a transaction, is of a spanning node, as its
+#           value is longer than any block, and whose trigger ZGOTOs out of it on its first firing, to after in the
+#           frame of its caller, and to that frame with no entryref, which then runs after too
+# Before the fix : the ZGOTO left the state of ZYDECODE set, so the nested ZYDECODE got BADZYENZYDENEST, whose error
+#                  reset only part of that state, and a Debug build then failed an assert in the nested ZYENCODE
+# With the fix   : expect each ZGOTO to go on at after, with $TLEVEL 0 and $ECODE and $ZSTATUS empty, and each ZYDECODE
+#                  and ZYENCODE that after runs, in the triggers and outside them, to run
+# Command : $ydb_dist/yottadb -run %XCMD 'do spanzgoto^ydb1448state("zgoto")'
+ZGOTO done: ^t is not defined, $TLEVEL is 0, $ECODE is "", and $ZSTATUS is ""
+  nested zydecode ran
+  nested zyencode ran
+  zydecode t=j ran
+  zyencode o=l ran
+# Command : $ydb_dist/yottadb -run %XCMD 'do spanzgoto^ydb1448state("zgotolvl")'
+ZGOTO done: ^t is not defined, $TLEVEL is 0, $ECODE is "", and $ZSTATUS is ""
+  nested zydecode ran
+  nested zyencode ran
+  zydecode t=j ran
+  zyencode o=l ran
