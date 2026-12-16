@@ -1,0 +1,118 @@
+#------------------------------------------------------------------------------------------------------#
+# [YDB#1306] [YDB#1318] SET @, FOR @ and $ORDER(@) use the variable that the indirect reference names, #
+# if a subscript in the indirect reference uses $GET(@), $ORDER(@) or $QUERY(@)                        #
+#------------------------------------------------------------------------------------------------------#
+
+# SET @, FOR @, $ORDER(@) and similar save the name and subscripts of the indirect reference in a slot of the
+# glvn pool. A $GET(@), $ORDER(@) or $QUERY(@) in a subscript of that reference takes another slot, inside the
+# indirect frame that evaluates the reference. The first fix for YDB#1306 and YDB#1318 freed the saved name and
+# subscripts of the outer reference at the end of that frame, so the next indirect reference replaced them, and
+# the SET, FOR or $ORDER() used the wrong variable without an error. No release has this problem.
+#
+# In the stages below, "Before the fix" is a build that has that first fix only.
+#
+# Each stage runs in its own process.
+
+# Create a database for the stage that uses global variables
+Files Created in ##TEST_PATH##:
+Using: ##SOURCE_PATH##/mumps -run GDE
+mumps.gld
+Using: ##SOURCE_PATH##/mupip
+mumps.dat
+
+# Stage 1 : SET @ with $GET(@) in the subscript
+#   set y="a(3)",z="b(5)",a(3)=2,b(5)=4
+#   set @"x($get(@y))"=$get(@z)+1
+# Command : $gtm_dist/mumps -run setget^ydb1306target
+# Before the fix : the SET stored 5 into b(5), and x(2) was undefined
+# With the fix   : expect x(2) to be 5 and b(5) to stay 4
+PASS : x(2) is 5 (expected 5)
+PASS : b(5) is 4 (expected 4)
+
+# Stage 2 : SET @ with $ORDER(@) in the subscript
+#   set y="a("""")",z="b(5)",a(3)=2,b(5)=4
+#   set @"x($order(@y,1))"=$get(@z)+1
+# Command : $gtm_dist/mumps -run setord^ydb1306target
+# Before the fix : the SET stored 5 into b(5), and x(3) was undefined
+# With the fix   : expect x(3) to be 5 and b(5) to stay 4
+PASS : x(3) is 5 (expected 5)
+PASS : b(5) is 4 (expected 4)
+
+# Stage 3 : SET @ with $QUERY(@) in the subscript
+#   set y="a("""")",z="b(5)",a(3)=2,b(5)=4,d=1
+#   set @"x($query(@y,d))"=$get(@z)+1
+# Command : $gtm_dist/mumps -run setqry^ydb1306target
+# Before the fix : the SET stored 5 into b(5), and x("a(3)") was undefined
+# With the fix   : expect x("a(3)") to be 5 and b(5) to stay 4
+PASS : x("a(3)") is 5 (expected 5)
+PASS : b(5) is 4 (expected 4)
+
+# Stage 4 : FOR @ with $GET(@) in the subscript, and a loop body that sets another indirect target
+#   set y="a(3)",z="b(5)",a(3)=2,b(5)=0,cnt=0
+#   for @"x($get(@y))"=1:1:3 set cnt=cnt+1,@z=cnt*100 quit:cnt>10
+# Command : $gtm_dist/mumps -run forget^ydb1306target
+# Before the fix : b(5) became the control variable, so the loop ended after 1 iteration with x(2)=1
+# With the fix   : expect 3 iterations, with x(2)=3 and b(5)=300 at the end
+PASS : number of iterations is 3 (expected 3)
+PASS : x(2) is 3 (expected 3)
+PASS : b(5) is 300 (expected 300)
+
+# Stage 5 : $ORDER(@) with $GET(@) in the subscript and in the second argument
+#   set y="a(3)",z="d",a(3)=2,d=1,x(2)="",x(7)=""
+#   set r=$order(@"x($get(@y))",$get(@z))
+# Command : $gtm_dist/mumps -run ordget^ydb1306target
+# Before the fix : $ORDER() returned an empty string
+# With the fix   : expect 7, the subscript after 2
+PASS : $ORDER() result is 7 (expected 7)
+
+# Stage 6 : SET @ with a target that a nested indirection names
+#   set w="x($get(@y))",y="a(3)",z="b(5)",a(3)=2,b(5)=4
+#   set @"@w"=$get(@z)+1
+# Command : $gtm_dist/mumps -run nested^ydb1306target
+# Before the fix : the SET stored 5 into b(5), and x(2) was undefined
+# With the fix   : expect x(2) to be 5 and b(5) to stay 4
+PASS : x(2) is 5 (expected 5)
+PASS : b(5) is 4 (expected 4)
+
+# Stage 7 : SET with two indirect targets
+#   set y="a(3)",z="b(5)",a(3)=2,b(5)=4
+#   set (@"x($get(@y))",@"q($get(@y),""k"")")=$get(@z)+1
+# Command : $gtm_dist/mumps -run multi^ydb1306target
+# Before the fix : the SET stored 5 into b(5), and x(2) and q(2,"k") were undefined
+# With the fix   : expect x(2) and q(2,"k") to be 5 and b(5) to stay 4
+PASS : x(2) is 5 (expected 5)
+PASS : q(2,"k") is 5 (expected 5)
+PASS : b(5) is 4 (expected 4)
+
+# Stage 8 : SET @ with a right side that does garbage collections, and takes no slot
+#   set y="a(3)",a(3)="sub"_$job
+#   set @"x($get(@y))"=$$dogcol()
+# Command : $gtm_dist/mumps -run gcol^ydb1306target
+# Before the fix : the garbage collections did not keep the subscript of the target, so the SET did not set x("sub"_$JOB),
+#                  or the process got a SIG-11
+# With the fix   : expect x("sub"_$JOB) to be 7
+PASS : x("sub"_$JOB) is 7 (expected 7)
+
+# Stage 9 : SET @ with $GET(@) in the subscript, with global variables
+#   set y="^a(3)",z="^b(5)",^a(3)=2,^b(5)=4
+#   set @"^x($get(@y))"=$get(@z)+1
+# Command : $gtm_dist/mumps -run setgbl^ydb1306target
+# Before the fix : the SET stored 5 into ^b(5), and ^x(2) was undefined
+# With the fix   : expect ^x(2) to be 5 and ^b(5) to stay 4
+PASS : ^x(2) is 5 (expected 5)
+PASS : ^b(5) is 4 (expected 4)
+
+# Stage 10 : MERGE @ with $GET(@) in the subscript
+#   set y="a(3)",z="b(5)",a(3)=2,b(5)=4,b(5,1)="one"
+#   merge @"x($get(@y))"=@z
+# Command : $gtm_dist/mumps -run mrgget^ydb1306target
+# Before the fix : the same result
+# With the fix   : expect x(2) to be 4 and x(2,1) to be one, and b(5) to stay 4
+PASS : x(2) is 4 (expected 4)
+PASS : x(2,1) is one (expected one)
+PASS : b(5) is 4 (expected 4)
+
+##SOURCE_PATH##/mupip
+##SOURCE_PATH##/mupip integ -REG *
+No errors detected by integ.
+# Done
