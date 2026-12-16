@@ -223,6 +223,7 @@
 # search_child_stress-ydb1459		[nars]	Test many processes that update and read globals while the global buffers keep being reused do not damage the database
 # fork_core_child_rundown-ydb1463	[nars]	Test a process sent a fatal signal inside gtm_free() while the process opens an encrypted database does not leave the database needing MUPIP RUNDOWN
 # orlbk_rcvpool_sem-ydb1462		[nars]	Test ONLINE ROLLBACK removes the Receive Pool semaphore set it created when a process that defines custom errors starts during the rollback
+# orlbk_srcstart_deadlock-ydb1464	[nars]	Test ONLINE ROLLBACK and a MUPIP REPLICATE -SOURCE -START that runs during the rollback both complete
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -434,6 +435,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic search_child_zero-ydb14
 setenv subtest_list_non_replic	"$subtest_list_non_replic search_child_stress-ydb1459"
 setenv subtest_list_non_replic	"$subtest_list_non_replic fork_core_child_rundown-ydb1463"
 setenv subtest_list_non_replic	"$subtest_list_non_replic orlbk_rcvpool_sem-ydb1462"
+setenv subtest_list_non_replic	"$subtest_list_non_replic orlbk_srcstart_deadlock-ydb1464"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic enospc_mupip_stop-ydb1300"
 setenv subtest_list_replic	"$subtest_list_replic tptend_null_jnlpool-ydb1411"
@@ -537,6 +539,8 @@ if ("pro" == "$tst_image") then
 	setenv subtest_exclude_list "$subtest_exclude_list fork_core_child_rundown-ydb1463"
 	# orlbk_rcvpool_sem-ydb1462 needs white-box case 426, which only Debug builds have
 	setenv subtest_exclude_list "$subtest_exclude_list orlbk_rcvpool_sem-ydb1462"
+	# orlbk_srcstart_deadlock-ydb1464 needs white-box case 426, which only Debug builds have
+	setenv subtest_exclude_list "$subtest_exclude_list orlbk_srcstart_deadlock-ydb1464"
 endif
 
 # recload_encr_index-ydb1310 needs an encrypted database, and devparm_key_len-ydb1419 the encryption setup of the test

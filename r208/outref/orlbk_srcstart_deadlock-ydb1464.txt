@@ -1,0 +1,43 @@
+#---------------------------------------------------------------------------------------------------------------------#
+# [YDB#1464] Test ONLINE ROLLBACK and a MUPIP REPLICATE -SOURCE -START that runs during the rollback both complete    #
+# MUPIP REPLICATE -SOURCE -START holds the ftok semaphore of the replication instance file while the command waits    #
+# for the Journal Pool access control semaphore that ONLINE ROLLBACK holds, and later while the command waits for the #
+# source server to start. White box case 426 (WBTEST_ORLBK_FTOK_HELD_BY_OTHER) makes the rollback wait until the      #
+# command holds that ftok semaphore before the end of the rollback. Before the fix, the rollback kept the access      #
+# control semaphore of the database until the rollback exited, and waited for the ftok semaphore after releasing the  #
+# Journal Pool access control semaphore. The source server that the command started waited in db_init() for the       #
+# access control semaphore of the database, so the three processes waited for each other forever. With the fix, the   #
+# rollback releases the access control semaphore of the database after the rundown of the database.                   #
+#---------------------------------------------------------------------------------------------------------------------#
+
+# Stage 1 : make this instance an originating instance with an active source server and 10 updates (no receiver
+#   server runs, so the source server keeps trying to connect)
+# Command : $MUPIP replicate -instance_create -name=INSTA
+# Command : $MUPIP set -journal=enable,on,before -replication=on -region DEFAULT
+# Command : $MUPIP replicate -source -start -secondary=<host>:<port> -instsecondary=INSTB -buffsize=1048576 -log=src.log
+# Command : $gtm_dist/mumps -run %XCMD 'for i=1:1:10 set ^x(i)=i'
+# Before the fix : the same result
+PASS : the instance was created, replication is on, the source server started and the updates committed
+
+# Stage 2 : start ONLINE ROLLBACK with white box case 426, in the background
+# Command : $MUPIP journal -rollback -backward -online "*"
+# Before the fix : the same result
+PASS : the rollback waits for another process to hold the ftok semaphore of the replication instance file
+
+# Stage 3 : start a source server for INSTC, in the background. The command holds the ftok semaphore while the command
+#   waits for the rollback, and the rollback then continues
+# Command : $MUPIP replicate -source -start -secondary=<host>:<port> -instsecondary=INSTC -buffsize=1048576 -log=src2.log
+# Before the fix : the rollback did not finish, and the command and the source server that the command started
+#                  waited too, until the subtest stopped the command with MUPIP STOP after 120 seconds
+# With the fix   : the rollback finishes, and the command starts the source server
+PASS : the rollback finished
+PASS : the rollback reported ORLBKCMPLT
+PASS : the command finished with no error
+# Command : $MUPIP replicate -source -checkhealth -instsecondary=INSTC
+PASS : the source server for INSTC is alive
+
+# Stage 4 : shut down the source servers
+# Command : $MUPIP replicate -source -shutdown -timeout=0
+PASS : the source servers shut down
+
+PASS : dbcheck.csh found no integrity errors
