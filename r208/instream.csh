@@ -230,6 +230,7 @@
 # indr_frame_glvn_target-ydb1306	[nars]	Test SET @, FOR @ and $ORDER(@) use the variable that the indirect reference names if a subscript in it uses $GET(@)
 # jnl_latch_live_holder-ydb1212		[nars]	Test a process that waits for a journal write does not take the phase2_commit_latch from a live process
 # for_mupip_stop-ydb1468		[nars]	Test a FOR does all its iterations if a MUPIP STOP in a final retry or a SIGWINCH is pending
+# json_simpleapi_nest-ydb1448		[david]	Test SimpleAPI calls, ZYDECODE, and ZYENCODE in triggers that they fire, and ZYDECODE and ZYENCODE in SimpleThreadAPI processes
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -448,6 +449,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic orlbk_backup_deadlock-y
 setenv subtest_list_non_replic	"$subtest_list_non_replic indr_frame_glvn_target-ydb1306"
 setenv subtest_list_non_replic	"$subtest_list_non_replic jnl_latch_live_holder-ydb1212"
 setenv subtest_list_non_replic	"$subtest_list_non_replic for_mupip_stop-ydb1468"
+setenv subtest_list_non_replic	"$subtest_list_non_replic json_simpleapi_nest-ydb1448"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic enospc_mupip_stop-ydb1300"
 setenv subtest_list_replic	"$subtest_list_replic tptend_null_jnlpool-ydb1411"

@@ -1,0 +1,304 @@
+#--------------------------------------------------------------------------------------------------------------------#
+# [YDB#1448] SimpleAPI calls, ZYDECODE, and ZYENCODE in triggers, and ZYDECODE and ZYENCODE with the SimpleThreadAPI #
+#--------------------------------------------------------------------------------------------------------------------#
+
+# ydb_decode_s() and ydb_encode_s(), which ZYDECODE and ZYENCODE called, did part of their work with ydb_data_s(),
+# ydb_get_s(), ydb_node_next_s(), ydb_set_s(), ydb_subscript_next_s(), and ydb_subscript_previous_s(), which skipped
+# their nesting checks for those calls. So a SimpleAPI call in a trigger that ydb_decode_s() or ZYDECODE fired ran
+# nested instead of getting SIMPLEAPINEST, or the process died with a SIG-11, and a call in a trigger that ZYENCODE
+# fired when it stored its JSON in a global was taken for one of its own. ZYDECODE and ZYENCODE also got
+# SIMPLEAPINOTALLOWED in a process that uses the SimpleThreadAPI.
+#
+# A SET trigger on ^x, which ydb_set_s(), ydb_decode_s(), and ZYDECODE fire, and one on ^t, which ZYENCODE fires when it
+# stores its JSON in ^t, run the label of ydb1448nest.m that ^act names. ydb1448main is a C program that uses the
+# SimpleAPI, or the SimpleThreadAPI in its modes that end in st, and ydb1448xc.c has the external calls that the trigger
+# code and the call-in cizyget make.
+
+# Stage 1 : SimpleAPI calls in a trigger that an M SET fires, and in one that ydb_set_s() fires
+# Before the fix : the same results (this stage is a control)
+# With the fix   : expect ydb_node_next_s() to run in the trigger that the M SET fires, and SIMPLEAPINEST from
+#                  ydb_node_next_s() and ydb_get_s() in the trigger that ydb_set_s() fires
+# Command : $ydb_dist/yottadb -run %XCMD 'do set^ydb1448nest("nodenext")'
+ydb_node_next_s() returned 0
+SET done
+# Command : ./ydb1448main set nodenext
+ydb_node_next_s() returned -151027850: 151027850,(SimpleAPI),%YDB-E-SIMPLEAPINEST, Attempt to nest call of ydb_set_s() with a call to ydb_node_next_s() - nesting calls is not permitted in the Simple API
+set returned 0
+# Command : ./ydb1448main set get
+ydb_get_s() returned -151027850: 151027850,(SimpleAPI),%YDB-E-SIMPLEAPINEST, Attempt to nest call of ydb_set_s() with a call to ydb_get_s() - nesting calls is not permitted in the Simple API
+set returned 0
+
+# Stage 2 : SimpleAPI calls in a trigger that ZYDECODE fires, and in one that ydb_decode_s() fires, for each of the 2
+#           nodes they set, and ydb_decode_s() in a trigger that an M SET fires (a control)
+# Before the fix : in both triggers, ydb_node_next_s() died with a SIG-11 and ydb_get_s() ran. ydb_decode_s() ran in the
+#                  trigger that ZYDECODE fires, after which the process died with a SIG-11, and in the trigger that
+#                  ydb_decode_s() fires, it got SIMPLEAPINEST naming itself as the call it nested in. Debug builds
+#                  failed an assert in the ydb_node_next_s() and ydb_decode_s() cases, except the control.
+# With the fix   : expect SIMPLEAPINEST from each call, naming ydb_set_s() as the call it nested in, and ZYDECODE or
+#                  ydb_decode_s() to go on
+# Command : $ydb_dist/yottadb -run %XCMD 'do zydecode^ydb1448nest("nodenext")'
+ydb_node_next_s() returned -151027850: 151027850,(SimpleAPI),%YDB-E-SIMPLEAPINEST, Attempt to nest call of ydb_set_s() with a call to ydb_node_next_s() - nesting calls is not permitted in the Simple API
+ydb_node_next_s() returned -151027850: 151027850,(SimpleAPI),%YDB-E-SIMPLEAPINEST, Attempt to nest call of ydb_set_s() with a call to ydb_node_next_s() - nesting calls is not permitted in the Simple API
+ZYDECODE done
+# Command : ./ydb1448main decode nodenext
+ydb_node_next_s() returned -151027850: 151027850,(SimpleAPI),%YDB-E-SIMPLEAPINEST, Attempt to nest call of ydb_set_s() with a call to ydb_node_next_s() - nesting calls is not permitted in the Simple API
+ydb_node_next_s() returned -151027850: 151027850,(SimpleAPI),%YDB-E-SIMPLEAPINEST, Attempt to nest call of ydb_set_s() with a call to ydb_node_next_s() - nesting calls is not permitted in the Simple API
+decode returned 0
+# Command : $ydb_dist/yottadb -run %XCMD 'do zydecode^ydb1448nest("get")'
+ydb_get_s() returned -151027850: 151027850,(SimpleAPI),%YDB-E-SIMPLEAPINEST, Attempt to nest call of ydb_set_s() with a call to ydb_get_s() - nesting calls is not permitted in the Simple API
+ydb_get_s() returned -151027850: 151027850,(SimpleAPI),%YDB-E-SIMPLEAPINEST, Attempt to nest call of ydb_set_s() with a call to ydb_get_s() - nesting calls is not permitted in the Simple API
+ZYDECODE done
+# Command : ./ydb1448main decode get
+ydb_get_s() returned -151027850: 151027850,(SimpleAPI),%YDB-E-SIMPLEAPINEST, Attempt to nest call of ydb_set_s() with a call to ydb_get_s() - nesting calls is not permitted in the Simple API
+ydb_get_s() returned -151027850: 151027850,(SimpleAPI),%YDB-E-SIMPLEAPINEST, Attempt to nest call of ydb_set_s() with a call to ydb_get_s() - nesting calls is not permitted in the Simple API
+decode returned 0
+# Command : $ydb_dist/yottadb -run %XCMD 'do zydecode^ydb1448nest("decode")'
+ydb_decode_s() returned -151027850: 151027850,(SimpleAPI),%YDB-E-SIMPLEAPINEST, Attempt to nest call of ydb_set_s() with a call to ydb_decode_s() - nesting calls is not permitted in the Simple API
+ydb_decode_s() returned -151027850: 151027850,(SimpleAPI),%YDB-E-SIMPLEAPINEST, Attempt to nest call of ydb_set_s() with a call to ydb_decode_s() - nesting calls is not permitted in the Simple API
+ZYDECODE done
+# Command : ./ydb1448main decode decode
+ydb_decode_s() returned -151027850: 151027850,(SimpleAPI),%YDB-E-SIMPLEAPINEST, Attempt to nest call of ydb_set_s() with a call to ydb_decode_s() - nesting calls is not permitted in the Simple API
+ydb_decode_s() returned -151027850: 151027850,(SimpleAPI),%YDB-E-SIMPLEAPINEST, Attempt to nest call of ydb_set_s() with a call to ydb_decode_s() - nesting calls is not permitted in the Simple API
+decode returned 0
+# Command : $ydb_dist/yottadb -run %XCMD 'do set^ydb1448nest("decode")'
+ydb_decode_s() returned 0
+SET done
+
+# Stage 3 : ZYDECODE in a trigger that ZYDECODE fires, ZYDECODE and ZYENCODE in one that ydb_decode_s() or ydb_set_s()
+#           fires, and ZYENCODE in a trigger that an M SET fires (a control)
+# Before the fix : the same result for ZYDECODE in a trigger that ZYDECODE fires. In the triggers that ydb_decode_s()
+#                  and ydb_set_s() fire, the command ran, and so did the ydb_get_s() after ZYDECODE, though Debug builds
+#                  failed an assert in the triggers that ydb_decode_s() fires.
+# With the fix   : expect BADZYENZYDENEST for ZYDECODE in a trigger that ZYDECODE fires, ZYENCODE to run in a trigger
+#                  that an M SET fires, and ZYDECODEINCOMPL or ZYENCODEINCOMPL with SIMPLEAPINEST for a command in a
+#                  trigger that ydb_decode_s() or ydb_set_s() fires, and in the one that ydb_set_s() fires,
+#                  SIMPLEAPINEST from ydb_get_s() after ZYDECODE
+# Command : $ydb_dist/yottadb -run %XCMD 'do zydecode^ydb1448nest("zydecodey")'
+%YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete
+%YDB-E-BADZYENZYDENEST, Unsupported nesting of ZYENCODE or ZYDECODE command
+# Command : ./ydb1448main decode zydecodey
+decode returned -151028200: 151028200,(SimpleAPI),%YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-SIMPLEAPINEST, Attempt to nest call of ydb_set_s() with a call to ydb_decode_s() - nesting calls is not permitted in the Simple API
+# Command : ./ydb1448main decode zyencodel
+decode returned -151028224: 151028224,(SimpleAPI),%YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-SIMPLEAPINEST, Attempt to nest call of ydb_set_s() with a call to ydb_encode_s() - nesting calls is not permitted in the Simple API
+# Command : ./ydb1448main set zydecodeget
+do zydecodey : %YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-SIMPLEAPINEST, Attempt to nest call of ydb_set_s() with a call to ydb_decode_s() - nesting calls is not permitted in the Simple API
+ydb_get_s() returned -151027850: 151027850,(SimpleAPI),%YDB-E-SIMPLEAPINEST, Attempt to nest call of ydb_set_s() with a call to ydb_get_s() - nesting calls is not permitted in the Simple API
+set returned 0
+# Command : ./ydb1448main set zyencodel
+set returned -151028224: 151028224,(SimpleAPI),%YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-SIMPLEAPINEST, Attempt to nest call of ydb_set_s() with a call to ydb_encode_s() - nesting calls is not permitted in the Simple API
+# Command : $ydb_dist/yottadb -run %XCMD 'do set^ydb1448nest("zyencodel")'
+ZYENCODE in the trigger done
+SET done
+
+# Stage 4 : SimpleThreadAPI calls in a trigger that ydb_set_st() or ydb_decode_st() fires, ZYDECODE in a trigger that
+#           ydb_set_st() fires, ydb_get_s() after ydb_decode_st() (a control), ZYDECODE and ZYENCODE in M code that
+#           ydb_ci(), ydb_cip(), ydb_ci_t(), and ydb_cip_t() call, and ZYDECODE, then an external call that calls
+#           ydb_get_st(), in M code that ydb_ci_t() and ydb_cip_t() call
+# Before the fix : ydb_node_next_st() in a trigger that ydb_decode_st() fires died with a SIG-11, or failed an assert in
+#                  Debug builds, and ydb_get_st() there ran. ZYDECODE in a trigger that ydb_set_st() fires got
+#                  SIMPLEAPINOTALLOWED in place of SIMPLEAPINEST, or failed an assert in Debug builds, and ZYDECODE in M
+#                  code that ydb_ci_t() or ydb_cip_t() called got SIMPLEAPINOTALLOWED.
+# With the fix   : expect SIMPLEAPINEST from each call in a trigger, ZYDECODEINCOMPL with SIMPLEAPINEST from ZYDECODE in
+#                  a trigger that ydb_set_st() fires, SIMPLEAPINOTALLOWED from ydb_get_s() in a SimpleThreadAPI process,
+#                  and ZYDECODE and ZYENCODE, and the ydb_get_s() or ydb_get_st() after each call-in, to work
+# Command : ./ydb1448main setst nodenextst
+ydb_node_next_st() returned -151027850: 151027850,(SimpleThreadAPI),%YDB-E-SIMPLEAPINEST, Attempt to nest call of ydb_set_st() with a call to ydb_node_next_st() - nesting calls is not permitted in the Simple API
+setst returned 0
+# Command : ./ydb1448main decodest nodenextst
+ydb_node_next_st() returned -151027850: 151027850,(SimpleThreadAPI),%YDB-E-SIMPLEAPINEST, Attempt to nest call of ydb_set_st() with a call to ydb_node_next_st() - nesting calls is not permitted in the Simple API
+ydb_node_next_st() returned -151027850: 151027850,(SimpleThreadAPI),%YDB-E-SIMPLEAPINEST, Attempt to nest call of ydb_set_st() with a call to ydb_node_next_st() - nesting calls is not permitted in the Simple API
+decodest returned 0
+# Command : ./ydb1448main setst getst
+ydb_get_st() returned -151027850: 151027850,(SimpleThreadAPI),%YDB-E-SIMPLEAPINEST, Attempt to nest call of ydb_set_st() with a call to ydb_get_st() - nesting calls is not permitted in the Simple API
+setst returned 0
+# Command : ./ydb1448main decodest getst
+ydb_get_st() returned -151027850: 151027850,(SimpleThreadAPI),%YDB-E-SIMPLEAPINEST, Attempt to nest call of ydb_set_st() with a call to ydb_get_st() - nesting calls is not permitted in the Simple API
+ydb_get_st() returned -151027850: 151027850,(SimpleThreadAPI),%YDB-E-SIMPLEAPINEST, Attempt to nest call of ydb_set_st() with a call to ydb_get_st() - nesting calls is not permitted in the Simple API
+decodest returned 0
+# Command : ./ydb1448main setst zydecodey
+setst returned -151028200: 151028200,(SimpleThreadAPI),%YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-SIMPLEAPINEST, Attempt to nest call of ydb_set_st() with a call to ydb_decode_st() - nesting calls is not permitted in the Simple API
+# Command : ./ydb1448main mixst
+ydb_decode_st() returned 0
+ydb_get_s() returned -151027954: 151027954,(SimpleThreadAPI),%YDB-E-SIMPLEAPINOTALLOWED, Process cannot switch to using Simple API while already using threaded Simple API
+# Command : ./ydb1448main ci cizy
+ZYDECODE and ZYENCODE done: {"a": 1}
+ci returned 0
+ydb_get_s() returned 0
+# Command : ./ydb1448main cip cizy
+ZYDECODE and ZYENCODE done: {"a": 1}
+cip returned 0
+ydb_get_s() returned 0
+# Command : ./ydb1448main cist cizy
+ZYDECODE and ZYENCODE done: {"a": 1}
+cist returned 0
+ydb_get_st() returned 0
+# Command : ./ydb1448main cipst cizy
+ZYDECODE and ZYENCODE done: {"a": 1}
+cipst returned 0
+ydb_get_st() returned 0
+# Command : ./ydb1448main cist cizyget
+ydb_get_st() returned 0
+ZYDECODE, then ydb_get_st() done: 1
+cist returned 0
+ydb_get_st() returned 0
+# Command : ./ydb1448main cipst cizyget
+ydb_get_st() returned 0
+ZYDECODE, then ydb_get_st() done: 1
+cipst returned 0
+ydb_get_st() returned 0
+
+# Stage 5 : $QUERY() and SimpleAPI calls in a trigger that ZYENCODE fires when it stores its JSON in ^t
+# Before the fix : $QUERY(^n) got LVUNDEF, or failed an assert in Debug builds, and ydb_encode_s() died with a SIG-11
+# With the fix   : expect $QUERY() of a global variable and of a local variable to work, and both ydb_get_s() and
+#                  ydb_encode_s() to run in the trigger
+# Command : $ydb_dist/yottadb -run %XCMD 'do zyencode^ydb1448nest("query")'
+$QUERY(^n): ^n(1)
+$QUERY(l): l(1)
+ZYENCODE done: {"a": 1}
+# Command : $ydb_dist/yottadb -run %XCMD 'do zyencode^ydb1448nest("get")'
+ydb_get_s() returned 0
+ZYENCODE done: {"a": 1}
+# Command : $ydb_dist/yottadb -run %XCMD 'do zyencode^ydb1448nest("encode")'
+ydb_encode_s() returned 0: {"1": 1}
+ZYENCODE done: {"a": 1}
+
+# Stage 6 : ZYENCODE and ZYDECODE with each kind of source and target, in M and in M code that ydb_ci_t() calls, and
+#           ZYDECODE, ZYENCODE, ydb_decode_s(), ydb_encode_s(), and their SimpleThreadAPI versions with every kind of
+#           JSON value, and with a node that JSON cannot hold
+# Before the fix : the same results, except that ZYENCODE in M code that ydb_ci_t() called got SIMPLEAPINOTALLOWED
+# With the fix   : expect the same results from M and from ydb_ci_t(), JANSSONENCODEERROR for the node that JSON cannot
+#                  hold, and each kind of JSON value to come back as it was decoded
+# Command : $ydb_dist/yottadb -run %XCMD 'do vars^ydb1448nest'
+ZYENCODE o=l : {"a": 1, "b": {"1": "x"}}
+ZYENCODE ^e=l : {"a": 1, "b": {"1": "x"}}
+ZYENCODE o=^l : {"a": 1, "b": {"1": "x"}}
+ZYENCODE ^e=^l : {"a": 1, "b": {"1": "x"}}
+ZYDECODE t=j : t("a")=1
+t("b",0)="x"
+ZYDECODE ^d=j : ^d("a")=1
+^d("b",0)="x"
+ZYDECODE t=^j : t("a")=1
+t("b",0)="x"
+ZYDECODE ^d=^j : ^d("a")=1
+^d("b",0)="x"
+# Command : ./ydb1448main cist vars
+ZYENCODE o=l : {"a": 1, "b": {"1": "x"}}
+ZYENCODE ^e=l : {"a": 1, "b": {"1": "x"}}
+ZYENCODE o=^l : {"a": 1, "b": {"1": "x"}}
+ZYENCODE ^e=^l : {"a": 1, "b": {"1": "x"}}
+ZYDECODE t=j : t("a")=1
+t("b",0)="x"
+ZYDECODE ^d=j : ^d("a")=1
+^d("b",0)="x"
+ZYDECODE t=^j : t("a")=1
+t("b",0)="x"
+ZYDECODE ^d=^j : ^d("a")=1
+^d("b",0)="x"
+cist returned 0
+ydb_get_st() returned 0
+# Command : $ydb_dist/yottadb -run %XCMD 'do json^ydb1448nest'
+ZYENCODE o=l : {"arr": [1, [2, 3], {"x": []}], "big": 1.5e50, "deep": {"e": {"f": 1}}, "ea": [], "eo": {}, "f": false, "int": 1, "long": 42.689803664099244, "n": null, "negzero": -0.0, "real": 1.5, "s": "text", "t": true, "v": {"": 5, "b": 1}}
+ZYENCODE o=^g : {"arr": [1, [2, 3], {"x": []}], "big": 1.5e50, "deep": {"e": {"f": 1}}, "ea": [], "eo": {}, "f": false, "int": 1, "long": 42.689803664099244, "n": null, "negzero": -0.0, "real": 1.5, "s": "text", "t": true, "v": {"": 5, "b": 1}}
+ZYENCODE o=l("ea") after SET l("ea",0)="x" : ["x"]
+zyencode o=l : %YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-JANSSONENCODEERROR, JSON encoding error: node = l("c") : its value and the "" subscript under it would both be encoded as the key "" - in ydb_encode_s() call
+# Command : env ydb_lvnullsubs=1 ./ydb1448main json
+decode into l returned 0
+encode of l returned 0: {"arr": [1, [2, 3], {"x": []}], "big": 1.5e50, "deep": {"e": {"f": 1}}, "ea": [], "eo": {}, "f": false, "int": 1, "long": 42.689803664099244, "n": null, "negzero": -0.0, "real": 1.5, "s": "text", "t": true, "v": {"": 5, "b": 1}}
+decode into ^h returned 0
+encode of ^h returned 0: {"arr": [1, [2, 3], {"x": []}], "big": 1.5e50, "deep": {"e": {"f": 1}}, "ea": [], "eo": {}, "f": false, "int": 1, "long": 42.689803664099244, "n": null, "negzero": -0.0, "real": 1.5, "s": "text", "t": true, "v": {"": 5, "b": 1}}
+set of l("c","") returned 0
+encode of l with both l("c") and l("c","") returned -151028186: 151028186,(SimpleAPI),%YDB-E-JANSSONENCODEERROR, JSON encoding error: node = l("c") : its value and the "" subscript under it would both be encoded as the key "" - in ydb_encode_s() call
+# Command : env ydb_lvnullsubs=1 ./ydb1448main jsonst
+decode into l returned 0
+encode of l returned 0: {"arr": [1, [2, 3], {"x": []}], "big": 1.5e50, "deep": {"e": {"f": 1}}, "ea": [], "eo": {}, "f": false, "int": 1, "long": 42.689803664099244, "n": null, "negzero": -0.0, "real": 1.5, "s": "text", "t": true, "v": {"": 5, "b": 1}}
+decode into ^h returned 0
+encode of ^h returned 0: {"arr": [1, [2, 3], {"x": []}], "big": 1.5e50, "deep": {"e": {"f": 1}}, "ea": [], "eo": {}, "f": false, "int": 1, "long": 42.689803664099244, "n": null, "negzero": -0.0, "real": 1.5, "s": "text", "t": true, "v": {"": 5, "b": 1}}
+set of l("c","") returned 0
+encode of l with both l("c") and l("c","") returned -151028186: 151028186,(SimpleThreadAPI),%YDB-E-JANSSONENCODEERROR, JSON encoding error: node = l("c") : its value and the "" subscript under it would both be encoded as the key "" - in ydb_encode_st() call
+
+# Stage 7 : errors in ZYDECODE, ZYENCODE, ydb_decode_s(), ydb_encode_s(), and their SimpleThreadAPI versions, in M, and
+#           in M code that ydb_ci() and ydb_ci_t() call, each followed by the same command, ydb_get_s(), or ydb_get_st()
+# Before the fix : the same results, except that in M code that ydb_ci_t() called, ZYDECODE got SIMPLEAPINOTALLOWED in
+#                  place of JANSSONINVALIDJSON, and the call-in stopped, and LVUNDEF and GVUNDEF from ydb_encode_s()
+#                  and ydb_encode_st() named no variable
+# With the fix   : expect each error, with LVUNDEF and GVUNDEF naming the variable or node, then what follows it to work
+# Command : $ydb_dist/yottadb -run %XCMD 'do errors^ydb1448nest'
+zydecode t=j : %YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-JANSSONINVALIDJSON, Invalid JSON: unexpected token near end of file - in ydb_decode_s() call
+zydecode ^d=j : %YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-JANSSONINVALIDJSON, Invalid JSON: unexpected token near end of file - in ydb_decode_s() call
+ZYDECODE after the errors: 1 1
+zyencode o=u : %YDB-E-ZYENCODESRCUNDEF, Error encountered during ZYENCODE; source variable must not be undefined
+zyencode o=^u : %YDB-E-ZYENCODESRCUNDEF, Error encountered during ZYENCODE; source variable must not be undefined
+ZYENCODE after the errors: {"1": 1} {"1": 2}
+# Command : ./ydb1448main ci errors
+zydecode t=j : %YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-JANSSONINVALIDJSON, Invalid JSON: unexpected token near end of file - in ydb_decode_s() call
+zydecode ^d=j : %YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-JANSSONINVALIDJSON, Invalid JSON: unexpected token near end of file - in ydb_decode_s() call
+ZYDECODE after the errors: 1 1
+zyencode o=u : %YDB-E-ZYENCODESRCUNDEF, Error encountered during ZYENCODE; source variable must not be undefined
+zyencode o=^u : %YDB-E-ZYENCODESRCUNDEF, Error encountered during ZYENCODE; source variable must not be undefined
+ZYENCODE after the errors: {"1": 1} {"1": 2}
+ci returned 0
+ydb_get_s() returned 0
+# Command : ./ydb1448main cist errors
+zydecode t=j : %YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-JANSSONINVALIDJSON, Invalid JSON: unexpected token near end of file - in ydb_decode_st() call
+zydecode ^d=j : %YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-JANSSONINVALIDJSON, Invalid JSON: unexpected token near end of file - in ydb_decode_st() call
+ZYDECODE after the errors: 1 1
+zyencode o=u : %YDB-E-ZYENCODESRCUNDEF, Error encountered during ZYENCODE; source variable must not be undefined
+zyencode o=^u : %YDB-E-ZYENCODESRCUNDEF, Error encountered during ZYENCODE; source variable must not be undefined
+ZYENCODE after the errors: {"1": 1} {"1": 2}
+cist returned 0
+ydb_get_st() returned 0
+# Command : ./ydb1448main errors
+decode of JSON that is not valid returned -151028178: 151028178,(SimpleAPI),%YDB-E-JANSSONINVALIDJSON, Invalid JSON: unexpected token near end of file - in ydb_decode_s() call
+ydb_get_s() returned 0
+encode of an undefined local variable returned -150373850: 150373850,(SimpleAPI),%YDB-E-LVUNDEF, Undefined local variable: u
+ydb_get_s() returned 0
+encode of an undefined global variable returned -150372994: 150372994,(SimpleAPI),%YDB-E-GVUNDEF, Global variable undefined: ^u
+ydb_get_s() returned 0
+encode of the undefined node ^u("a",1) returned -150372994: 150372994,(SimpleAPI),%YDB-E-GVUNDEF, Global variable undefined: ^u("a",1)
+ydb_get_s() returned 0
+# Command : ./ydb1448main errorsst
+decode of JSON that is not valid returned -151028178: 151028178,(SimpleThreadAPI),%YDB-E-JANSSONINVALIDJSON, Invalid JSON: unexpected token near end of file - in ydb_decode_st() call
+ydb_get_st() returned 0
+encode of an undefined local variable returned -150373850: 150373850,(SimpleThreadAPI),%YDB-E-LVUNDEF, Undefined local variable: u
+ydb_get_st() returned 0
+encode of an undefined global variable returned -150372994: 150372994,(SimpleThreadAPI),%YDB-E-GVUNDEF, Global variable undefined: ^u
+ydb_get_st() returned 0
+encode of the undefined node ^u("a",1) returned -150372994: 150372994,(SimpleThreadAPI),%YDB-E-GVUNDEF, Global variable undefined: ^u("a",1)
+ydb_get_st() returned 0
+
+# Stage 8 : TP restarts: ZYDECODE and ZYENCODE in a transaction whose trigger restarts it, ydb_decode_s() in ydb_tp_s()
+#           whose trigger restarts it, and ZYENCODE, ZYDECODE, ydb_encode_s(), and ydb_decode_s() in a transaction that
+#           restarts because another process changed a block that the transaction had read
+# Before the fix : ZYDECODE in a transaction whose trigger restarted it restarted it twice, or failed an assert in Debug
+#                  builds, and the other cases had the same results
+# With the fix   : expect each transaction to restart once ($TRESTART=1, or 2 tries of ydb_tp_s()), from within the
+#                  command or call, which does not finish on the first try
+# Command : $ydb_dist/yottadb -run %XCMD 'do tprestart^ydb1448nest("zydecode")'
+ZYDECODE in a transaction done ($TRESTART=1): 12
+# Command : $ydb_dist/yottadb -run %XCMD 'do tprestart^ydb1448nest("zyencode")'
+ZYENCODE in a transaction done ($TRESTART=1): {"a": 1}
+# Command : ./ydb1448main tprestart
+ydb_tp_s() of tprestart returned 0 after 2 tries; on the first, the call returned YDB_TP_RESTART
+# Command : $ydb_dist/yottadb -run %XCMD 'do blkmod^ydb1448nest("zyencode",0)'
+ZYENCODE o=^b in a transaction done ($TRESTART=1, finished on the first try=0): 22092 bytes
+# Command : $ydb_dist/yottadb -run %XCMD 'do blkmod^ydb1448nest("zyencode",1)'
+ZYENCODE o=^b in a transaction done ($TRESTART=1, finished on the first try=0): 22092 bytes
+# Command : $ydb_dist/yottadb -run %XCMD 'do blkmod^ydb1448nest("zydecode",0)'
+ZYDECODE ^b=j in a transaction done ($TRESTART=1, finished on the first try=0): 1
+# Command : ./ydb1448main tpencode 1
+ydb_tp_s() of tpencode returned 0 after 2 tries; on the first, the call returned YDB_TP_RESTART
+# Command : ./ydb1448main tpencode 200
+ydb_tp_s() of tpencode returned 0 after 2 tries; on the first, the call returned YDB_TP_RESTART
+# Command : ./ydb1448main tpdecode 1
+ydb_tp_s() of tpdecode returned 0 after 2 tries; on the first, the call returned YDB_TP_RESTART
+
+# Stage 9 : ZYENCODE of a local and a global variable with a "" subscript, with GT.M null collation, where ZYENCODE
+#           calls ydb_subscript_previous_s() to tell an array from an object
+# Before the fix : the same results
+# With the fix   : expect the JSON in collation order, and $QUERY() of the "" node to give the first node
+# Command : $gtm_tst/com/dbcreate.csh mumps 1 -null_subscripts=TRUE -nostdnull (in gtmcoll)
+# Command : env ydb_lct_stdnull=0 $ydb_dist/yottadb -run nullcoll^ydb1448nest
+ZYENCODE o=l : {"0": 1, "": [7], "a": 2}
+ZYENCODE o=^g : {"0": 1, "": [7], "a": 2}
+$QUERY(l("")) : l(0)
+$QUERY(^g("")) : ^g(0)
