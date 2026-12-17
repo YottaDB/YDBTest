@@ -1,0 +1,33 @@
+#---------------------------------------------------------------------------------------------------------------------#
+# [YDB#1470] Test subscript indirection with a name of ";" does not change an unrelated string                        #
+# Each stage creates a string that ends with ")" and then uses subscript indirection with the name shown. The         #
+# indirection can get an error, as the name has no variable. The string should not change.                            #
+#---------------------------------------------------------------------------------------------------------------------#
+
+# Command : $gtm_dist/mumps -run ydb1470
+
+# Stage 1 : write @x@(1) with x=";"
+# Before the fix : FAIL, as the string was abc, after the indirection
+PASS: the string is still abc)
+
+# Stage 2 : write $get(@x@(1)) with x=";"
+# Before the fix : FAIL, as the string was abc, after the indirection
+PASS: the string is still abc)
+
+# Stage 3 : set @x@(1)=5 with x=";"
+# Before the fix : FAIL, as the string was abc, after the indirection
+PASS: the string is still abc)
+
+# Stage 4 : write $order(@x@(1)) with x=";"
+# Before the fix : FAIL, as the string was abc, after the indirection
+PASS: the string is still abc)
+
+# Stage 5 : write @x@(1) with x="; a comment)"
+# Before the fix : FAIL, as the string was abc, after the indirection
+PASS: the string is still abc)
+
+# Stage 6 : write @x@(1) with x=""
+PASS: the string is still abc)
+
+# Stage 7 : write @x@(2) with x="y(1)"
+PASS: the string is still abc)
