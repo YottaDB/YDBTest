@@ -1,0 +1,28 @@
+#---------------------------------------------------------------------------------------------------------------------#
+# [YDB#1471] Test KILL does not wait after a MUPIP FREEZE -ONLINE that fails because of a journal file error          #
+# The directory of the journal file is not writable, so the freeze cannot switch to a new journal file and fails. The #
+# process that does the KILL has the database open before the freeze, so the shared memory stays during the test.     #
+#---------------------------------------------------------------------------------------------------------------------#
+
+# Create a database
+Files Created in ##TEST_PATH##:
+Using: ##SOURCE_PATH##/mumps -run GDE
+mumps.gld
+Using: ##SOURCE_PATH##/mupip
+mumps.dat
+
+# Turn journaling on with the journal file in directory [jnldir]
+# Command : $gtm_dist/mumps -run ydb1471
+# Stage 1 : make jnldir not writable and run MUPIP FREEZE -ONLINE -ON. Expect the freeze to fail, and no
+#           process to inhibit KILLs after that
+# Before the fix : FAIL, as the count of processes inhibiting KILLs stayed at 1
+PASS: the freeze failed
+PASS: no process inhibits KILLs
+
+# Stage 2 : KILL ^y. Expect the KILL to take less than 60 seconds
+# Before the fix : FAIL, as the KILL took 120 seconds
+PASS: the KILL did not wait
+
+##SOURCE_PATH##/mupip
+##SOURCE_PATH##/mupip integ -REG *
+No errors detected by integ.

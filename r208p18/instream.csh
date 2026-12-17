@@ -18,6 +18,7 @@
 # indir_name_paren-ydb1470		[nars]	Test subscript indirection with a name of ";" does not change an unrelated string
 # adaptive_mutex_switch-ydb1396		[nars]	Test -MUTEX_TYPE=ADAPTIVE switches between the YDB and pthread mutex
 # zydecode_trig_query-ydb1448		[nars]	Test $QUERY of a "" last subscript in a trigger that ZYDECODE fires, with GT.M null collation
+# freeze_kill_stall-ydb1471		[nars]	Test KILL does not wait after a MUPIP FREEZE -ONLINE that fails because of a journal file error
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208p18 test starts..."
@@ -29,6 +30,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic readline_search_signal-
 setenv subtest_list_non_replic	"$subtest_list_non_replic indir_name_paren-ydb1470"
 setenv subtest_list_non_replic	"$subtest_list_non_replic adaptive_mutex_switch-ydb1396"
 setenv subtest_list_non_replic	"$subtest_list_non_replic zydecode_trig_query-ydb1448"
+setenv subtest_list_non_replic	"$subtest_list_non_replic freeze_kill_stall-ydb1471"
 setenv subtest_list_replic	""
 
 if ($?test_replic == 1) then
