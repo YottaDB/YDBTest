@@ -1,0 +1,37 @@
+#-----------------------------------------------------------------------------------------------------------------#
+# [YDB#1473] Test RECEIVER -SHUTDOWN does not wait for an unrelated process that reused the pid of a process that #
+# was killed                                                                                                      #
+#-----------------------------------------------------------------------------------------------------------------#
+
+# The Receiver Server, the Update Process and the helper processes store their pids in the Receive Pool. Each stage
+# kills the Receiver Server, and the process that the stage tests, with SIGKILL. The stage then runs the shutdown in
+# gdb, which replaces the stored pid of the killed process with the pid of a [sleep] process, as if the OS had given
+# the pid to that process. The shutdown should not wait for the [sleep] process to end. Before the shutdown, each
+# stage runs MUPIP REPLICATE -RECEIVER -CHECKHEALTH -HELPERS in gdb, which replaces the same pid, and checks that
+# CHECKHEALTH does not report the [sleep] process as the killed process.
+
+# Create a database, and make this instance a secondary
+
+# Stage 1 : the pid of the Receiver Server is reused
+# Before the fix : FAIL, the shutdown waits until the [sleep] process ends
+# Before the fix : PASS for CHECKHEALTH, as CHECKHEALTH also checks the count semaphore of the process
+PASS: CHECKHEALTH reports that the Receiver server is NOT alive
+PASS: the shutdown finished while the [sleep] process still runs
+PASS: the shutdown completed
+
+# Stage 2 : the pid of the Update Process is reused
+# Before the fix : FAIL, the shutdown waits until the [sleep] process ends
+# Before the fix : PASS for CHECKHEALTH, as CHECKHEALTH also checks the count semaphore of the process
+PASS: CHECKHEALTH reports that the Update process is NOT alive
+PASS: the shutdown finished while the [sleep] process still runs
+PASS: the shutdown completed
+
+# Stage 3 : the pid of a helper process is reused
+# Before the fix : FAIL, the shutdown waits until the [sleep] process ends
+# Before the fix : FAIL, CHECKHEALTH reports the [sleep] process as an alive helper process
+PASS: CHECKHEALTH reports that the Helper writer is NOT alive
+PASS: the shutdown finished while the [sleep] process still runs
+PASS: the shutdown completed
+
+# Check the database
+PASS: dbcheck.csh found no errors
