@@ -19,6 +19,7 @@
 # adaptive_mutex_switch-ydb1396		[nars]	Test -MUTEX_TYPE=ADAPTIVE switches between the YDB and pthread mutex
 # zydecode_trig_query-ydb1448		[nars]	Test $QUERY of a "" last subscript in a trigger that ZYDECODE fires, with GT.M null collation
 # freeze_kill_stall-ydb1471		[nars]	Test KILL does not wait after a MUPIP FREEZE -ONLINE that fails because of a journal file error
+# dse_find_loop-ydb1472			[nars]	Test DSE FIND -BLOCK and RANGE -LOST work if an index block points to itself
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208p18 test starts..."
@@ -31,6 +32,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic indir_name_paren-ydb147
 setenv subtest_list_non_replic	"$subtest_list_non_replic adaptive_mutex_switch-ydb1396"
 setenv subtest_list_non_replic	"$subtest_list_non_replic zydecode_trig_query-ydb1448"
 setenv subtest_list_non_replic	"$subtest_list_non_replic freeze_kill_stall-ydb1471"
+setenv subtest_list_non_replic	"$subtest_list_non_replic dse_find_loop-ydb1472"
 setenv subtest_list_replic	""
 
 if ($?test_replic == 1) then

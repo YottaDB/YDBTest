@@ -1,0 +1,65 @@
+#---------------------------------------------------------------------------------------------------------------------#
+# [YDB#1472] Test DSE FIND -BLOCK and RANGE -LOST work if an index block points to itself                             #
+# Stages 1 to 5: DSE changes the level of the root block of ^a (block 4) from 1 to 2, and the block number in the     #
+# only record of the block from 3 to 4, so block 4 points to itself. Each stage then runs a DSE command that searches #
+# the tree of ^a.                                                                                                     #
+# Stages 6 and 7: DSE repairs block 4, and changes the block number in the only record of the root block of the       #
+# directory tree (block 1, of level 1) from 2 to 1, so block 1 points to itself. Each stage then runs a DSE command   #
+# that searches the directory tree.                                                                                   #
+# Stage 8: DSE repairs block 1, changes the level of the root block of ^c, which has 10 records, from 1 to 2, and the #
+# block number in each record to the number of the root block, so all 10 records point to the block itself. The stage #
+# then runs a DSE command that searches all records of all blocks.                                                    #
+#---------------------------------------------------------------------------------------------------------------------#
+
+# Create a database with 1024-byte blocks, set ^a(1), ^b(1) and ^c(1) to ^c(10), and make the root block of ^a
+# point to itself. A node of ^c has a value of 900 bytes, so each node is in a data block of its own.
+Files Created in ##TEST_PATH##:
+Using: ##SOURCE_PATH##/mumps -run GDE
+mumps.gld
+Using: ##SOURCE_PATH##/mupip
+mumps.dat
+
+# Stage 1 : FIND -BLOCK of the data block of ^a, which no block points to. Expect the search to fail
+# Before the fix : FAIL in Debug builds (assert failure)
+# Before the fix : FAIL in Release builds on x86_64 (SIG-11)
+PASS: the output is as expected, and DSE ran the next command
+
+# Stage 2 : the same as stage 1 with -SIBLINGS
+# Before the fix : FAIL in Debug builds (assert failure)
+# Before the fix : FAIL in Release builds on x86_64 (SIG-11)
+PASS: the output is as expected, and DSE ran the next command
+
+# Stage 3 : the same as stage 1 with -EXHAUSTIVE. Expect the search to find nothing
+# Before the fix : FAIL in Debug builds (assert failure)
+# Before the fix : FAIL in Release builds on aarch64 (DSEBLKRDFAIL error)
+PASS: the output is as expected, and DSE ran the next command
+
+# Stage 4 : FIND -BLOCK -EXHAUSTIVE of the root block of ^b, which the search finds after the tree of ^a
+# Before the fix : FAIL in Debug builds (assert failure)
+# Before the fix : FAIL in Release builds on x86_64 (block not found)
+# Before the fix : FAIL in Release builds on aarch64 (DSEBLKRDFAIL error)
+PASS: the output is as expected, and DSE ran the next command
+
+# Stage 5 : RANGE -LOST of the data block of ^a. Expect RANGE to list the block as lost
+# Before the fix : FAIL in Release builds on x86_64 (SIG-11)
+PASS: the output is as expected, and DSE ran the next command
+
+# Repair block 4, and make the root block of the directory tree (block 1) point to itself
+
+# Stage 6 : FIND -BLOCK of the data block of ^a, with block 1 pointing to itself. Expect the search to fail
+# Before the fix : FAIL in Debug builds (assert failure)
+# Before the fix : FAIL in Release builds on x86_64 (SIG-11)
+PASS: the output is as expected, and DSE ran the next command
+
+# Stage 7 : the same as stage 6 with -EXHAUSTIVE. Expect the search to find nothing
+# Before the fix : PASS, as the exhaustive search does not search below a level 1 block of the directory tree
+PASS: the output is as expected, and DSE ran the next command
+
+# Repair block 1, and make the root block of ^c a level 2 block whose 10 records point to the block itself
+
+# Stage 8 : FIND -BLOCK -EXHAUSTIVE of the data block of ^c(1). Expect the search to find nothing
+# Before the fix : FAIL in Debug builds (assert failure)
+# Before the fix : FAIL in Release builds on x86_64 (DSE does not finish)
+# With the fix, but without the check for a block that is already in the path : FAIL (DSE does not finish, as
+# the search goes through the loop about 10^11 times)
+PASS: the output is as expected, and DSE ran the next command
