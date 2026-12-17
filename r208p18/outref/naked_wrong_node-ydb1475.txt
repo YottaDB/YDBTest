@@ -1,0 +1,322 @@
+#----------------------------------------------------------------------------------------------------#
+# [YDB#1475] A global reference compiled to reuse an earlier key uses the right node                 #
+#----------------------------------------------------------------------------------------------------#
+
+# The naked reference optimization compiles a global reference whose name and leading subscripts match
+# those of the previous reference in the routine so that it reuses the key of that reference. Each
+# stage creates a database in its own directory and runs the cases of a group of ydb1475.m, each in a
+# new process. A case prints a PASS or FAIL line for its $REFERENCE at the end, for a node that must
+# exist and for a node that must not exist (the line under the group label in ydb1475.m gives the
+# expected values). Each stage also runs MUPIP INTEG.
+
+# Stage 1 : transaction restarts (group tp)
+#   tprst    : a local subscript changed inside a transaction that TRESTART restarts. "tstart ():serial"
+#              does not restore "a", so the reference after the restart must use the new value of "a"
+#   tprsta   : same as tprst with "tstart (a):serial", which restores "a"
+#   tprstlit : same as tprst with literal subscripts
+#   tcommit  : a reference after TCOMMIT
+#   tpnorst  : references to ^x inside and after a transaction that does not restart
+#   tprstcnf : same as tprst, with a restart because another process updates a node that the
+#              transaction read, instead of TRESTART
+#   tprstfrm : same as tprst, with the change of "a" and the TRESTART in a called label, which also
+#              sets ^z(1) before the TRESTART, as the DO turns the optimization off until the next global
+#              reference
+# Before the fix : tprst, tprstcnf and tprstfrm failed. A Debug build issued GVDBGNAKEDMISMATCH, and a
+#                  Release build stored ^x(1,2) instead of ^x(2,2). The other cases passed.
+# Command : $gtm_dist/mumps -run run^ydb1475 tp <case>, for each case of tp
+# With the fix   : expect only PASS lines
+PASS : tprst : $REFERENCE is ^x(2,2)
+PASS : tprst : ^x(2,2) exists
+PASS : tprst : ^x(1,2) does not exist
+PASS : tprsta : $REFERENCE is ^x(1,2)
+PASS : tprsta : ^x(1,2) exists
+PASS : tprsta : ^x(2,2) does not exist
+PASS : tprstlit : $REFERENCE is ^y(3)
+PASS : tprstlit : ^x(1,2) exists
+PASS : tprstlit : ^y(1,2) does not exist
+PASS : tcommit : $REFERENCE is ^y(1,2)
+PASS : tcommit : ^y(1,2) exists
+PASS : tcommit : ^x(1,2) does not exist
+PASS : tpnorst : $REFERENCE is ^x(1,3)
+PASS : tpnorst : ^x(1,3) exists
+PASS : tpnorst : ^x(2,2) does not exist
+PASS : tprstcnf : $REFERENCE is ^x(2,2)
+PASS : tprstcnf : ^x(2,2) exists
+PASS : tprstcnf : ^x(1,2) does not exist
+PASS : tprstfrm : $REFERENCE is ^x(2,2)
+PASS : tprstfrm : ^x(2,2) exists
+PASS : tprstfrm : ^x(1,2) does not exist
+PASS : each of the 7 cases of tp reported its $REFERENCE
+PASS : MUPIP INTEG reports no error
+
+# Stage 2 : ZYDECODE, ZYENCODE, ZSHOW and MERGE (group zy)
+#   zydec    : ZYDECODE into a local used as a subscript, between two references
+#   zyenc    : ZYENCODE into a local used as a subscript, between two references (the root of the
+#              destination holds the number of chunks, 1)
+#   zshowloc : ZSHOW into a local used as a subscript (ZSHOW does not change the value of the local)
+#   zyencgl, zydecgl, zyencgg, mergegg, mergelg : ZYENCODE, ZYDECODE and MERGE with a global that has
+#              descendants, followed by references to the same globals
+# Before the fix : zydec and zyenc failed. A Debug build issued GVDBGNAKEDMISMATCH, and a Release
+#                  build stored ^x(1,2) instead of ^x(5,2) (zydec) and ^x(7,2) instead of ^x(1,2)
+#                  (zyenc). The other cases passed.
+# Command : $gtm_dist/mumps -run run^ydb1475 zy <case>, for each case of zy
+# With the fix   : expect only PASS lines
+PASS : zydec : $REFERENCE is ^x(5,2)
+PASS : zydec : ^x(5,2) exists
+PASS : zydec : ^x(1,2) does not exist
+PASS : zyenc : $REFERENCE is ^x(1,2)
+PASS : zyenc : ^x(1,2) exists
+PASS : zyenc : ^x(7,2) does not exist
+PASS : zshowloc : $REFERENCE is ^x(1,2)
+PASS : zshowloc : ^x(1,2) exists
+PASS : zyencgl : $REFERENCE is ^y(1,5)
+PASS : zyencgl : ^y(1,5) exists
+PASS : zydecgl : $REFERENCE is ^x(1,3)
+PASS : zydecgl : ^x(1,2,1,1) exists
+PASS : zyencgg : $REFERENCE is ^y(1,3)
+PASS : zyencgg : ^x(1,2,1) exists
+PASS : mergegg : $REFERENCE is ^y(1,9)
+PASS : mergegg : ^x(1,2,1,1) exists
+PASS : mergelg : $REFERENCE is ^y(1,5)
+PASS : mergelg : ^y(1,5) exists
+PASS : each of the 8 cases of zy reported its $REFERENCE
+PASS : MUPIP INTEG reports no error
+
+# Stage 3 : $VIEW() and VIEW with a global name between two references to ^y (group view)
+#   ydirtree : $VIEW("YDIRTREE","x"), which sets $REFERENCE to ^x
+#   ydirtcmd : VIEW "YDIRTREE":"w", which sets $REFERENCE to ^w (the case writes back the directory
+#              tree record of ^w, which has no data, that $VIEW("YDIRTREE") read)
+#   region, ygvn2gds, noisocmd, noisofn : $VIEW("REGION"), $VIEW("YGVN2GDS"), VIEW "NOISOLATION" and
+#              $VIEW("NOISOLATION")
+# Before the fix : ydirtree and ydirtcmd failed. A Debug build issued GVDBGNAKEDUNSET and a Release build
+#                  issued GVNAKED, although the cases have no naked reference. The other cases passed.
+# Command : $gtm_dist/mumps -run run^ydb1475 view <case>, for each case of view
+# With the fix   : expect only PASS lines
+PASS : ydirtree : $REFERENCE is ^y(1,2)
+PASS : ydirtree : ^y(1,2) exists
+PASS : ydirtcmd : $REFERENCE is ^y(1,2)
+PASS : ydirtcmd : ^y(1,2) exists
+PASS : region : $REFERENCE is ^y(1,2)
+PASS : region : ^y(1,2) exists
+PASS : ygvn2gds : $REFERENCE is ^y(1,2)
+PASS : ygvn2gds : ^y(1,2) exists
+PASS : noisocmd : $REFERENCE is ^y(1,2)
+PASS : noisocmd : ^y(1,2) exists
+PASS : noisofn : $REFERENCE is ^y(1,2)
+PASS : noisofn : ^y(1,2) exists
+PASS : each of the 6 cases of view reported its $REFERENCE
+PASS : MUPIP INTEG reports no error
+
+# Stage 4 : references after a $ZTIMEOUT handler and after an error handled by $ETRAP, where the
+#           handler references ^z (group intr)
+# Before the fix : the same result. The reuse of keys stayed off for the rest of the process after the
+#                  handler, which does not change the output.
+# Command : $gtm_dist/mumps -run run^ydb1475 intr <case>, for each case of intr
+# With the fix   : expect only PASS lines
+PASS : ztimeout : $REFERENCE is ^x(1,3)
+PASS : ztimeout : ^z(1) exists
+PASS : ztimeout : ^z(3) does not exist
+PASS : etrap : $REFERENCE is ^x(1,3)
+PASS : etrap : ^z(1) exists
+PASS : etrap : ^z(3) does not exist
+PASS : each of the 2 cases of intr reported its $REFERENCE
+PASS : MUPIP INTEG reports no error
+
+# Stage 5 : a command that references another global or calls an extrinsic between two references to
+#           ^x, such as $INCREMENT(), $ORDER() and $QUERY() with a global or an extrinsic in the second
+#           argument, SET $PIECE() of a global, postconditionals and Boolean expressions with extrinsics
+#           (group expr, 31 cases).
+#           ydb1475.m is compiled and the cases run with each of the 9 combinations of
+#           gtm_side_effects and gtm_boolean (0, 1 and 2). The compiler issues BOOLSIDEFFECT when
+#           gtm_boolean is 2 and SIDEEFFECTEVAL when gtm_side_effects is 2.
+# Before the fix : the same result
+# Command : gtm_side_effects=0 gtm_boolean=0 $gtm_dist/mumps -nowarning ydb1475.m, then
+#           gtm_side_effects=0 gtm_boolean=0 $gtm_dist/mumps -run run^ydb1475 expr <case>, for each case
+# With the fix   : expect the compilation to succeed, and no FAIL line from the cases
+PASS : ydb1475.o was created
+PASS lines : 35
+PASS : each of the 31 cases of expr reported its $REFERENCE
+# Command : gtm_side_effects=0 gtm_boolean=1 $gtm_dist/mumps -nowarning ydb1475.m, then
+#           gtm_side_effects=0 gtm_boolean=1 $gtm_dist/mumps -run run^ydb1475 expr <case>, for each case
+# With the fix   : expect the compilation to succeed, and no FAIL line from the cases
+PASS : ydb1475.o was created
+PASS lines : 35
+PASS : each of the 31 cases of expr reported its $REFERENCE
+# Command : gtm_side_effects=0 gtm_boolean=2 $gtm_dist/mumps -nowarning ydb1475.m, then
+#           gtm_side_effects=0 gtm_boolean=2 $gtm_dist/mumps -run run^ydb1475 expr <case>, for each case
+# With the fix   : expect the compilation to succeed, and no FAIL line from the cases
+PASS : ydb1475.o was created
+PASS : the compilation issued BOOLSIDEFFECT 3 times
+PASS lines : 35
+PASS : each of the 31 cases of expr reported its $REFERENCE
+# Command : gtm_side_effects=1 gtm_boolean=0 $gtm_dist/mumps -nowarning ydb1475.m, then
+#           gtm_side_effects=1 gtm_boolean=0 $gtm_dist/mumps -run run^ydb1475 expr <case>, for each case
+# With the fix   : expect the compilation to succeed, and no FAIL line from the cases
+PASS : ydb1475.o was created
+PASS lines : 35
+PASS : each of the 31 cases of expr reported its $REFERENCE
+# Command : gtm_side_effects=1 gtm_boolean=1 $gtm_dist/mumps -nowarning ydb1475.m, then
+#           gtm_side_effects=1 gtm_boolean=1 $gtm_dist/mumps -run run^ydb1475 expr <case>, for each case
+# With the fix   : expect the compilation to succeed, and no FAIL line from the cases
+PASS : ydb1475.o was created
+PASS lines : 35
+PASS : each of the 31 cases of expr reported its $REFERENCE
+# Command : gtm_side_effects=1 gtm_boolean=2 $gtm_dist/mumps -nowarning ydb1475.m, then
+#           gtm_side_effects=1 gtm_boolean=2 $gtm_dist/mumps -run run^ydb1475 expr <case>, for each case
+# With the fix   : expect the compilation to succeed, and no FAIL line from the cases
+PASS : ydb1475.o was created
+PASS : the compilation issued BOOLSIDEFFECT 3 times
+PASS lines : 35
+PASS : each of the 31 cases of expr reported its $REFERENCE
+# Command : gtm_side_effects=2 gtm_boolean=0 $gtm_dist/mumps -nowarning ydb1475.m, then
+#           gtm_side_effects=2 gtm_boolean=0 $gtm_dist/mumps -run run^ydb1475 expr <case>, for each case
+# With the fix   : expect the compilation to succeed, and no FAIL line from the cases
+PASS : ydb1475.o was created
+PASS : the compilation issued SIDEEFFECTEVAL 3 times
+PASS lines : 35
+PASS : each of the 31 cases of expr reported its $REFERENCE
+# Command : gtm_side_effects=2 gtm_boolean=1 $gtm_dist/mumps -nowarning ydb1475.m, then
+#           gtm_side_effects=2 gtm_boolean=1 $gtm_dist/mumps -run run^ydb1475 expr <case>, for each case
+# With the fix   : expect the compilation to succeed, and no FAIL line from the cases
+PASS : ydb1475.o was created
+PASS : the compilation issued SIDEEFFECTEVAL 3 times
+PASS lines : 35
+PASS : each of the 31 cases of expr reported its $REFERENCE
+# Command : gtm_side_effects=2 gtm_boolean=2 $gtm_dist/mumps -nowarning ydb1475.m, then
+#           gtm_side_effects=2 gtm_boolean=2 $gtm_dist/mumps -run run^ydb1475 expr <case>, for each case
+# With the fix   : expect the compilation to succeed, and no FAIL line from the cases
+PASS : ydb1475.o was created
+PASS : the compilation issued BOOLSIDEFFECT 3 times
+PASS : the compilation issued SIDEEFFECTEVAL 3 times
+PASS lines : 35
+PASS : each of the 31 cases of expr reported its $REFERENCE
+PASS : MUPIP INTEG reports no error
+
+# Stage 6 : control flow (group flow)
+#   go1 to go8 : a reference at a line entered by GOTO lab+1, GOTO lab+2, GOTO lab^routine, XECUTE
+#              "GOTO lab", GOTO lab:cond, GOTO @x, ZGOTO and GOTO lab+1^routine, after a skipped line
+#              that references the same global
+#   for1 to for5 : FOR loops whose control variable is a subscript
+# Before the fix : the same result
+# Command : $gtm_dist/mumps -run run^ydb1475 flow <case>, for each case of flow
+# With the fix   : expect only PASS lines
+PASS : go1 : $REFERENCE is ^x(77,"B",2)
+PASS : go1 : ^x(77,"B",2) exists
+PASS : go1 : ^y("B",2) does not exist
+PASS : go2 : $REFERENCE is ^x(77,"B",2)
+PASS : go2 : ^x(77,"B",2) exists
+PASS : go2 : ^y("B",2) does not exist
+PASS : go3 : $REFERENCE is ^x(77,"B",2)
+PASS : go3 : ^x(77,"B",2) exists
+PASS : go3 : ^y("B",2) does not exist
+PASS : go4 : $REFERENCE is ^x(77,"B",2)
+PASS : go4 : ^x(77,"B",2) exists
+PASS : go4 : ^y("B",2) does not exist
+PASS : go5 : $REFERENCE is ^x(77,"B",2)
+PASS : go5 : ^x(77,"B",2) exists
+PASS : go5 : ^y("B",2) does not exist
+PASS : go6 : $REFERENCE is ^x(77,"B",2)
+PASS : go6 : ^x(77,"B",2) exists
+PASS : go6 : ^y("B",2) does not exist
+PASS : go7 : $REFERENCE is ^x(77,"B",2)
+PASS : go7 : ^x(77,"B",2) exists
+PASS : go7 : ^y("B",2) does not exist
+PASS : go8 : $REFERENCE is ^x(77,"B",2)
+PASS : go8 : ^x(77,"B",2) exists
+PASS : go8 : ^y("B",2) does not exist
+PASS : for1 : $REFERENCE is ^x(2,2)
+PASS : for1 : ^x(2,2) exists
+PASS : for1 : ^x(1,2) does not exist
+PASS : for2 : $REFERENCE is ^x(2,2)
+PASS : for2 : ^x(2,2) exists
+PASS : for2 : ^x(1,2) does not exist
+PASS : for3 : $REFERENCE is ^x(3,2)
+PASS : for3 : ^x(3,2) exists
+PASS : for3 : ^x(1,2) does not exist
+PASS : for4 : $REFERENCE is ^x(2,2)
+PASS : for4 : ^x(2,2) exists
+PASS : for4 : ^x(1,2) does not exist
+PASS : for5 : $REFERENCE is ^x(3,2)
+PASS : for5 : ^x(3,2) exists
+PASS : for5 : ^x(1,2) does not exist
+PASS : each of the 13 cases of flow reported its $REFERENCE
+PASS : MUPIP INTEG reports no error
+
+# Stage 7 : numeric and string literal subscripts with the same text, and a SET that fires a trigger
+#           that references another global (group misc)
+# Before the fix : the same result
+# Command : $gtm_dist/mumps -run run^ydb1475 misc <case>, for each case of misc
+# With the fix   : expect only PASS lines
+PASS : lit1 : $REFERENCE is ^x("01",2)
+PASS : lit1 : ^x("01",2) exists
+PASS : lit1 : ^x(1,2) does not exist
+PASS : lit2 : $REFERENCE is ^x(1,2)
+PASS : lit2 : ^x(1,2) exists
+PASS : lit2 : ^x("01",2) does not exist
+PASS : lit3 : $REFERENCE is ^x("1E1",2)
+PASS : lit3 : ^x("1E1",2) exists
+PASS : lit3 : ^x(10,2) does not exist
+PASS : lit4 : $REFERENCE is ^x(".50",2)
+PASS : lit4 : ^x(".50",2) exists
+PASS : lit4 : ^x(.5,2) does not exist
+PASS : lit5 : $REFERENCE is ^x("-0",2)
+PASS : lit5 : ^x("-0",2) exists
+PASS : lit5 : ^x(0,2) does not exist
+PASS : lit6 : $REFERENCE is ^x("1.0",2)
+PASS : lit6 : ^x("1.0",2) exists
+PASS : lit6 : ^x(1,2) does not exist
+PASS : trig : $REFERENCE is ^x(1,3)
+PASS : trig : ^y(9,9) exists
+PASS : trig : ^y(9,3) does not exist
+PASS : each of the 7 cases of misc reported its $REFERENCE
+PASS : MUPIP INTEG reports no error
+
+# Stage 8 : the naked reference optimization stays on where the key of the earlier reference is still right
+#   The cases of stage 1 (group tp) and stage 3 (group view) run again. For each case, the stage checks that the
+#   last global reference of the case (in tpnorst, the references to ^x inside and after the transaction)
+#   compiles to OC_GVNAMENAKED in the "mumps -machine" listing of ydb1475.m. It then runs the case in gdb, which
+#   writes the value of gv_namenaked_state at each call of op_gvnamenaked(). op_gvnamenaked() reuses the key of
+#   the earlier reference only if the value is 0 (NAMENAKED_LEGAL), and builds the whole key if the value is 2
+#   (NAMENAKED_UNKNOWNREFERENCE). Expected values, in the order of the calls :
+#   tprst, tprsta, tprstlit, tprstcnf, tprstfrm : 0 in the first try of the transaction and 2 after the restart
+#   tcommit, tpnorst : 0 (no restart, so the reference reuses the key)
+#   ydirtree, ydirtcmd : 2 ($VIEW("YDIRTREE") and VIEW "YDIRTREE" change the key)
+#   region, ygvn2gds, noisocmd, noisofn : 0 (the other $VIEW() and VIEW keywords keep the key)
+# Before the fix : the same listing, and 0 at each call, so the transaction restart cases, ydirtree and
+#                  ydirtcmd failed
+# The stage compiles and runs with gtm_side_effects=0 and gtm_boolean=0, as the compiler does not do the
+# optimization for other values of gtm_side_effects, which the test system picks at random. It also compiles
+# without the qualifiers in gtmcompile, as -dynamic_literals lists all source lines before the code.
+# Command : $gtm_dist/mumps -machine -list=ydb1475.lis ydb1475.m
+PASS : ydb1475.o was created
+# Command : gdb -x ydb1475_state.gdb --args $gtm_dist/mumps -run run^ydb1475 <group> <case>, for each case
+# With the fix   : expect only PASS lines
+PASS : tprst : 1 reference(s) compiled to OC_GVNAMENAKED
+PASS : tprst : gv_namenaked_state values are 0,2
+PASS : tprsta : 1 reference(s) compiled to OC_GVNAMENAKED
+PASS : tprsta : gv_namenaked_state values are 0,2
+PASS : tprstlit : 1 reference(s) compiled to OC_GVNAMENAKED
+PASS : tprstlit : gv_namenaked_state values are 0,2
+PASS : tprstcnf : 1 reference(s) compiled to OC_GVNAMENAKED
+PASS : tprstcnf : gv_namenaked_state values are 0,2
+PASS : tprstfrm : 1 reference(s) compiled to OC_GVNAMENAKED
+PASS : tprstfrm : gv_namenaked_state values are 0,2
+PASS : tcommit : 1 reference(s) compiled to OC_GVNAMENAKED
+PASS : tcommit : gv_namenaked_state values are 0
+PASS : tpnorst : 2 reference(s) compiled to OC_GVNAMENAKED
+PASS : tpnorst : gv_namenaked_state values are 0,0
+PASS : ydirtree : 1 reference(s) compiled to OC_GVNAMENAKED
+PASS : ydirtree : gv_namenaked_state values are 2
+PASS : ydirtcmd : 1 reference(s) compiled to OC_GVNAMENAKED
+PASS : ydirtcmd : gv_namenaked_state values are 2
+PASS : region : 1 reference(s) compiled to OC_GVNAMENAKED
+PASS : region : gv_namenaked_state values are 0
+PASS : ygvn2gds : 1 reference(s) compiled to OC_GVNAMENAKED
+PASS : ygvn2gds : gv_namenaked_state values are 0
+PASS : noisocmd : 1 reference(s) compiled to OC_GVNAMENAKED
+PASS : noisocmd : gv_namenaked_state values are 0
+PASS : noisofn : 1 reference(s) compiled to OC_GVNAMENAKED
+PASS : noisofn : gv_namenaked_state values are 0
+PASS : MUPIP INTEG reports no error
+
+# Done

@@ -22,6 +22,7 @@
 # dse_find_loop-ydb1472			[nars]	Test DSE FIND -BLOCK and RANGE -LOST work if an index block points to itself
 # ztrigger_xecute_order-ydb1476		[nars]	Test $ZTRIGGER("ITEM") of a multi-line trigger definition with -xecute=<< after the >> line issues an error and does not damage the process
 # rcvshut_pid_reused-ydb1473		[nars]	Test RECEIVER -SHUTDOWN does not wait for an unrelated process that reused the pid of a process that was killed
+# naked_wrong_node-ydb1475		[nars]	Test a global reference compiled to reuse the key of an earlier reference uses the right node
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208p18 test starts..."
@@ -37,6 +38,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic freeze_kill_stall-ydb14
 setenv subtest_list_non_replic	"$subtest_list_non_replic dse_find_loop-ydb1472"
 setenv subtest_list_non_replic	"$subtest_list_non_replic ztrigger_xecute_order-ydb1476"
 setenv subtest_list_non_replic	"$subtest_list_non_replic rcvshut_pid_reused-ydb1473"
+setenv subtest_list_non_replic	"$subtest_list_non_replic naked_wrong_node-ydb1475"
 setenv subtest_list_replic	""
 
 if ($?test_replic == 1) then
