@@ -229,6 +229,7 @@
 # orlbk_backup_deadlock-ydb1465		[nars]	Test MUPIP BACKUP -REPLINSTANCE and a concurrent ONLINE ROLLBACK both finish
 # indr_frame_glvn_target-ydb1306	[nars]	Test SET @, FOR @ and $ORDER(@) use the variable that the indirect reference names if a subscript in it uses $GET(@)
 # jnl_latch_live_holder-ydb1212		[nars]	Test a process that waits for a journal write does not take the phase2_commit_latch from a live process
+# for_mupip_stop-ydb1468		[nars]	Test a FOR does all its iterations if a MUPIP STOP in a final retry or a SIGWINCH is pending
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208 test starts..."
@@ -446,6 +447,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic orlbk_upgrdreq_srcstart
 setenv subtest_list_non_replic	"$subtest_list_non_replic orlbk_backup_deadlock-ydb1465"
 setenv subtest_list_non_replic	"$subtest_list_non_replic indr_frame_glvn_target-ydb1306"
 setenv subtest_list_non_replic	"$subtest_list_non_replic jnl_latch_live_holder-ydb1212"
+setenv subtest_list_non_replic	"$subtest_list_non_replic for_mupip_stop-ydb1468"
 setenv subtest_list_replic	""
 setenv subtest_list_replic	"$subtest_list_replic enospc_mupip_stop-ydb1300"
 setenv subtest_list_replic	"$subtest_list_replic tptend_null_jnlpool-ydb1411"

@@ -1,0 +1,22 @@
+#################################################################
+#								#
+# Copyright (c) 2026 YottaDB LLC and/or its subsidiaries.	#
+# All rights reserved.						#
+#								#
+#	This source code contains the intellectual property	#
+#	of its copyright holder(s), and is made available	#
+#	under a license.  If you do not know the terms of	#
+#	the license, please stop and do not read further.	#
+#								#
+#################################################################
+# Run winch^ydb1468 on a pty, as the SIGWINCH deviceparameter needs a terminal as the principal device.
+# The case (1 or 2) is the first argument. See the subtest script for the test flow.
+set case [lindex $argv 0]
+set timeout 60
+spawn $env(gtm_dist)/mumps -run winch^ydb1468 $case
+expect {
+	timeout { puts "TEST-E-FAIL : the process did not end in 60 seconds" }
+	eof {}
+}
+catch {close}
+catch {wait}

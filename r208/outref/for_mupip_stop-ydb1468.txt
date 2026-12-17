@@ -1,0 +1,116 @@
+#--------------------------------------------------------------------------------------------------------#
+# [YDB#1468] A FOR in the final retry of a transaction does all its iterations if the process receives a #
+# MUPIP STOP during the FOR, so the transaction does not commit only part of its updates                 #
+#--------------------------------------------------------------------------------------------------------#
+
+# In the final retry of a transaction, the process holds the critical section of the database, so the process can
+# terminate on a MUPIP STOP only after the transaction commits. Before the fix, a FOR that was running when the
+# signal arrived ended as if the loop was over. The process went on after the FOR, and TCOMMIT committed only the
+# updates done so far.
+#
+# In each stage, the process sends itself SIGTERM, the signal that MUPIP STOP sends, from inside the FOR with
+# $ZSIGPROC($JOB,15), and terminates with FORCEDHALT. A second process then checks what was committed.
+#
+# Stages 7 and 8 test a FOR outside a transaction in a process that keeps running. The FOR body sends SIGWINCH
+# while the principal device has a SIGWINCH handler, so a SIGWINCH event is pending, and then turns the handler
+# off. Before the fix, the FOR ended as if the loop was over, without an error.
+
+# Create a database
+Files Created in ##TEST_PATH##:
+Using: ##SOURCE_PATH##/mumps -run GDE
+mumps.gld
+Using: ##SOURCE_PATH##/mupip
+mumps.dat
+
+# Stage 1 : FOR with a positive step, with the signal in iteration 500 of 1000
+#   for i=1:1:1000 set ^x(i)=i if i=500 set rc=$zsigproc($job,15)
+# Command : $gtm_dist/mumps -run incr^ydb1468
+# Before the fix : the transaction committed 500 nodes of ^x, and ^last was 500
+# With the fix   : expect all 1000 nodes of ^x, and ^last to be 1000
+----------
+Error FORCEDHALT seen in incr.out as expected:
+%YDB-F-FORCEDHALT, Image HALTed by MUPIP STOP
+----------
+PASS : ^x has 1000 nodes (expected 1000)
+PASS : ^last is 1000 (expected 1000)
+
+# Stage 2 : FOR with a negative step, with the signal when the control variable is 500
+#   for i=1000:-1:1 set ^x(i)=i if i=500 set rc=$zsigproc($job,15)
+# Command : $gtm_dist/mumps -run decr^ydb1468
+# Before the fix : the transaction committed 501 nodes of ^x, and ^last was 500
+# With the fix   : expect all 1000 nodes of ^x, and ^last to be 1
+----------
+Error FORCEDHALT seen in decr.out as expected:
+%YDB-F-FORCEDHALT, Image HALTed by MUPIP STOP
+----------
+PASS : ^x has 1000 nodes (expected 1000)
+PASS : ^last is 1 (expected 1)
+
+# Stage 3 : FOR with a step that is not an integer, with the signal in iteration 500 of 1000
+#   for i=0.5:0.5:500 set ^x(i)=i if i=250 set rc=$zsigproc($job,15)
+# Command : $gtm_dist/mumps -run frac^ydb1468
+# Before the fix : the transaction committed 500 nodes of ^x, and ^last was 250
+# With the fix   : expect all 1000 nodes of ^x, and ^last to be 500
+----------
+Error FORCEDHALT seen in frac.out as expected:
+%YDB-F-FORCEDHALT, Image HALTed by MUPIP STOP
+----------
+PASS : ^x has 1000 nodes (expected 1000)
+PASS : ^last is 500 (expected 500)
+
+# Stage 4 : FOR inside a FOR, with the signal in the inner FOR
+#   for i=1:1:10 for j=1:1:100 set ^x(i,j)=j if (i=5)&(j=50) set rc=$zsigproc($job,15)
+# Command : $gtm_dist/mumps -run nest^ydb1468
+# Before the fix : the inner FOR ended early once, so the transaction committed 950 nodes of ^x
+# With the fix   : expect all 1000 nodes of ^x, and ^last to be 10,100
+----------
+Error FORCEDHALT seen in nest.out as expected:
+%YDB-F-FORCEDHALT, Image HALTed by MUPIP STOP
+----------
+PASS : ^x has 1000 nodes (expected 1000)
+PASS : ^last is 10,100 (expected 10,100)
+
+# Stage 5 : FOR with the signal in the last iteration
+#   for i=1:1:1000 set ^x(i)=i if i=1000 set rc=$zsigproc($job,15)
+# Command : $gtm_dist/mumps -run last^ydb1468
+# Before the fix : the same result
+# With the fix   : expect 1000 nodes of ^x, and no extra iteration
+----------
+Error FORCEDHALT seen in last.out as expected:
+%YDB-F-FORCEDHALT, Image HALTed by MUPIP STOP
+----------
+PASS : ^x has 1000 nodes (expected 1000)
+PASS : ^last is 1000 (expected 1000)
+
+# Stage 6 : the same FOR as in stage 1 in the first try of the transaction, where the process can terminate in the FOR
+#   for i=1:1:1000 set ^x(i)=i if i=500 set rc=$zsigproc($job,15)
+# Command : $gtm_dist/mumps -run first^ydb1468
+# Before the fix : the same result
+# With the fix   : expect the process to terminate without a commit, so no nodes of ^x
+----------
+Error FORCEDHALT seen in first.out as expected:
+%YDB-F-FORCEDHALT, Image HALTed by MUPIP STOP
+----------
+PASS : ^x has 0 nodes (expected 0)
+PASS : ^last is undefined (expected undefined)
+
+# Stage 7 : SIGWINCH in iteration 5 of 10, and then USE $PRINCIPAL:NOSIGWINCH
+#   for i=1:1:10 set n=n+1 if i=5 set rc=$zsigproc($job,28) use $principal:nosigwinch
+# Command : expect for_mupip_stop-ydb1468.exp 1, which runs $gtm_dist/mumps -run winch^ydb1468 1 on a pty
+# Before the fix : the FOR ran 5 iterations
+# With the fix   : expect 10 iterations, and the handler not to run
+PASS : the FOR ran 10 iterations (expected 10)
+PASS : the handler ran 0 times (expected 0)
+
+# Stage 8 : SIGWINCH in iteration 5 of 10, and then USE $PRINCIPAL:SIGWINCH with no value
+#   for i=1:1:10 set n=n+1 if i=5 set rc=$zsigproc($job,28) use $principal:sigwinch
+# Command : expect for_mupip_stop-ydb1468.exp 2, which runs $gtm_dist/mumps -run winch^ydb1468 2 on a pty
+# Before the fix : the FOR ran 5 iterations
+# With the fix   : expect 10 iterations, and the handler not to run
+PASS : the FOR ran 10 iterations (expected 10)
+PASS : the handler ran 0 times (expected 0)
+
+##SOURCE_PATH##/mupip
+##SOURCE_PATH##/mupip integ -REG *
+No errors detected by integ.
+# Done
