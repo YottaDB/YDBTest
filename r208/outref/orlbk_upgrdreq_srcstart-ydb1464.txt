@@ -1,0 +1,55 @@
+#---------------------------------------------------------------------------------------------------------------------#
+# [YDB#1464] Test ONLINE ROLLBACK that stops with ORLBKDBUPGRDREQ, and a MUPIP REPLICATE -SOURCE -START that runs     #
+# during the rollback, both complete                                                                                  #
+# The database has two regions, AREG and DEFAULT. DSE CHANGE -FILEHEADER -DB_WRITE_FMT=V6 makes DEFAULT not fully     #
+# upgraded, so ONLINE ROLLBACK opens AREG for the rollback, then opens DEFAULT and stops with ORLBKDBUPGRDREQ. MUPIP  #
+# REPLICATE -SOURCE -START holds the ftok semaphore of the replication instance file while the command waits for the  #
+# Journal Pool access control semaphore that the rollback holds, and later while the command waits for the source     #
+# server to start. White box case 426 (WBTEST_ORLBK_FTOK_HELD_BY_OTHER) makes the rollback wait until the command     #
+# holds that ftok semaphore before the end of the rollback. Before the fix, the rollback kept the access control      #
+# semaphore of AREG until the rollback exited, because a source server is attached to AREG, and waited for the ftok   #
+# semaphore after releasing the Journal Pool access control semaphore. The source server that the command started     #
+# waited in db_init() for the access control semaphore of AREG, so the three processes waited for each other forever. #
+# With the fix, the rollback releases the access control semaphore of AREG after the rundown of AREG. The source      #
+# server then opens AREG and stops with DBUPGRDREQ when it opens DEFAULT, and the command reports that the source     #
+# server did not start.                                                                                               #
+#---------------------------------------------------------------------------------------------------------------------#
+
+# Stage 1 : make this instance an originating instance with an active source server and 10 updates in each region (no
+#   receiver server runs, so the source server keeps trying to connect)
+# Command : $MUPIP replicate -instance_create -name=INSTA
+# Command : $MUPIP set -journal=enable,on,before -replication=on -region "*"
+# Command : $MUPIP replicate -source -start -secondary=<host>:<port> -instsecondary=INSTB -buffsize=1048576 -log=src.log
+# Command : $gtm_dist/mumps -run %XCMD 'for i=1:1:10 set ^a(i)=i,^x(i)=i'
+PASS : the instance was created, replication is on, the source server started and the updates committed
+
+# Stage 2 : make the DEFAULT region not fully upgraded
+# Command : $DSE (find -region=DEFAULT ; change -fileheader -db_write_fmt=V6)
+PASS : AREG is fully upgraded, and DEFAULT has the desired database format V6 and is not fully upgraded
+
+# Stage 3 : start ONLINE ROLLBACK with white box case 426, in the background
+# Command : $MUPIP journal -rollback -backward -online "*"
+# Before the fix : the same result
+PASS : the rollback waits for another process to hold the ftok semaphore of the replication instance file
+
+# Stage 4 : start a source server for INSTC, in the background. The command holds the ftok semaphore while the command
+#   waits for the rollback, and the rollback then continues
+# Command : $MUPIP replicate -source -start -secondary=<host>:<port> -instsecondary=INSTC -buffsize=1048576 -log=src2.log
+# Before the fix : the rollback did not finish, and the command and the source server that the command started
+#                  waited too, until the subtest stopped the command with MUPIP STOP after 120 seconds
+# With the fix   : the rollback finishes, the source server stops with DBUPGRDREQ for DEFAULT, and the command
+#                  finishes
+PASS : the rollback finished
+PASS : the rollback stopped with ORLBKDBUPGRDREQ for DEFAULT
+PASS : the command finished
+PASS : the source server for INSTC stopped with DBUPGRDREQ for DEFAULT
+
+# Stage 5 : shut down the source server for INSTB
+# Command : $MUPIP replicate -source -shutdown -timeout=0
+PASS : the source server shut down
+
+# Stage 6 : make DEFAULT fully upgraded again, for the database check at the end of the subtest
+# Command : $DSE (find -region=DEFAULT ; change -fileheader -db_write_fmt=V7 -fully_upgraded=1)
+PASS : DEFAULT has the desired database format V7 and is fully upgraded
+
+PASS : dbcheck.csh found no integrity errors
