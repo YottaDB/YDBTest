@@ -1,0 +1,34 @@
+#---------------------------------------------------------------------------------------------------------------------#
+# [YDB#1477] Test the update process stops with an UPDTRIGFAIL error, and applies nothing, when it receives a trigger  #
+# definition change from an originating instance running r2.06 or an older release that it cannot apply              #
+# Before the fix, a definition that did not parse failed an assert (GTMASSERT2) in trigger_parse.c, and a definition  #
+# rejected after parsing either failed an assert in updproc.c on the next transaction or, in a TP transaction with   #
+# other updates, was silently left out while the other updates were applied.                                       #
+#---------------------------------------------------------------------------------------------------------------------#
+
+# Stage 1 : the originating instance (r2.06 or older) adds a trigger whose subscript has two values next to each
+#           other, which the replicating instance (this release) rejects when it parses the definition
+# Command : $ztrigger("item","+^x1(1""a"") -commands=S -xecute=""set y=1"""), then set ^last=1
+# Before the fix : the update process failed an assert (GTMASSERT2) in trigger_parse.c and created a core file
+# With the fix   : the update process writes "Invalid subscript" and stops with an UPDTRIGFAIL error
+A : $ztrigger() returned Added SET trigger on ^x1 named x1#1 1
+PASS : B applied neither ^last nor any update of the failing transaction
+PASS : B has none of the triggers of A
+PASS : the update process log has the reason : Invalid subscript
+PASS : the update process rejected the transaction twice (the first time asking for it to be sent again)
+PASS : the update process stopped with an UPDTRIGFAIL error for journal sequence number 1
+
+# Stage 2 : in one TP transaction, the originating instance (r2.06 or older) sets ^z and adds a trigger whose
+#           subscript is a string of 1030 bytes, which the replicating instance (this release) rejects after it
+#           parses the definition, as the subscript does not fit in a key
+# Command : tstart () set ^z=1 write $ztrigger("item","+^a(""xxx...xxx"") -commands=S -xecute=""set y=1""") tcommit,
+#           then set ^last=1
+# Before the fix : the update process applied ^z and ^last, without the trigger
+# With the fix   : the update process writes "Subscript too long to fit in a key" and stops with an UPDTRIGFAIL error
+A : $ztrigger() returned 1 Added SET trigger on ^a named a#1
+PASS : B applied neither ^last nor any update of the failing transaction
+PASS : B has none of the triggers of A
+PASS : the update process log has the reason : Subscript too long to fit in a key
+PASS : the update process rejected the transaction twice (the first time asking for it to be sent again)
+PASS : the update process stopped with an UPDTRIGFAIL error for journal sequence number 1
+

@@ -1,0 +1,20 @@
+#---------------------------------------------------------------------------------------------------------------------#
+# [YDB#1477] Test the update process of a supplementary instance stops with an UPDTRIGFAIL error, and applies        #
+# nothing, when it receives a trigger with the same name as a trigger that the supplementary instance defined itself  #
+# Before the fix, the update process left the trigger out and applied the rest of the transaction and later updates. #
+#---------------------------------------------------------------------------------------------------------------------#
+
+# Stage 1 : the supplementary replicating instance defines a trigger named dd on ^d, then the originating
+#           instance adds a trigger named dd on ^e
+# Command : $ztrigger("item","+^e -name=dd -commands=S -xecute=""set ^ee=1"""), then set ^last=1
+# Before the fix : the update process applied ^last, without the trigger on ^e
+# With the fix   : the update process writes "another trigger named dd already exists" and stops with an
+#                  UPDTRIGFAIL error
+B (before replication starts) : $ztrigger() returned Added SET trigger on ^d named dd 1
+A : $ztrigger() returned Added SET trigger on ^e named dd 1
+PASS : B applied neither ^last nor any update of the failing transaction
+PASS : B has none of the triggers of A
+PASS : the update process log has the reason : another trigger named dd already exists
+PASS : the update process rejected the transaction twice (the first time asking for it to be sent again)
+PASS : the update process stopped with an UPDTRIGFAIL error for journal sequence number 1
+
