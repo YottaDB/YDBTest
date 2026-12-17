@@ -1,0 +1,26 @@
+#-----------------------------------------------------------------------------------------------------------------#
+# [YDB#1448] Test $QUERY of a "" last subscript in a trigger that ZYDECODE fires, with GT.M null collation        #
+#-----------------------------------------------------------------------------------------------------------------#
+
+# With GT.M null collation, $QUERY() of a node whose last subscript is "" gives the first node at that level. Check this
+# in a SET trigger on ^b, for a local variable and a global variable that each have the subscripts 1, 2 and "a".
+
+# Create a database with GT.M null collation
+
+# Stage 1 : SET fires the trigger
+# Command : env ydb_lct_stdnull=0 $gtm_dist/mumps -run set^ydb1448query
+No matching triggers found for deletion
+Added SET trigger on ^b named b#1
+PASS : $QUERY(x("")) gives x(1)
+PASS : $QUERY(^g("")) gives ^g(1)
+
+# Stage 2 : ZYDECODE fires the trigger
+# Before the fix : FAIL, $QUERY() skips the numeric subscripts and gives the node with the subscript "a"
+# Command : env ydb_lct_stdnull=0 $gtm_dist/mumps -run zydecode^ydb1448query
+All existing triggers (count = 1) deleted
+Added SET trigger on ^b named b#1
+PASS : $QUERY(x("")) gives x(1)
+PASS : $QUERY(^g("")) gives ^g(1)
+
+# Check the database
+PASS: dbcheck.csh found no errors
