@@ -1,0 +1,47 @@
+#---------------------------------------------------------------------------------------------------------------------#
+# [YDB#1270] Test signals are acted on while readline waits for the next key of a Ctrl-R search or after the ESC key  #
+# Direct mode reads through the readline library when ydb_readline is set. Each stage below starts mumps -direct,     #
+# types Ctrl-R and "wr" (which searches the history for "wr"), or types the ESC key, and types nothing more. Readline #
+# then waits for the next key. The stage then causes an event, and checks that the process acts on the event within   #
+# 30 seconds without another key.                                                                                     #
+#---------------------------------------------------------------------------------------------------------------------#
+
+# Run [expect readline_search_signal-ydb1270.exp]
+# Stage 1 : type Ctrl-R and wr, then run mupip stop. Expect FORCEDHALT and the process to terminate
+# Before the fix : FAIL, as the process kept waiting for the next key
+PASS: the process terminated without another key
+
+# Stage 2 : type Ctrl-R and wr, then Ctrl-C. Expect the CTRLC message
+# Before the fix : FAIL, as the process kept waiting for the next key
+PASS: the process acted on the event without another key
+PASS: the next line typed ran as usual
+
+# Stage 3 : set $ZTIMEOUT to 5 seconds, then type Ctrl-R and wr. Expect the $ZTIMEOUT code to run
+# Before the fix : FAIL, as the process kept waiting for the next key
+PASS: the process acted on the event without another key
+PASS: the next line typed ran as usual
+
+# Stage 4 : type Ctrl-R and wr, then run mupip intrpt. Expect the $ZINTERRUPT code to run
+# Before the fix : FAIL, as the process kept waiting for the next key
+PASS: the process acted on the event without another key
+PASS: the next line typed ran as usual
+
+# Stage 5 : type the ESC key, then run mupip stop. Expect FORCEDHALT and the process to terminate
+# Before the fix : FAIL, as the process kept waiting for the next key
+PASS: the process terminated without another key
+
+# Stage 6 : type the ESC key, then Ctrl-C. Expect the CTRLC message
+# Before the fix : FAIL, as the process kept waiting for the next key
+PASS: the process acted on the event without another key
+PASS: the next line typed ran as usual
+
+# Stage 7 : set $ZTIMEOUT to 5 seconds, then type the ESC key. Expect the $ZTIMEOUT code to run
+# Before the fix : FAIL, as the process kept waiting for the next key
+PASS: the process acted on the event without another key
+PASS: the next line typed ran as usual
+
+# Stage 8 : type the ESC key, then run mupip intrpt. Expect the $ZINTERRUPT code to run
+# Before the fix : FAIL, as the process kept waiting for the next key
+PASS: the process acted on the event without another key
+PASS: the next line typed ran as usual
+

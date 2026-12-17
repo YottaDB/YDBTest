@@ -1,0 +1,128 @@
+#################################################################
+#								#
+# Copyright (c) 2026 YottaDB LLC and/or its subsidiaries.	#
+# All rights reserved.						#
+#								#
+#	This source code contains the intellectual property	#
+#	of its copyright holder(s), and is made available	#
+#	under a license.  If you do not know the terms of	#
+#	the license, please stop and do not read further.	#
+#								#
+#################################################################
+
+# See readline_search_signal-ydb1270.csh for what this script tests. The spawned session is kept quiet (log_user 0);
+# only the stage descriptions and the PASS/FAIL lines below are written.
+
+log_user 0
+set stage 0
+
+# Start mumps -direct, run the line "first", and type "keys". Sets the global "pid" to the pid of the process.
+proc start {first keys} {
+	global pid spawn_id
+	set ::timeout 60
+	spawn $::env(gtm_dist)/mumps -direct
+	set pid [exp_pid]
+	if {$pid < 2} {
+		puts "FAIL: pid $pid is not a process this script started"
+		exit 1
+	}
+	expect {
+		"YDB>" {}
+		timeout { puts "FAIL: no YDB> prompt" ; exit 1 }
+	}
+	send "$first\r"
+	expect {
+		"YDB>" {}
+		timeout { puts "FAIL: no second YDB> prompt" ; exit 1 }
+	}
+	send $keys
+	after 1000
+	set ::timeout 30
+}
+
+# End the process. The process can still be waiting for a key if the stage failed, so do not depend on "halt".
+proc finish {} {
+	global pid spawn_id
+	if {$pid >= 2} { catch {exec kill -KILL $pid} }
+	catch {close}
+	catch {wait}
+}
+
+# Check that "text" appears on the terminal, that a prompt follows, and that the next line typed runs as usual
+proc check_text {text} {
+	global spawn_id
+	expect {
+		$text { puts "PASS: the process acted on the event without another key" }
+		timeout { puts "FAIL: the process did not act on the event" ; finish ; return }
+		eof { puts "FAIL: the process terminated" ; finish ; return }
+	}
+	expect {
+		"YDB>" {}
+		timeout { puts "FAIL: no YDB> prompt after the event" ; finish ; return }
+	}
+	check_line
+}
+
+# Check that the next line typed runs as usual, then end the process
+proc check_line {} {
+	global spawn_id
+	# Ctrl-A Ctrl-K clears what is left of the line that was being typed
+	send "\001\013write 5*5,\"END\"\r"
+	expect {
+		"25END" { puts "PASS: the next line typed ran as usual" }
+		timeout { puts "FAIL: the next line typed did not run" }
+	}
+	finish
+}
+
+foreach {name keys} [list "Ctrl-R and wr" "\022wr" "the ESC key" "\033"] {
+	incr stage
+	puts "# Stage $stage : type $name, then run mupip stop. Expect FORCEDHALT and the process to terminate"
+	puts "# Before the fix : FAIL, as the process kept waiting for the next key"
+	start "write 1" $keys
+	catch {exec $::env(gtm_dist)/mupip stop $pid} msg
+	expect {
+		"FORCEDHALT" {
+			expect {
+				eof { puts "PASS: the process terminated without another key" }
+				timeout { puts "FAIL: FORCEDHALT but the process did not terminate" }
+			}
+		}
+		timeout { puts "FAIL: the process did not act on the event" }
+	}
+	finish
+	puts ""
+
+	incr stage
+	puts "# Stage $stage : type $name, then Ctrl-C. Expect the CTRLC message"
+	puts "# Before the fix : FAIL, as the process kept waiting for the next key"
+	start "write 1" $keys
+	send "\003"
+	check_text "CTRLC"
+	puts ""
+
+	incr stage
+	puts "# Stage $stage : set \$ZTIMEOUT to 5 seconds, then type $name. Expect the \$ZTIMEOUT code to run"
+	puts "# Before the fix : FAIL, as the process kept waiting for the next key"
+	start "set \$ztimeout=\"5:write \"\"ZTIME\"\",\"\"FIRED\"\",!\"" $keys
+	check_text "ZTIMEFIRED"
+	puts ""
+
+	incr stage
+	puts "# Stage $stage : type $name, then run mupip intrpt. Expect the \$ZINTERRUPT code to run"
+	puts "# Before the fix : FAIL, as the process kept waiting for the next key"
+	start "write 1" $keys
+	file delete zint.done
+	catch {exec $::env(gtm_dist)/mupip intrpt $pid} msg
+	for {set n 0} {(![file exists zint.done]) && ($n < 300)} {incr n} {
+		after 100
+	}
+	if {[file exists zint.done]} {
+		puts "PASS: the process acted on the event without another key"
+		check_line
+	} else {
+		puts "FAIL: the process did not act on the event"
+		finish
+	}
+	puts ""
+}
