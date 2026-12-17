@@ -29,6 +29,7 @@
 # json_buffers-ydb1282			[david]	Test ZYENCODE and ZYDECODE of JSON, subscripts, and values around the sizes where their buffers grow, and ydb_decode_s() with long subscripts
 # json_error_free-ydb1282		[david]	Test ZYENCODE, ydb_encode_s(), and ZYDECODE free what they allocate after an error
 # jansson_dlerror-ydb1282		[david]	Test the text of JANSSONDLERROR is the dlerror() message, or its first 1,023 characters if it is longer
+# zyencode_spanreg-ydb1469		[nars]	Test ZYENCODE and ZYDECODE use the correct region for each chunk of the JSON string in a global that spans regions
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208p18 test starts..."
@@ -51,6 +52,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic zyencode_ztimeout-ydb14
 setenv subtest_list_non_replic	"$subtest_list_non_replic json_buffers-ydb1282"
 setenv subtest_list_non_replic	"$subtest_list_non_replic json_error_free-ydb1282"
 setenv subtest_list_non_replic	"$subtest_list_non_replic jansson_dlerror-ydb1282"
+setenv subtest_list_non_replic	"$subtest_list_non_replic zyencode_spanreg-ydb1469"
 setenv subtest_list_replic	""
 
 if ($?test_replic == 1) then
