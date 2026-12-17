@@ -20,6 +20,7 @@
 # zydecode_trig_query-ydb1448		[nars]	Test $QUERY of a "" last subscript in a trigger that ZYDECODE fires, with GT.M null collation
 # freeze_kill_stall-ydb1471		[nars]	Test KILL does not wait after a MUPIP FREEZE -ONLINE that fails because of a journal file error
 # dse_find_loop-ydb1472			[nars]	Test DSE FIND -BLOCK and RANGE -LOST work if an index block points to itself
+# ztrigger_xecute_order-ydb1476		[nars]	Test $ZTRIGGER("ITEM") of a multi-line trigger definition with -xecute=<< after the >> line issues an error and does not damage the process
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208p18 test starts..."
@@ -33,6 +34,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic adaptive_mutex_switch-y
 setenv subtest_list_non_replic	"$subtest_list_non_replic zydecode_trig_query-ydb1448"
 setenv subtest_list_non_replic	"$subtest_list_non_replic freeze_kill_stall-ydb1471"
 setenv subtest_list_non_replic	"$subtest_list_non_replic dse_find_loop-ydb1472"
+setenv subtest_list_non_replic	"$subtest_list_non_replic ztrigger_xecute_order-ydb1476"
 setenv subtest_list_replic	""
 
 if ($?test_replic == 1) then

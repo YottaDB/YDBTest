@@ -1,0 +1,102 @@
+#----------------------------------------------------------------------------------------------------#
+# [YDB#1476] $ZTRIGGER("ITEM") of a multi-line trigger definition with -xecute=<< after the >> line  #
+#----------------------------------------------------------------------------------------------------#
+
+# Each stage creates a database in its own directory, runs the lines shown in a new process, and
+# checks that the output has no fatal error and has the lines expected, and the triggers that
+# $ZTRIGGER("SELECT") lists at the end. nl is $CHAR(10), the newline that separates the lines of
+# a multi-line trigger definition.
+
+# Stage 1 : -xecute=<< after the >> line, with no qualifier after -xecute=<<
+# Command : $gtm_dist/mumps -direct < stage1.inp, where stage1.inp has these lines
+#   set nl=$char(10)
+#   write $ztrigger("item","+^a -commands=S"_nl_">>"_nl_"X -xecute=<<"_nl_" write 1"_nl),!
+#   write $ztrigger("select"),!
+# Before the fix : Error : missing +/- at start of line: "X X -xecute=<<" with a Release build,
+#                  and an assert in gtm_memcpy_validate_and_execute.c with a Debug build
+# With the fix   : expect XECUTE value missing,
+#                  and 0 trigger(s) listed by $ZTRIGGER("SELECT") at the end
+PASS : no fatal error in stage1.out
+PASS : stage1.out has XECUTE value missing
+PASS : $ZTRIGGER("SELECT") lists 0 trigger(s)
+
+# Stage 2 : -xecute=<< after the >> line, with a qualifier before -xecute=<<
+# Command : $gtm_dist/mumps -direct < stage2.inp, where stage2.inp has these lines
+#   set nl=$char(10)
+#   write $ztrigger("item","+^b -commands=S"_nl_">>"_nl_"-name=bb -xecute=<<"_nl_" write 2"_nl_">>"_nl),!
+#   write $ztrigger("select"),!
+# Before the fix : Error : Newline not allowed in trigger name for delete operation with a Release build,
+#                  and an assert in gtm_memcpy_validate_and_execute.c with a Debug build
+# With the fix   : expect XECUTE value missing,
+#                  and 0 trigger(s) listed by $ZTRIGGER("SELECT") at the end
+PASS : no fatal error in stage2.out
+PASS : stage2.out has XECUTE value missing
+PASS : $ZTRIGGER("SELECT") lists 0 trigger(s)
+
+# Stage 3 : 40 definitions like the one of stage 1, with longer lines each time, then a valid
+# definition, in the same process
+# Command : $gtm_dist/mumps -direct < stage3.inp, where stage3.inp has these lines
+#   set nl=$char(10)
+#   for i=1:1:40 set b=$justify("",i*7) write $ztrigger("item","+^a -commands=S"_nl_">>"_nl_"X"_b_" -xecute=<<"_nl_" write 1"_b_nl)
+#   write $ztrigger("item","+^c -commands=S -xecute=<<"_nl_" write 3"_nl_">>"_nl_"-name=cc"),!
+#   write $ztrigger("select"),!
+# Before the fix : the process terminated with SIG-11 (KILLBYSIGSINFO1) inside the FOR loop with a
+#                  Release build, and the first definition failed an assert with a Debug build
+# With the fix   : expect Added SET trigger on ^c named cc,
+#                  40 times XECUTE value missing,
+#                  and 1 trigger(s) listed by $ZTRIGGER("SELECT") at the end
+PASS : no fatal error in stage3.out
+PASS : stage3.out has Added SET trigger on ^c named cc
+PASS : stage3.out has XECUTE value missing 40 times
+PASS : $ZTRIGGER("SELECT") lists 1 trigger(s)
+
+# Stage 4 : the valid definition of stage 3 alone, with a qualifier after the >> line
+# Command : $gtm_dist/mumps -direct < stage4.inp, where stage4.inp has these lines
+#   set nl=$char(10)
+#   write $ztrigger("item","+^c -commands=S -xecute=<<"_nl_" write 3"_nl_">>"_nl_"-name=cc"),!
+#   write $ztrigger("select"),!
+# Before the fix : Added SET trigger on ^c named cc (this stage is a control)
+# With the fix   : expect Added SET trigger on ^c named cc,
+#                  and 1 trigger(s) listed by $ZTRIGGER("SELECT") at the end
+PASS : no fatal error in stage4.out
+PASS : stage4.out has Added SET trigger on ^c named cc
+PASS : $ZTRIGGER("SELECT") lists 1 trigger(s)
+
+# Stage 5 : a valid definition with -XECUTE=<< in upper case and a qualifier after the >> line
+# Command : $gtm_dist/mumps -direct < stage5.inp, where stage5.inp has these lines
+#   set nl=$char(10)
+#   write $ztrigger("item","+^d -commands=S -XECUTE=<<"_nl_" write 5"_nl_">>"_nl_"-name=dd"),!
+#   write $ztrigger("select"),!
+# Before the fix : Added SET trigger on ^d named dd (this stage is a control)
+# With the fix   : expect Added SET trigger on ^d named dd,
+#                  and 1 trigger(s) listed by $ZTRIGGER("SELECT") at the end
+PASS : no fatal error in stage5.out
+PASS : stage5.out has Added SET trigger on ^d named dd
+PASS : $ZTRIGGER("SELECT") lists 1 trigger(s)
+
+# Stage 6 : an empty XECUTE string, so that -xecute=<< and the >> line share the newline between
+# them, the boundary at which the qualifier after the >> line still moves ahead of -xecute=<<
+# Command : $gtm_dist/mumps -direct < stage6.inp, where stage6.inp has these lines
+#   set nl=$char(10)
+#   write $ztrigger("item","+^e -commands=S -xecute=<<"_nl_">>"_nl_"-name=ee"),!
+#   write $ztrigger("select"),!
+# Before the fix : Empty XECUTE string is invalid (this stage is a control)
+# With the fix   : expect Empty XECUTE string is invalid,
+#                  and 0 trigger(s) listed by $ZTRIGGER("SELECT") at the end
+PASS : no fatal error in stage6.out
+PASS : stage6.out has Empty XECUTE string is invalid
+PASS : $ZTRIGGER("SELECT") lists 0 trigger(s)
+
+# Stage 7 : an XECUTE string of one empty line, one character inside the boundary of stage 6
+# Command : $gtm_dist/mumps -direct < stage7.inp, where stage7.inp has these lines
+#   set nl=$char(10)
+#   write $ztrigger("item","+^f -commands=S -xecute=<<"_nl_nl_">>"_nl_"-name=ff"),!
+#   write $ztrigger("select"),!
+# Before the fix : Added SET trigger on ^f named ff (this stage is a control)
+# With the fix   : expect Added SET trigger on ^f named ff,
+#                  and 1 trigger(s) listed by $ZTRIGGER("SELECT") at the end
+PASS : no fatal error in stage7.out
+PASS : stage7.out has Added SET trigger on ^f named ff
+PASS : $ZTRIGGER("SELECT") lists 1 trigger(s)
+
+# Done
