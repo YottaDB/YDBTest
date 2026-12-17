@@ -16,6 +16,7 @@
 #----------------------------------------------------------------------------------------------------------------------------------
 # readline_search_signal-ydb1270	[nars]	Test signals are acted on during a readline Ctrl-R search and after the ESC key
 # indir_name_paren-ydb1470		[nars]	Test subscript indirection with a name of ";" does not change an unrelated string
+# adaptive_mutex_switch-ydb1396		[nars]	Test -MUTEX_TYPE=ADAPTIVE switches between the YDB and pthread mutex
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208p18 test starts..."
@@ -25,6 +26,7 @@ setenv subtest_list_common	""
 setenv subtest_list_non_replic	""
 setenv subtest_list_non_replic	"$subtest_list_non_replic readline_search_signal-ydb1270"
 setenv subtest_list_non_replic	"$subtest_list_non_replic indir_name_paren-ydb1470"
+setenv subtest_list_non_replic	"$subtest_list_non_replic adaptive_mutex_switch-ydb1396"
 setenv subtest_list_replic	""
 
 if ($?test_replic == 1) then

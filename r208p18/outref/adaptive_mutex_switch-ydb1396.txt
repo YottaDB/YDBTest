@@ -1,0 +1,30 @@
+#---------------------------------------------------------------------------------------------------------------------#
+# [YDB#1396] Test a region with -MUTEX_TYPE=ADAPTIVE switches between the YDB and pthread mutex when it should        #
+# A process checks once every 1024 times the region gets crit whether to switch, and switches after 16 checks in a    #
+# row that ask for the switch. The subtest runs ydb1396.m under gdb. The M program stops in gdb by sending itself     #
+# SIGUSR2 (which gdb does not pass on), gdb sets up the condition for a switch, and the M program then does enough    #
+# SETs for the switch and checks mutex_struct.curr_mutex_type (0 is adaptive and YDB, 1 is adaptive and pthread).     #
+#---------------------------------------------------------------------------------------------------------------------#
+
+# Create a database
+Files Created in ##TEST_PATH##:
+Using: ##SOURCE_PATH##/mumps -run GDE
+mumps.gld
+Using: ##SOURCE_PATH##/mupip
+mumps.dat
+
+# Run [mupip set -mutex_type=ADAPTIVE -region DEFAULT]
+# Run [gdb -nx -batch -x mutex.cmd mumps]
+# Stage 1 : 2000 processes wait for crit. Do 18000 SETs. Expect a switch to the pthread mutex
+# Before the fix : FAIL, as the region still used the YDB mutex after the SETs
+PASS: the region starts with the YDB mutex
+PASS: the region uses the pthread mutex after the SETs
+
+# Stage 2 : 15 checks have found most attempts to get crit failing. Do 1100 SETs. Expect a switch to the YDB mutex
+# Before the fix : FAIL, as the region still used the pthread mutex after the SETs
+PASS: the region uses the pthread mutex before the SETs
+PASS: the region uses the YDB mutex after the SETs
+
+##SOURCE_PATH##/mupip
+##SOURCE_PATH##/mupip integ -REG *
+No errors detected by integ.
