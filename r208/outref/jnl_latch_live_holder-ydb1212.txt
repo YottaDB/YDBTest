@@ -1,0 +1,20 @@
+#-----------------------------------------------------------------------------------------------------------------#
+# [YDB#1212] Test a process that waits for a journal write does not take phase2_commit_latch from a live process  #
+#-----------------------------------------------------------------------------------------------------------------#
+
+# A process that has waited for a journal write for a million passes checks if the process that holds the
+# phase2_commit_latch is alive, and releases the latch only if that process is gone. Each stage runs VIEW "JNLFLUSH" in
+# gdb, which stores in the latch the pid of a process that runs the [sleep] command, as a stand-in for the process that
+# holds the latch, and sets the number of passes to just below a million.
+
+# Create a database, and turn on journaling
+
+# Stage 1 : the process that holds the latch is alive
+# Before the fix : FAIL, the waiting process releases the latch of the live process
+PASS: the live process still holds the latch
+
+# Stage 2 : the process that holds the latch was killed
+PASS: the latch of the killed process was released
+
+# Check the database
+PASS: dbcheck.csh found no errors
