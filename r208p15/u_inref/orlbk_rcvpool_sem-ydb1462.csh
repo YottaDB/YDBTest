@@ -28,7 +28,9 @@ echo
 
 # One region and no statistics database. The custom errors file makes jnlpool_init() run before the database is opened,
 # and the test framework must not turn on a random fake ENOSPC (which would freeze the instance and hold the rollback).
-# The instance file is created without -qdbrundown.
+# The instance file is created without -qdbrundown. No encryption, as Stage 6 creates the database of INSTB in the instb
+# directory, which has no encryption configuration file. The subtest loses nothing without encryption, as what it tests
+# (ONLINE ROLLBACK releasing the Journal Pool, Receive Pool and instance file semaphores) does not depend on encryption.
 setenv gtm_test_spanreg 0
 setenv gtm_test_jnl NON_SETJNL
 unsetenv gtm_statshare ydb_statshare
@@ -37,6 +39,7 @@ setenv gtm_test_fake_enospc 0
 unsetenv ydb_custom_errors
 setenv gtm_custom_errors $gtm_tools/custom_errors_sample.txt
 setenv gtm_repl_instance mumps.repl
+setenv test_encryption NON_ENCRYPT
 echo "setenv gtm_test_spanreg 0"				>> settings.csh
 echo "setenv gtm_test_jnl NON_SETJNL"				>> settings.csh
 echo "unsetenv gtm_statshare ydb_statshare"			>> settings.csh
@@ -45,6 +48,7 @@ echo "setenv gtm_test_fake_enospc 0"				>> settings.csh
 echo "unsetenv ydb_custom_errors"				>> settings.csh
 echo "setenv gtm_custom_errors $gtm_custom_errors"		>> settings.csh
 echo "setenv gtm_repl_instance mumps.repl"			>> settings.csh
+echo "setenv test_encryption NON_ENCRYPT"			>> settings.csh
 # ONLINE ROLLBACK needs before-image journaling and so the BG access method
 source $gtm_tst/com/gtm_test_setbeforeimage.csh
 $gtm_tst/com/dbcreate.csh mumps >&! dbcreate.out
