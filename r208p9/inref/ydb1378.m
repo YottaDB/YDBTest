@@ -57,6 +57,37 @@ stage7	; ZYENCODE ^gvn=^gvn as in stage 4, so the key of the one chunk, ^j(s,1),
 	if "{""1"": 31}"=$get(^j(s,1)) write "PASS : ^j(s,1) has the JSON string",!
 	else  write "FAIL : ^j(s,1) is ",$get(^j(s,1)),!
 	quit
+stage8	; ZYENCODE ^gvn=lvn of a JSON string of 120 chunks, where the key of the last chunk, ^j(s,120), is 64 bytes, exactly the
+	; maximum key size, but the key of ^j(s,119) is 65 bytes. A numeric subscript does not store trailing zero digits, so 120
+	; is stored as 12, and its subscript is shorter than that of 119.
+	new m
+	set s=$translate($justify("",56)," ","a")
+	do keylen($name(^j(s,120)),"^j(s,120)",64)
+	do keylen($name(^j(s,119)),"^j(s,119)",65)
+	set m("t")=$justify("x",30600)	; the JSON string {"t": "...x"} is 30609 bytes, 120 chunks of up to 256 bytes
+	do check("zyencode ^j(s)=m","GVSUBOFLOW")
+	do chk119
+	quit
+stage9	; ZYENCODE ^gvn=^gvn as in stage 8. The source has nodes that fit in a record of 256 bytes, and ^m("z") makes the JSON
+	; string 30600 bytes, 120 chunks of up to 256 bytes.
+	new i,x
+	set s=$translate($justify("",56)," ","a")
+	for i=1:1:145 set ^m(i)=$justify(i,200)
+	zyencode x=^m
+	set ^m("z")=$justify("x",30600-$length(x(1))-9)	; adds , "z": "...x" (9 bytes more than the value) to the JSON string
+	kill x
+	zyencode x=^m
+	if 30600=$length(x(1)) write "PASS : the JSON string of ^m is 30600 bytes",!
+	else  write "FAIL : the JSON string of ^m is ",$length(x(1))," bytes, expected 30600",!
+	do check("zyencode ^j(s)=^m","GVSUBOFLOW")
+	do chk119
+	quit
+chk119	; check that the GVSUBOFLOW error of stage 8 or 9 reports the key of chunk 119
+	if zs["(65) is greater than maximum (64)" write "PASS : GVSUBOFLOW reports a key of 65 bytes, maximum 64",!
+	else  write "FAIL : $zstatus is ",zs,!
+	if zs[",119)" write "PASS : GVSUBOFLOW reports the key of chunk 119",!
+	else  write "FAIL : $zstatus is ",zs,!
+	quit
 keylen(gvn,name,exp)	; check that the key of gvn (shown as name) is exp bytes, as GVSUBOFLOW counts it
 	new len
 	set len=$zlength($view("YGVN2GDS",gvn))	; $zlength() because the key is bytes, not characters

@@ -19,7 +19,7 @@ echo '# added subscript. Each stage runs stage<N>^ydb1378 in a new process on a 
 echo '# key size 64, maximum record size 256), which checks the error that ZYENCODE issues (if any) and what'
 echo '# ZYENCODE stored, and then checks the database with MUPIP INTEG (dbcheck.csh).'
 echo
-foreach stage (1 2 3 4 5 6 7)
+foreach stage (1 2 3 4 5 6 7 8 9)
 	switch ($stage)
 	case 1:
 		echo '# Stage 1 : ZYENCODE ^gvn=lvn, with a destination key that is too long once the chunk number is added'
@@ -64,6 +64,20 @@ foreach stage (1 2 3 4 5 6 7)
 		echo '# maximum key size'
 		set before = ('ZYENCODE stored the JSON string, and INTEG was clean (this stage is a control)')
 		set expect = 'no error, the JSON string stored, no INTEG error'
+		breaksw
+	case 8:
+		echo '# Stage 8 : ZYENCODE ^gvn=lvn of a JSON string of 120 chunks. The key of the last chunk, ^j(s,120), is'
+		echo '# 64 bytes, exactly the maximum key size, but the key of ^j(s,119) is 65 bytes, as a numeric subscript'
+		echo '# does not store trailing zero digits (120 is stored as 12).'
+		set before = ('a Debug build failed an assert in op_gvput.c; a Release build stored the nodes and' \
+			'INTEG reported DBGTDBMAX')
+		set expect = 'GVSUBOFLOW for the key of chunk 119, nothing stored, no INTEG error'
+		breaksw
+	case 9:
+		echo '# Stage 9 : ZYENCODE ^gvn=^gvn as in stage 8'
+		set before = ('a Debug build failed an assert in op_gvput.c; a Release build stored the nodes and' \
+			'INTEG reported DBGTDBMAX')
+		set expect = 'GVSUBOFLOW for the key of chunk 119, nothing stored, no INTEG error'
 		breaksw
 	endsw
 	echo '# Command : $gtm_dist/mumps -run '"stage$stage^ydb1378"

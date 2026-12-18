@@ -76,3 +76,30 @@ PASS : no error as expected
 PASS : ^j(s,1) has the JSON string
 PASS : dbcheck.csh found no database integrity errors
 
+# Stage 8 : ZYENCODE ^gvn=lvn of a JSON string of 120 chunks. The key of the last chunk, ^j(s,120), is
+# 64 bytes, exactly the maximum key size, but the key of ^j(s,119) is 65 bytes, as a numeric subscript
+# does not store trailing zero digits (120 is stored as 12).
+# Command : $gtm_dist/mumps -run stage8^ydb1378
+# Before the fix : a Debug build failed an assert in op_gvput.c; a Release build stored the nodes and
+#                  INTEG reported DBGTDBMAX
+# With the fix   : expect GVSUBOFLOW for the key of chunk 119, nothing stored, no INTEG error
+PASS : the key of ^j(s,120) is 64 bytes
+PASS : the key of ^j(s,119) is 65 bytes
+PASS : GVSUBOFLOW as expected
+PASS : $data(^j)=0 (nothing was stored)
+PASS : GVSUBOFLOW reports a key of 65 bytes, maximum 64
+PASS : GVSUBOFLOW reports the key of chunk 119
+PASS : dbcheck.csh found no database integrity errors
+
+# Stage 9 : ZYENCODE ^gvn=^gvn as in stage 8
+# Command : $gtm_dist/mumps -run stage9^ydb1378
+# Before the fix : a Debug build failed an assert in op_gvput.c; a Release build stored the nodes and
+#                  INTEG reported DBGTDBMAX
+# With the fix   : expect GVSUBOFLOW for the key of chunk 119, nothing stored, no INTEG error
+PASS : the JSON string of ^m is 30600 bytes
+PASS : GVSUBOFLOW as expected
+PASS : $data(^j)=0 (nothing was stored)
+PASS : GVSUBOFLOW reports a key of 65 bytes, maximum 64
+PASS : GVSUBOFLOW reports the key of chunk 119
+PASS : dbcheck.csh found no database integrity errors
+
