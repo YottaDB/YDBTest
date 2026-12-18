@@ -587,7 +587,7 @@ echo "## 'plaintext-fallback' in the configuration the default is not to fall ba
 echo "## command line is what allows the fallback here. The negotiation is made to fail exactly as in Test 8."
 echo "##"
 echo "## The other direction, -noplaintextfallback disallowing a fallback that the configuration file allows, is"
-echo "## tested by r208/tls_plaintext_fallback-ydb1299."
+echo "## tested by r208p16/tls_plaintext_fallback-ydb1299."
 echo
 
 echo "# Restore both configs to their initial state, leaving 'plaintext-fallback' out of both"

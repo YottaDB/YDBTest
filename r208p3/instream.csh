@@ -1,0 +1,83 @@
+#!/usr/local/bin/tcsh -f
+#################################################################
+#								#
+# Copyright (c) 2026 YottaDB LLC and/or its subsidiaries.	#
+# All rights reserved.						#
+#								#
+#	This source code contains the intellectual property	#
+#	of its copyright holder(s), and is made available	#
+#	under a license.  If you do not know the terms of	#
+#	the license, please stop and do not read further.	#
+#								#
+#################################################################
+#
+#----------------------------------------------------------------------------------------------------------------------------------
+# List of subtests of the form "subtestname [author] description"
+#----------------------------------------------------------------------------------------------------------------------------------
+# intrpt_readline-ydb1269		[nars]	Test MUPIP INTRPT at a readline direct mode prompt drives $ZINTERRUPT and restores the typed line
+# pipe_stderr_writeonly-ydb1268		[nars]	Test the stderr= device of a PIPE is readable when the OPEN also specifies writeonly
+# spsize_2gib-ydb1280			[nars]	Test $VIEW("SPSIZE") and $VIEW("SPSIZESORT") report sizes of 2GiB or more correctly
+# stp_gcol_repeat-ydb1281		[nars]	Test VIEW "STP_GCOL" does not expand the stringpool when it reclaims no space
+# revquery_ancestor-ydb1285		[nars]	Test reverse $QUERY() and ydb_node_previous_s() on a local variable return an ancestor that has a value but no descendants
+# fork_deferred_timer-ydb1291		[nars]	Test a SimpleAPI process forked while a flush timer was deferred can make YottaDB calls in the child
+# char_code_overflow-ydb1288		[nars]	Test $C()/$ZCH() arguments in a ZWRITE format string and trigger -pieces= values too large for an int are rejected, not wrapped around
+# zwr2str_invalid-ydb1286		[nars]	Test $ZWRITE(str,1), ydb_zwr2str_s(), MUPIP LOAD and trigger -delim= reject a str that is not a complete ZWRITE format string without reading past its end
+# mupip_load_ze-ydb1289			[nars]	Test MUPIP LOAD of a ZWR file with over 2.3 million $ze(...) records stays within its line buffer
+# load_zwr_cut_key-ydb1287		[nars]	Test MUPIP LOAD does not read past the end of a ZWR record whose key is cut short, and a source or receiver server does not SIG-11 on a filter's $ze(...) key
+# stp_gcol_free-ydb1284			[nars]	Test VIEW "STP_GCOL_FREE" returns the unused part of the stringpool to the operating system
+# readline_lazy_load-ydb1294		[nars]	Test a process loads the readline history file only when it reads from a terminal through readline
+# readline_truncate_fallback-ydb1295	[nars]	Test the readline history file is kept to 1000 entries even if history_truncate_file() fails
+#----------------------------------------------------------------------------------------------------------------------------------
+
+echo "r208p3 test starts..."
+
+# List the subtests seperated by spaces under the appropriate environment variable name
+setenv subtest_list_common	""
+setenv subtest_list_non_replic	""
+setenv subtest_list_non_replic	"$subtest_list_non_replic intrpt_readline-ydb1269"
+setenv subtest_list_non_replic	"$subtest_list_non_replic pipe_stderr_writeonly-ydb1268"
+setenv subtest_list_non_replic	"$subtest_list_non_replic spsize_2gib-ydb1280"
+setenv subtest_list_non_replic	"$subtest_list_non_replic stp_gcol_repeat-ydb1281"
+setenv subtest_list_non_replic	"$subtest_list_non_replic revquery_ancestor-ydb1285"
+setenv subtest_list_non_replic	"$subtest_list_non_replic fork_deferred_timer-ydb1291"
+setenv subtest_list_non_replic	"$subtest_list_non_replic char_code_overflow-ydb1288"
+setenv subtest_list_non_replic	"$subtest_list_non_replic zwr2str_invalid-ydb1286"
+setenv subtest_list_non_replic	"$subtest_list_non_replic mupip_load_ze-ydb1289"
+setenv subtest_list_non_replic	"$subtest_list_non_replic load_zwr_cut_key-ydb1287"
+setenv subtest_list_non_replic	"$subtest_list_non_replic stp_gcol_free-ydb1284"
+setenv subtest_list_non_replic	"$subtest_list_non_replic readline_lazy_load-ydb1294"
+setenv subtest_list_non_replic	"$subtest_list_non_replic readline_truncate_fallback-ydb1295"
+setenv subtest_list_replic	""
+
+if ($?test_replic == 1) then
+	setenv subtest_list "$subtest_list_common $subtest_list_replic"
+else
+	setenv subtest_list "$subtest_list_common $subtest_list_non_replic"
+endif
+
+setenv subtest_exclude_list ""
+
+# spsize_2gib-ydb1280 fills the stringpool with 2100MiB of live strings and the process peaks at about 8GiB, so exclude
+# it on systems with less than 16GiB of memory, where it would risk the out-of-memory killer.
+set ramsize = `grep MemTotal /proc/meminfo | $tst_awk '{print int($2/1000000);}'`
+if ($ramsize < 16) then
+	setenv subtest_exclude_list "$subtest_exclude_list spsize_2gib-ydb1280"
+endif
+
+# stp_gcol_free-ydb1284 measures how much memory the C library returns to the operating system. With ASAN, YottaDB
+# uses the ASAN allocator, which keeps freed memory in quarantine and is not affected by malloc_trim(), so exclude it.
+source $gtm_tst/com/is_libyottadb_asan_enabled.csh	# detect asan build into $gtm_test_libyottadb_asan_enabled
+if ($gtm_test_libyottadb_asan_enabled) then
+	setenv subtest_exclude_list "$subtest_exclude_list stp_gcol_free-ydb1284"
+endif
+
+# Use $subtest_exclude_list to remove subtests that are to be disabled on a particular host or OS
+if ("pro" == "$tst_image") then
+	# readline_truncate_fallback-ydb1295 needs a white box test case, which only a dbg build supports
+	setenv subtest_exclude_list "$subtest_exclude_list readline_truncate_fallback-ydb1295"
+endif
+
+# Submit the list of subtests
+$gtm_tst/com/submit_subtest.csh
+
+echo "r208p3 test DONE."

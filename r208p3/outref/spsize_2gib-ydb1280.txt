@@ -1,0 +1,29 @@
+#----------------------------------------------------------------------------------------------------#
+# [YDB#1280] $VIEW("SPSIZE") and $VIEW("SPSIZESORT") return correct values once a size reaches 2GiB  #
+#----------------------------------------------------------------------------------------------------#
+
+# op_fnview.c converted each size to an mval through a 32-bit int, so a stringpool size, a count of
+# bytes in use, or the space a $VIEW("SPSIZESORT") garbage collection needs wrapped around to a
+# negative or unrelated positive number once it reached 2GiB.
+#
+# The routine fills the stringpool with 2100MiB of live strings. The process needs about 8GiB of
+# memory at its peak, which is why r208p3/instream.csh excludes this subtest on systems with less than
+# 16GiB. The garbage collection mode is left to ydb_stp_gcol_nosort, which do_random_settings.csh
+# sets at random: every expected value below holds in both modes.
+
+# Command : $ydb_dist/yottadb -run ydb1280
+
+# Stage 1 : set s(1) to s(2100) each to a different 1MiB string, then write $VIEW("SPSIZE")
+#   expect piece 2 (bytes in use) to be at least 2100MiB, and piece 1 (stringpool size) to be at
+#   least piece 2, with exactly two comma-separated pieces in all
+PASS : piece 2 is at least 2100MiB
+PASS : piece 1 is at least piece 2, and so at least 2100MiB
+PASS : there are exactly two comma-separated pieces
+
+# Stage 2 : write $VIEW("SPSIZESORT") with s(1) to s(2100) still set
+#   expect piece 2 (space needed with sorting) to be 2100MiB plus less than 64KiB, and piece 1
+#   (space needed without sorting) to be at least piece 2 and also less than 2100MiB plus 64KiB
+PASS : piece 2 is 2100MiB plus less than 64KiB
+PASS : piece 1 is at least piece 2 and less than 2100MiB plus 64KiB
+
+# Done
