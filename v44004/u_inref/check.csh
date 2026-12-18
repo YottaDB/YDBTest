@@ -1,7 +1,7 @@
 #!/usr/local/bin/tcsh -f
 #################################################################
 #								#
-# Copyright (c) 2025 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2025-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 # Portions Copyright (c) Fidelity National			#
@@ -87,7 +87,8 @@ if (! $status) then
 	$grep "Error" dse_dump_block.out
 	$echoline
 endif
-$grep -E "Region|TN" dse_dump_block.out	| sed 's/   .*   / /g' >>! $outfile
+# Anchor the patterns, as the "File" line that DSE prints holds the database path, which can contain "Region" or "TN"
+$grep -E "^Region|^Block .* TN " dse_dump_block.out	| sed 's/   .*   / /g' >>! $outfile
 
 ####################################################################################
 $echoline
