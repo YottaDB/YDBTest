@@ -23,6 +23,10 @@ echo "# White box test case 415 (WBTEST_REPL_HEARTBEAT_AFTER_XOFF_ACK) makes the
 echo "# right after the REPL_XOFF_ACK and do what the main loop of the Source Server does next (gtmsource_poll_actions())."
 echo
 
+# The subtest kills the Update Process of INST2. A random fake ENOSPC can freeze INST2 just before that, and then the
+# freeze is never lifted, so the restarted Update Process waits forever. So the framework must not turn one on.
+setenv gtm_test_fake_enospc 0
+echo "setenv gtm_test_fake_enospc 0"	>> settings.csh
 $MULTISITE_REPLIC_PREPARE 2
 $gtm_tst/com/dbcreate.csh mumps 1 >& dbcreate.out
 if ($status) then
