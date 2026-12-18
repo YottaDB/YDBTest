@@ -25,6 +25,7 @@
 # naked_wrong_node-ydb1475		[nars]	Test a global reference compiled to reuse the key of an earlier reference uses the right node
 # updproc_trigfail_priorver-ydb1477	[nars]	Test the update process stops with UPDTRIGFAIL and applies nothing for trigger definitions from r2.06 or older that this release rejects
 # updproc_trigfail_suppl-ydb1477	[nars]	Test the update process of a supplementary instance stops with UPDTRIGFAIL and applies nothing for a trigger whose name it already uses
+# zyencode_ztimeout-ydb1483		[nars]	Test a $ZTIMEOUT or MUPIP INTRPT during ZYENCODE or ZYDECODE acts after the command, which runs once
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208p18 test starts..."
@@ -43,6 +44,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic rcvshut_pid_reused-ydb1
 setenv subtest_list_non_replic	"$subtest_list_non_replic naked_wrong_node-ydb1475"
 setenv subtest_list_non_replic	"$subtest_list_non_replic updproc_trigfail_priorver-ydb1477"
 setenv subtest_list_non_replic	"$subtest_list_non_replic updproc_trigfail_suppl-ydb1477"
+setenv subtest_list_non_replic	"$subtest_list_non_replic zyencode_ztimeout-ydb1483"
 setenv subtest_list_replic	""
 
 if ($?test_replic == 1) then

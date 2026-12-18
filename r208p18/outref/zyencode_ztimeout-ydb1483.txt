@@ -1,0 +1,86 @@
+#-----------------------------------------------------------------------------------------------------------------#
+# [YDB#1483] Test a $ZTIMEOUT or MUPIP INTRPT during ZYENCODE or ZYDECODE acts after the command, which runs once #
+#-----------------------------------------------------------------------------------------------------------------#
+
+# Stages 1 to 6 set a $ZTIMEOUT of 10 milliseconds and, on the same line, run a ZYENCODE or ZYDECODE of 50000
+# nodes, which takes longer than that, so the time expires while the command runs. Stage 7 runs a ZYDECODE of
+# enough nodes to take about half a second, during which a JOB process sends MUPIP INTRPT. Each stage checks that
+# the command gets no error, that the vector or $ZINTERRUPT runs exactly once, after the command finishes, that
+# the command does not run again after the vector or $ZINTERRUPT, which changes a node that a second run of the
+# command would change too, and that the result is the same as the source tree (for a ZYENCODE, after a ZYDECODE
+# of the result).
+
+# Create a database, set ^b(1) to ^b(50000), and store the JSON of ^b in ^e
+
+# Stage 1 : ZYENCODE x=b, with b a copy of ^b
+# Command : $gtm_dist/mumps -run encll^ydb1483ztim
+# Before the fix : the first line was a FAIL line, as the command got a ZYENCODEINCOMPL or ZYDECODEINCOMPL error
+#                  with ZTIMEOUT, and the vector did not run
+PASS: zyencode x=b got no error
+PASS: the $ZTIMEOUT vector ran once
+PASS: the $ZTIMEOUT vector ran after zyencode x=b finished
+PASS: zyencode x=b did not run again after the $ZTIMEOUT vector
+PASS: a ZYDECODE of x is the same as b
+
+# Stage 2 : ZYENCODE ^x=b, with b a copy of ^b
+# Command : $gtm_dist/mumps -run encgl^ydb1483ztim
+# Before the fix : the first line was a FAIL line, as the command got a ZYENCODEINCOMPL or ZYDECODEINCOMPL error
+#                  with ZTIMEOUT, and the vector did not run
+PASS: zyencode ^x=b got no error
+PASS: the $ZTIMEOUT vector ran once
+PASS: the $ZTIMEOUT vector ran after zyencode ^x=b finished
+PASS: zyencode ^x=b did not run again after the $ZTIMEOUT vector
+PASS: a ZYDECODE of ^x is the same as b
+
+# Stage 3 : ZYENCODE x=^b
+# Command : $gtm_dist/mumps -run enclg^ydb1483ztim
+# Before the fix : the first line was a FAIL line, as the command got a ZYENCODEINCOMPL or ZYDECODEINCOMPL error
+#                  with ZTIMEOUT, and the vector did not run
+PASS: zyencode x=^b got no error
+PASS: the $ZTIMEOUT vector ran once
+PASS: the $ZTIMEOUT vector ran after zyencode x=^b finished
+PASS: zyencode x=^b did not run again after the $ZTIMEOUT vector
+PASS: a ZYDECODE of x is the same as b
+
+# Stage 4 : ZYDECODE x=e, with e the JSON of ^b
+# Command : $gtm_dist/mumps -run decll^ydb1483ztim
+# Before the fix : the first line was a FAIL line, as the command got a ZYENCODEINCOMPL or ZYDECODEINCOMPL error
+#                  with ZTIMEOUT, and the vector did not run
+PASS: zydecode x=e got no error
+PASS: the $ZTIMEOUT vector ran once
+PASS: the $ZTIMEOUT vector ran after zydecode x=e finished
+PASS: zydecode x=e did not run again after the $ZTIMEOUT vector
+PASS: x is the same as b
+
+# Stage 5 : ZYDECODE ^x=e, with e the JSON of ^b
+# Command : $gtm_dist/mumps -run decgl^ydb1483ztim
+# Before the fix : the first line was a FAIL line, as the command got a ZYENCODEINCOMPL or ZYDECODEINCOMPL error
+#                  with ZTIMEOUT, and the vector did not run
+PASS: zydecode ^x=e got no error
+PASS: the $ZTIMEOUT vector ran once
+PASS: the $ZTIMEOUT vector ran after zydecode ^x=e finished
+PASS: zydecode ^x=e did not run again after the $ZTIMEOUT vector
+PASS: ^x is the same as b
+
+# Stage 6 : ZYDECODE x=^e
+# Command : $gtm_dist/mumps -run declg^ydb1483ztim
+# Before the fix : the first line was a FAIL line, as the command got a ZYENCODEINCOMPL or ZYDECODEINCOMPL error
+#                  with ZTIMEOUT, and the vector did not run
+PASS: zydecode x=^e got no error
+PASS: the $ZTIMEOUT vector ran once
+PASS: the $ZTIMEOUT vector ran after zydecode x=^e finished
+PASS: zydecode x=^e did not run again after the $ZTIMEOUT vector
+PASS: x is the same as b
+
+# Stage 7 : ZYDECODE ^x=e of 100000 to 4000000 nodes, in up to 3 attempts, during which a JOB process sends MUPIP INTRPT
+# Command : $gtm_dist/mumps -run intr^ydb1483ztim
+# Before the fix : $ZINTERRUPT ran before the command finished, and the command ran again after $ZINTERRUPT, so the
+#                  third and fourth lines were FAIL lines
+PASS: zydecode ^x=e got no error
+PASS: the $ZINTERRUPT ran once
+PASS: the $ZINTERRUPT ran after zydecode ^x=e finished
+PASS: zydecode ^x=e did not run again after the $ZINTERRUPT
+PASS: ^x is the same as b
+
+# Check the database
+PASS: dbcheck.csh found no errors
