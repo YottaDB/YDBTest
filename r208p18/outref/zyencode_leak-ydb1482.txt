@@ -1,0 +1,45 @@
+#---------------------------------------------------------------------------#
+# [YDB#1482] Test ZYENCODE does not leak memory when an error stops it      #
+#---------------------------------------------------------------------------#
+
+# ZYENCODE copies each subscript of its source variable into a buffer for the encode. Each stage runs a ZYENCODE that
+# fails with an error many times, and checks that every run fails with that error and that $ZUSEDSTOR grows by less than
+# 1 byte per failure after the first. The source variables have 3 or 10 subscripts.
+
+# Create a database, and load a trigger on ^dst whose code is: set $ecode=",U1482,"
+Added SET trigger on ^dst named dst#1
+
+# Stage 1 : 500 times, ZYENCODE ^dst("k")=^src(1,2,3), which fails in the trigger on ^dst
+# Command : $gtm_dist/mumps -run encgbl^ydb1482leak
+# Before the fix : the second line was a FAIL line, as $ZUSEDSTOR grew by the total length of the subscripts
+#                  per failure
+PASS: all 500 runs failed with U1482
+PASS: $ZUSEDSTOR grew by less than 1 byte per failure after the first
+
+# Stage 2 : 500 times, ZYENCODE ^dst("k")=l(1,2,3), which fails in the trigger on ^dst
+# Command : $gtm_dist/mumps -run enclcl^ydb1482leak
+# Before the fix : the second line was a FAIL line, as $ZUSEDSTOR grew by the total length of the subscripts
+#                  per failure
+PASS: all 500 runs failed with U1482
+PASS: $ZUSEDSTOR grew by less than 1 byte per failure after the first
+
+# Stage 3 : 100 times, SET $ZSTRPLLIM=1 then ZYENCODE x=s(1,...,10), which fails with STPCRIT
+#           while it stores the JSON in x
+# Command : $gtm_dist/mumps -run encstp^ydb1482leak
+# Before the fix : the second line was a FAIL line, as $ZUSEDSTOR grew by the total length of the subscripts
+#                  per failure
+PASS: all 100 runs failed with STPCRIT
+PASS: $ZUSEDSTOR grew by less than 1 byte per failure after the first
+
+# Stage 4 : 300 times, SET $ZTIMEOUT to 1 millisecond then ZYENCODE x=s(1,...,10) of 5001
+#           nodes, which fails with JANSSONENCODEERROR at the last node, with the $ZTIMEOUT pending,
+#           as the encode takes about 6 milliseconds in a Release build
+# Command : $gtm_dist/mumps -run encztim^ydb1482leak
+# Before the fix : the second line was a FAIL line, as $ZUSEDSTOR grew by the total length of the subscripts
+#                  per failure
+PASS: all 300 runs failed with JANSSONENCODEERROR
+PASS: $ZUSEDSTOR grew by less than 1 byte per failure after the first
+PASS: the $ZTIMEOUT vector ran in each of the 300 runs
+
+# Check the database
+PASS: dbcheck.csh found no errors
