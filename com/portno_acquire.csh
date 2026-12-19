@@ -137,7 +137,9 @@ if !(-d $tst_working_dir) then
 	setenv tst_working_dir `pwd`
 endif
 (echo "PORTNO chosen is: $portno"; date ; $ss) >>& $tst_working_dir/ss_portno_acquire.out
-echo "$port_reservation_file" >&! $tst_working_dir/portno_${portno}.txt
+# The second line is the line this process wrote first in the port reservation file. com/subtest_helperlogs.csh removes
+# the reservation file of a subtest that passed only if the first line of the reservation file is still this line.
+(echo "$port_reservation_file" ; echo "$$ $save_working_dir $test_subtest_name") >&! $tst_working_dir/portno_${portno}.txt
 if ($tst_org_host:r:r:r:r != $hostn) then
 	$rcp $tst_working_dir/portno_${portno}.txt "$tst_org_host:r:r:r:r":$save_working_dir/portno_${portno}.txt_$hostn
 endif

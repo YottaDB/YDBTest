@@ -4,7 +4,7 @@
 # Copyright (c) 2015-2016 Fidelity National Information		#
 # Services, Inc. and/or its subsidiaries. All rights reserved.	#
 #								#
-# Copyright (c) 2021-2024 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2021-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.                                     #
 #								#
 #	This source code contains the intellectual property	#
@@ -114,5 +114,23 @@ if ("After" == "$b4after") then
 	# If the subtest passed and portcleanup script exists, source it
 	if ( (0 == $passfail) && (-e $portcleanupfile) ) then
 		source $portcleanupfile >>&! $portcleanuplog && mv $portcleanupfile orig_$portcleanupfile
+	endif
+	# If the subtest passed, also remove the port reservation files of the ports that the subtest did not release with
+	# com/portno_release.csh. com/portno_acquire.csh records each port in a portno_<portno>.txt file: the reservation
+	# file, then the first line of the reservation file. Remove a reservation file only if its first line is still that
+	# line, as another subtest can reserve the port once this subtest releases the port.
+	if (0 == $passfail) then
+		# A subtest can acquire a port in a subdirectory of the subtest directory, so search all of them
+		foreach portnofile (`find . -type f -name 'portno_*.txt' | $grep -E '/portno_[0-9]+\.txt$'`)
+			set reservation_file = `head -n 1 $portnofile`	# BYPASSOK head
+			set owner_line = "`sed -n 2p $portnofile`"
+			if ("$reservation_file" !~ /tmp/test_*.txt) continue
+			if ("" == "$owner_line") continue
+			if (! -e $reservation_file) continue
+			if ("`head -n 1 $reservation_file`" == "$owner_line") then	# BYPASSOK head
+				echo "`date` # rm -f $reservation_file (not released by the subtest)"	>>&! $portcleanuplog
+				rm -f $reservation_file
+			endif
+		end
 	endif
 endif
