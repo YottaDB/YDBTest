@@ -4,7 +4,7 @@
 # Copyright (c) 2011-2016 Fidelity National Information		#
 # Services, Inc. and/or its subsidiaries. All rights reserved.	#
 #								#
-# Copyright (c) 2018-2025 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2018-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -34,7 +34,8 @@ else
 	set port_max = `expr $port_start + 128`
 endif
 set portno = `echo "" | $tst_awk '{srand () ; print int(rand()*10) + '$port_start'}'`
-# Set increment to a random number between 1 and 20
+# Try one port after another. The log line for a run of ports that have a port reservation file relies on this, as
+# that run ends at the port before the next port tried.
 set increment = 1
 if !($?test_subtest_name) then
 	# There is a chance that this is sourced outside a subtest
@@ -42,25 +43,42 @@ if !($?test_subtest_name) then
 endif
 set logfile=port_${testname}.txt_${test_subtest_name}
 set nstat = 0
+# Number of ports in a row skipped because they have a port reservation file. The log gets one line for each such run
+# of ports, not one for each port, as most ports of the range can have a reservation file after a test run with many
+# failures (a failed subtest keeps the reservation files of its ports).
+set nskipped = 0
 echo "###### Acquire Port ######"			 > $logfile
 while ( ($nstat == 0) && ($portno < $port_upperlimit ) )
 	@ portno = $portno + $increment
-	echo `date` "# test $portno..."			>> $logfile
 	set port_reservation_file = /tmp/test_${portno}.txt
 	if (-e $port_reservation_file) then
-		echo `date` "# The port reservation file for $portno already exists"	>> $logfile
-		if ($?second_round) then
-			# If it is a second attempt, add debug information about who holds the port reservation file
-			cat $port_reservation_file					>>& $logfile
-		endif
+		if (0 == $nskipped) set first_skipped = $portno
+		@ nskipped = $nskipped + 1
 		if ( !($?second_round) && ($portno >= $port_max) ) then
+			echo `date` "# Ports $first_skipped to $portno ($nskipped ports) have a port reservation file"	>> $logfile
+			@ nskipped = 0
 			echo `date` "# An attempt from $port_start to $port_max failed" 			>> $logfile
+			# Add debug information about who holds the port reservation files of the range, once
+			echo `date` "# Port reservation files from $port_start to $port_max (port : pid dir subtest)"	>> $logfile
+			set holder_portno = $port_start
+			while ($holder_portno <= $port_max)
+				if (-e /tmp/test_${holder_portno}.txt) then
+					sed "s/^/$holder_portno : /" /tmp/test_${holder_portno}.txt		>>& $logfile
+				endif
+				@ holder_portno = $holder_portno + 1
+			end
 			echo `date` "# Trying again from $port_start and will go beyond $port_max if required"	>> $logfile
 			@ portno = $port_start
 			set second_round = 1
 		endif
 		continue
 	endif
+	if (0 != $nskipped) then
+		@ last_skipped = $portno - 1
+		echo `date` "# Ports $first_skipped to $last_skipped ($nskipped ports) have a port reservation file"	>> $logfile
+		@ nskipped = 0
+	endif
+	echo `date` "# test $portno..."			>> $logfile
 	echo "$$ $tst_working_dir $test_subtest_name" >>! $port_reservation_file
 	$gtm_tst/com/is_port_in_use.csh $portno $logfile
 	set nstat = $status
@@ -100,6 +118,9 @@ if (! -e $gtm_test_debuglogs_dir) then
 	mkdir -p $gtm_test_debuglogs_dir
 endif
 
+if (0 != $nskipped) then
+	echo `date` "# Ports $first_skipped to $portno ($nskipped ports) have a port reservation file"	>> $logfile
+endif
 if ($portno >= $port_upperlimit) then
 	echo `date` "# Will not try beyond $port_upperlimit. Exiting now."		>> $logfile
 	echo -1
