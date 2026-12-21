@@ -1,0 +1,32 @@
+#-------------------------------------------------------------------------------#
+# [YDB#1282] ZYENCODE and ydb_encode_s() free their Jansson tree after an error #
+#-------------------------------------------------------------------------------#
+
+# ZYENCODE and ydb_encode_s() built their Jansson tree in a local variable of C that changed after the setjmp() in
+# ESTABLISH_NORET, which C leaves indeterminate after the longjmp() back for an error. So in Release builds, the code
+# that frees the tree after an error freed the NULL from before the setjmp(), and the tree leaked.
+#
+# Stage 1 runs ydb1282leak, a C program that has Jansson allocate through functions that count its allocations, and that
+# counts the errors of its calls. Stage 2 runs noreg^ydb1282err with a global directory that maps ^g(5:) to a region
+# whose database file does not exist.
+
+# Stage 1 : 1,000 ydb_encode_s() calls on a local variable with a value that is not valid UTF-8 under long subscripts,
+#           each of which builds a Jansson tree before it fails, then 1,000 call-ins that run ZYENCODE of the same tree
+# Before the fix : in Release builds, the allocations of each tree stayed in use after the calls and after the call-ins,
+#                  8,000 more for each with Jansson 2.14. Debug builds had the same results as with the fix.
+# With the fix   : expect JANSSONENCODEERROR from each call and each call-in, and no more allocations in use after the
+#                  calls or after the call-ins
+# Command : ./ydb1282leak
+ydb_encode_s() of a local variable with a value that is not valid UTF-8 returned -151028186 : %YDB-E-JANSSONENCODEERROR
+During 1000 more such calls, of which 1000 returned -151028186, Jansson made allocations, and after them, 0 more are in use
+During 1000 more call-ins that run ZYENCODE of the same tree, Jansson made allocations, and after them, 0 more are in use
+1001 of the 1001 call-ins got %YDB-W-ZYENCODEINCOMPL, %YDB-E-JANSSONENCODEERROR
+
+# Stage 2 : ZYENCODE of ^g(4), which gets an error when it looks in ^g(5:) for the node after its last one, and then
+#           ZYENCODE of ^g(4,1) in the same process
+# Before the fix : the same results as with the fix, as no assert checked that the first ZYENCODE left no tree
+# With the fix   : expect DBFILERR after ZYENCODEINCOMPL, and then the JSON of ^g(4,1), for which a Debug build
+#                  asserts that the first ZYENCODE left no tree
+# Command : env ydb_gbldir=noreg.gld $ydb_dist/yottadb -run noreg^ydb1282err
+ZYENCODE of ^g(4) got %YDB-W-ZYENCODEINCOMPL, %YDB-E-DBFILERR
+ZYENCODE of ^g(4,1) stored {"": 1}
