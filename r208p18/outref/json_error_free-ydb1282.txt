@@ -1,14 +1,17 @@
-#-------------------------------------------------------------------------------#
-# [YDB#1282] ZYENCODE and ydb_encode_s() free their Jansson tree after an error #
-#-------------------------------------------------------------------------------#
+#------------------------------------------------------------------------------------------#
+# [YDB#1282] ZYENCODE, ydb_encode_s(), and ZYDECODE free what they allocate after an error #
+#------------------------------------------------------------------------------------------#
 
 # ZYENCODE and ydb_encode_s() built their Jansson tree in a local variable of C that changed after the setjmp() in
 # ESTABLISH_NORET, which C leaves indeterminate after the longjmp() back for an error. So in Release builds, the code
-# that frees the tree after an error freed the NULL from before the setjmp(), and the tree leaked.
+# that frees the tree after an error freed the NULL from before the setjmp(), and the tree leaked. ZYDECODE into a local
+# variable with subscripts copied the subscripts before it read the JSON, so an error while it read the JSON left the
+# copies allocated, with nothing to free them.
 #
 # Stage 1 runs ydb1282leak, a C program that has Jansson allocate through functions that count its allocations, and that
 # counts the errors of its calls. Stage 2 runs noreg^ydb1282err with a global directory that maps ^g(5:) to a region
-# whose database file does not exist.
+# whose database file does not exist. Stage 3 runs leakdec^ydb1282err, which compares $ZUSEDSTOR before and after 1,000
+# ZYDECODEs that fail in each of 4 ways.
 
 # Stage 1 : 1,000 ydb_encode_s() calls on a local variable with a value that is not valid UTF-8 under long subscripts,
 #           each of which builds a Jansson tree before it fails, then 1,000 call-ins that run ZYENCODE of the same tree
@@ -30,3 +33,21 @@ During 1000 more call-ins that run ZYENCODE of the same tree, Jansson made alloc
 # Command : env ydb_gbldir=noreg.gld $ydb_dist/yottadb -run noreg^ydb1282err
 ZYENCODE of ^g(4) got %YDB-W-ZYENCODEINCOMPL, %YDB-E-DBFILERR
 ZYENCODE of ^g(4,1) stored {"": 1}
+
+# Stage 3 : ZYDECODE into a(1,"two"), 1,000 times from each of these sources, which make it fail as it reads the JSON:
+#             - a global variable whose count of chunks is not a positive integer
+#             - a global variable that lacks a chunk
+#             - a local variable whose count of chunks is not a positive integer
+#             - a local variable that lacks a chunk
+#           Then ZYDECODE into a(1,"two") from a global variable and a local variable that hold the JSON.
+# Before the fix : $ZUSEDSTOR grew by the copies of the subscripts of a(1,"two") in each of the 4 cases
+# With the fix   : expect ZYDECODEWRONGCNT, GVUNDEF, ZYDECODEWRONGCNT, and LVUNDEF, with $ZUSEDSTOR the same after
+#                  each 1,000, and then the nodes that each JSON gives under a(1,"two")
+# Command : $ydb_dist/yottadb -run leakdec^ydb1282err
+global variable, its count not right: %YDB-E-ZYDECODEWRONGCNT, Error encountered during ZYDECODE; JSON chunk count in root of source variable must be a positive integer, and after 1000 more, $ZUSEDSTOR is the same
+global variable, a chunk not right: %YDB-E-GVUNDEF, Global variable undefined: ^g(2), and after 1000 more, $ZUSEDSTOR is the same
+local variable, its count not right: %YDB-E-ZYDECODEWRONGCNT, Error encountered during ZYDECODE; JSON chunk count in root of source variable must be a positive integer, and after 1000 more, $ZUSEDSTOR is the same
+local variable, a chunk not right: %YDB-E-LVUNDEF, Undefined local variable: g(2), and after 1000 more, $ZUSEDSTOR is the same
+ZYDECODE into a(1,"two") from a global variable: a(1,"two","k",0)=1
+a(1,"two","k",1)=2
+ZYDECODE into a(1,"two") from a local variable: a(1,"two","k")=3

@@ -10,7 +10,8 @@
 ;#								#
 ;#################################################################
 ;
-ydb1282err	; YDB#1282 : ZYENCODE and ydb_encode_s() free their Jansson tree after an error
+ydb1282err	; YDB#1282 : ZYENCODE and ydb_encode_s() free their Jansson tree after an error, and ZYDECODE into a local variable
+		; with subscripts leaves no copies of them allocated when reading the JSON fails
 	quit
 
 zyenc	; A call-in for ydb1282leak: ZYENCODE of a local variable with a value that is not valid UTF-8, under a node whose
@@ -41,6 +42,50 @@ noreg	; ZYENCODE of ^g(4), whose walk, after its last node, looks for the next n
 	kill o
 	zyencode o=^g(4,1)
 	write "ZYENCODE of ^g(4,1) stored ",o(1),!
+	quit
+
+leakdec	; ZYDECODE into a(1,"two"), a local variable with subscripts, 1,000 times from each of these sources, which make it fail
+	; as it reads the JSON:
+	; - a global variable whose count of chunks is not a positive integer
+	; - a global variable that lacks a chunk
+	; - a local variable whose count of chunks is not a positive integer
+	; - a local variable that lacks a chunk
+	; $ZUSEDSTOR stays the same if the failed ZYDECODE leaves no copies of the subscripts of a(1,"two") allocated. Then
+	; ZYDECODE into a(1,"two") from a global variable and a local variable that hold the JSON.
+	new case,g,a
+	for case="gcount","gchunk","lcount","lchunk" do dec(case,1000)
+	kill ^g,g,a
+	set ^g=2,^g(1)="{""k"":",^g(2)="[1,2]}",g=1,g(1)="{""k"":3}"
+	zydecode a(1,"two")=^g
+	write "ZYDECODE into a(1,""two"") from a global variable: " zwrite a
+	kill a
+	zydecode a(1,"two")=g
+	write "ZYDECODE into a(1,""two"") from a local variable: " zwrite a
+	quit
+
+dec(case,n)	; ZYDECODE into a(1,"two") n times from the source that case names, and write the error and how $ZUSEDSTOR changed.
+		; The ZYDECODE before them is not counted, as the first in a process allocates memory that the process keeps.
+	new i,g,err,before,grew
+	kill ^g
+	set:"gcount"=case ^g="",^g(1)="{}"
+	set:"gchunk"=case ^g=2,^g(1)="{""k"":"
+	set:"lcount"=case g=0,g(1)="{}"
+	set:"lchunk"=case g=2,g(1)="{""k"":"
+	do dec1(case,.g,.err)
+	set before=$zusedstor
+	for i=1:1:n do dec1(case,.g,.err)
+	set grew=$zusedstor-before
+	write $select("g"=$extract(case):"global",1:"local")," variable, "
+	write $select("count"=$extract(case,2,6):"its count",1:"a chunk")
+	write " not right: ",err,", and after ",n," more, $ZUSEDSTOR "
+	write $select('grew:"is the same",1:"grew by "_grew_" bytes"),!
+	quit
+
+dec1(case,g,err)	; One ZYDECODE into a(1,"two") from the source that case names, whose error $ETRAP stores in err
+	new a,$etrap
+	set $etrap="set err=$piece($zstatus,"","",3,$length($zstatus,"","")),$ecode="""" quit"
+	if "g"=$extract(case) zydecode a(1,"two")=^g
+	else  zydecode a(1,"two")=g
 	quit
 
 names(z)	; The names of the errors in z, a $ZSTATUS, without their text, as in "%YDB-W-ZYENCODEINCOMPL, %YDB-E-DBFILERR"
