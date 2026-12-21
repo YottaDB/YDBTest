@@ -28,6 +28,7 @@
 # zyencode_ztimeout-ydb1483		[nars]	Test a $ZTIMEOUT or MUPIP INTRPT during ZYENCODE or ZYDECODE acts after the command, which runs once
 # json_buffers-ydb1282			[david]	Test ZYENCODE and ZYDECODE of JSON, subscripts, and values around the sizes where their buffers grow, and ydb_decode_s() with long subscripts
 # json_error_free-ydb1282		[david]	Test ZYENCODE, ydb_encode_s(), and ZYDECODE free what they allocate after an error
+# jansson_dlerror-ydb1282		[david]	Test the text of JANSSONDLERROR is the dlerror() message, or its first 1,023 characters if it is longer
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208p18 test starts..."
@@ -49,6 +50,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic updproc_trigfail_suppl-
 setenv subtest_list_non_replic	"$subtest_list_non_replic zyencode_ztimeout-ydb1483"
 setenv subtest_list_non_replic	"$subtest_list_non_replic json_buffers-ydb1282"
 setenv subtest_list_non_replic	"$subtest_list_non_replic json_error_free-ydb1282"
+setenv subtest_list_non_replic	"$subtest_list_non_replic jansson_dlerror-ydb1282"
 setenv subtest_list_replic	""
 
 if ($?test_replic == 1) then

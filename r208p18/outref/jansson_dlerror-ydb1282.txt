@@ -1,0 +1,35 @@
+#-----------------------------------------------------------------------------------------------#
+# [YDB#1282] The text of JANSSONDLERROR is the dlerror() message, or its first 1,023 characters #
+#-----------------------------------------------------------------------------------------------#
+
+# When ZYENCODE, ZYDECODE, ydb_encode_s(), or ydb_decode_s() could not load libjansson.so, or found a function of
+# Jansson missing from it, it copied the dlerror() message into a 1,024-byte buffer with strncpy(), which leaves no
+# NUL when the message fills the buffer, so JANSSONDLERROR read past the buffer for its text.
+#
+# Each stage uses a libjansson.so in a directory under $short, whose path is short, and one in a directory under $long,
+# whose path is longer than 1,023 characters, and runs load^ydb1282dl with each of those directories first in
+# LD_LIBRARY_PATH. dlerror() names the file in its message. load^ydb1282dl runs ZYENCODE and then ZYDECODE, and writes
+# the error of each with the path of libjansson.so in its text written as <path>, or, for a text that is just the first
+# 1,023 characters of the path, as <the first 1,023 characters of the path>.
+
+# Stage 1 : a libjansson.so that is not a shared library, so dlopen() fails
+# Before the fix : the same results from $short as with the fix. From $long, the text ran past the buffer, so it was
+#                  longer than 1,023 characters, with whatever bytes came after the buffer.
+# With the fix   : expect the whole message from $short, and its first 1,023 characters from $long
+# Command : env LD_LIBRARY_PATH=$short/notlib $ydb_dist/yottadb -run load^ydb1282dl
+ZYENCODE: %YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-JANSSONDLERROR, Attempt to load Jansson JSON library failed: <path>: invalid ELF header - in ydb_encode_s() call
+ZYDECODE: %YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-JANSSONDLERROR, Attempt to load Jansson JSON library failed: <path>: invalid ELF header - in ydb_decode_s() call
+# Command : env LD_LIBRARY_PATH=$long/notlib $ydb_dist/yottadb -run load^ydb1282dl
+ZYENCODE: %YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-JANSSONDLERROR, Attempt to load Jansson JSON library failed: <the first 1,023 characters of the path> - in ydb_encode_s() call
+ZYDECODE: %YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-JANSSONDLERROR, Attempt to load Jansson JSON library failed: <the first 1,023 characters of the path> - in ydb_decode_s() call
+
+# Stage 2 : a libjansson.so that has none of the functions of Jansson, so dlsym() fails for json_loadb()
+# Before the fix : the same results from $short as with the fix. From $long, the text ran past the buffer, so it was
+#                  longer than 1,023 characters, with whatever bytes came after the buffer.
+# With the fix   : expect the whole message from $short, and its first 1,023 characters from $long
+# Command : env LD_LIBRARY_PATH=$short/nosym $ydb_dist/yottadb -run load^ydb1282dl
+ZYENCODE: %YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-JANSSONDLERROR, Attempt to load Jansson JSON library failed: <path>: undefined symbol: json_loadb - in ydb_encode_s() call
+ZYDECODE: %YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-JANSSONDLERROR, Attempt to load Jansson JSON library failed: <path>: undefined symbol: json_loadb - in ydb_decode_s() call
+# Command : env LD_LIBRARY_PATH=$long/nosym $ydb_dist/yottadb -run load^ydb1282dl
+ZYENCODE: %YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-JANSSONDLERROR, Attempt to load Jansson JSON library failed: <the first 1,023 characters of the path> - in ydb_encode_s() call
+ZYDECODE: %YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-JANSSONDLERROR, Attempt to load Jansson JSON library failed: <the first 1,023 characters of the path> - in ydb_decode_s() call
