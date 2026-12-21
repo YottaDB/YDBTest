@@ -24,7 +24,8 @@ echo '#'
 echo '# Stage 1 runs ydb1282leak, a C program that has Jansson allocate through functions that count its allocations, and that'
 echo '# counts the errors of its calls. Stage 2 runs noreg^ydb1282err with a global directory that maps ^g(5:) to a region'
 echo '# whose database file does not exist. Stage 3 runs leakdec^ydb1282err, which compares $ZUSEDSTOR before and after 1,000'
-echo '# ZYDECODEs that fail in each of 4 ways.'
+echo '# ZYDECODEs that fail in each of 4 ways. Stage 4, in Debug builds, runs ydb1282heap, a C program that compares the heap'
+echo '# in use before and after 1,000 calls whose system_realloc() fails.'
 echo
 
 # The subtest runs in M mode, where $char(255) is a byte that is not valid UTF-8, so that the encodes of stage 1 fail.
@@ -51,7 +52,10 @@ if ($status) then
 endif
 $gt_cc_compiler $gtt_cc_shl_options -I$ydb_dist $gtm_tst/$tst/inref/ydb1282leak.c
 $gt_ld_linker $gt_ld_option_output ydb1282leak $gt_ld_options_common ydb1282leak.o $gt_ld_sysrtns $ci_ldpath$ydb_dist -L$ydb_dist $tst_ld_yottadb $gt_ld_syslibs -ldl >& ydb1282leak.map
+$gt_cc_compiler $gtt_cc_shl_options -I$ydb_dist $gtm_tst/$tst/inref/ydb1282heap.c
+$gt_ld_linker $gt_ld_option_output ydb1282heap $gt_ld_options_common ydb1282heap.o $gt_ld_sysrtns $ci_ldpath$ydb_dist -L$ydb_dist $tst_ld_yottadb $gt_ld_syslibs -ldl >& ydb1282heap.map
 echo "zyenc: void zyenc^ydb1282err()" > ydb1282.ci
+echo "zydec: void zydec^ydb1282err(I:ydb_string_t*)" >> ydb1282.ci
 setenv ydb_ci $PWD/ydb1282.ci
 
 echo '# Stage 1 : 1,000 ydb_encode_s() calls on a local variable with a value that is not valid UTF-8 under long subscripts,'
@@ -87,6 +91,27 @@ echo '# With the fix   : expect ZYDECODEWRONGCNT, GVUNDEF, ZYDECODEWRONGCNT, and
 echo '#                  each 1,000, and then the nodes that each JSON gives under a(1,"two")'
 echo '# Command : $ydb_dist/yottadb -run leakdec^ydb1282err'
 $ydb_dist/yottadb -run leakdec^ydb1282err
+
+if ("dbg" == "$tst_image") then
+	echo
+	echo '# Stage 4 : with white-box case 427, system_realloc() fails at a count of 1 for 1,000 ydb_encode_s() calls on a local'
+	echo '#           variable with a 10,000-byte value, and at a count of 2 for 1,000 call-ins that each run a ZYDECODE of JSON'
+	echo '#           in 2 chunks, from and into local and global variables. The buffer of the JSON comes from realloc(), which'
+	echo '#           $ZUSEDSTOR does not count, so ydb1282heap writes how much the heap in use grew during them.'
+	echo '# Before the fix : white-box case 427 did not exist, so each call stored its JSON, and each ZYDECODE its value'
+	echo '# With the fix   : expect SYSCALL from each call, ZYDECODEINCOMPL and SYSCALL from each call-in, and the heap in use to'
+	echo '#                  grow by less than 1,000 bytes during each 1,000'
+	# M profiling, which the test system can turn on with gtm_trace_gbl_name, grows the heap with each call-in, so
+	# ydb1282heap runs without it.
+	unsetenv gtm_trace_gbl_name
+	setenv ydb_white_box_test_case_enable 1
+	setenv ydb_white_box_test_case_number 427
+	echo '# Command : env ydb_white_box_test_case_count=1 ./ydb1282heap enc'
+	env ydb_white_box_test_case_count=1 ./ydb1282heap enc
+	echo '# Command : env ydb_white_box_test_case_count=2 ./ydb1282heap dec'
+	env ydb_white_box_test_case_count=2 ./ydb1282heap dec
+	unsetenv ydb_white_box_test_case_enable ydb_white_box_test_case_number
+endif
 
 $gtm_tst/com/dbcheck.csh >& dbcheck.out
 if ($status) then

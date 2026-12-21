@@ -11,9 +11,9 @@
 ;#################################################################
 ;
 ydb1282buf	; YDB#1282 : ZYENCODE writes the JSON into one buffer that grows, and gives subscripts and values buffers that grow
-		; only when they need to. Each stage encodes variables whose JSON, subscripts, or values are around the sizes where
-		; a buffer has to grow, and checks that decoding the JSON gives back the variable, or that the JSON or the error is
-		; the one that the stage expects.
+		; only when they need to, and ZYDECODE uses subscripts where they are. Each stage encodes or decodes variables whose
+		; JSON, subscripts, or values are around the sizes where a buffer has to grow, and checks that decoding the JSON
+		; gives back the variable, or that the JSON or the error is the one expected.
 	quit
 
 stage1	; ZYENCODE of a local variable whose JSON is 4,095, 4,096, 4,097, and 1,000,000 bytes long. ZYENCODE writes the JSON, with a
@@ -154,6 +154,55 @@ span	; ZYENCODE of ^x, with a 300-byte subscript under ^x(2), and of ^y, with a 
 	. do round(x,$select("^x"=x:"^x, with a 300-byte subscript under ^x(2)",1:"^y, with a 1000-byte value at ^y(2)"))
 	quit
 
+wbdecode	; With white-box case 427 at a count of 2, every second system_realloc() fails, so each ZYDECODE of JSON in 2 chunks
+		; reads the first chunk into a new buffer, and then fails as it grows that buffer, to twice the length of the JSON,
+		; for the last chunk, from a local and a global variable, into a local and a global variable with subscripts. Each
+		; case then runs 10 more times, and writes whether $ZUSEDSTOR stayed the same, which shows that the failed ZYDECODE
+		; left nothing allocated with gtm_malloc(), such as the copies of the subscripts of a local variable that it decodes
+		; into. $ZUSEDSTOR does not count the buffer of the JSON, which system_realloc() gets from realloc(), so the
+		; json_error_free-ydb1282 subtest checks that.
+	new s,n,i,err,before,grew
+	set s=2,s(1)="{""a"":""",s(2)=$$str("x",5000)_"""}"
+	kill ^s merge ^s=s
+	for n="ll","lg","gl","gg" do
+	. do wbdec1(n,.s,.err)
+	. set before=$zusedstor
+	. for i=1:1:10 do wbdec1(n,.s,.err)
+	. set grew=$zusedstor-before
+	. write $$name(n),": ",err,", and after 10 more, $ZUSEDSTOR "
+	. write $select('grew:"is the same",1:"grew by "_grew_" bytes"),!
+	quit
+
+wbdec1(n,s,err)	; One ZYDECODE for wbdecode, from and into the variables that n names, as in name(). It sets err to the error
+		; that ZYDECODE got, or to the length of the value that it stored.
+	new t,$etrap
+	set $etrap="set err=$$err,$ecode="""" quit"
+	kill ^t
+	if "ll"=n zydecode t(1)=s
+	if "lg"=n zydecode ^t(1)=s
+	if "gl"=n zydecode t(1)=^s
+	if "gg"=n zydecode ^t(1)=^s
+	set err="ZYDECODE stored a value of "_$length($select("g"=$extract(n,2):^t(1,"a"),1:t(1,"a")))_" bytes"
+	quit
+
+wbencode	; With white-box case 427 at a count of 1, every system_realloc() fails, for ZYENCODE of a local variable with:
+		; - a 10,000-byte value, as ZYENCODE grows the buffer of the JSON
+		; - a 10,000-byte subscript, as ZYENCODE grows the buffer of the JSON for it. Jansson writes it as the key of an
+		;   object, and leaves the key out when that fails, to go on with the rest of the JSON.
+		; - a 100-byte value, whose JSON fits, so that the only system_realloc() of ZYENCODE cuts the buffer to the length
+		;   of the JSON. ZYENCODE then keeps the longer buffer and stores the JSON.
+	new l,o,len,what
+	for what="10000-byte value","10000-byte subscript","100-byte value" do
+	. new $etrap
+	. set $etrap="write what,"": "",$$err,! set $ecode="""" quit"
+	. kill l,o
+	. set len=+what
+	. if what["value" set l(1)=$$str("v",len)
+	. else  set l($$str("k",len))=1
+	. zyencode o=l
+	. write what,": ZYENCODE stored a JSON string of ",$length(o(1))," bytes",!
+	quit
+
 round(x,label)	; ZYENCODE the variable named x, ZYDECODE the JSON into a local variable, and write whether that gives back x
 	new o,y,len,i
 	zyencode o=@x
@@ -182,8 +231,17 @@ tree(x,len,depth)	; Set two nodes in the variable named x, at the given depth, w
 	set @(x_"("_sub_""""_$$str("a",len)_""")")=1,@(x_"("_sub_""""_$$str("b",len)_""")")=2
 	quit
 
-err()	; $ZSTATUS from its error message on
-	quit $piece($zstatus,",",3,$length($zstatus,","))
+name(n)	; "from a local variable into a global variable" for n="lg", where the first letter of n is the source and the second the
+	; target, "l" for a local variable and "g" for a global variable
+	new from,into
+	set from=$select("l"=$extract(n):"local",1:"global"),into=$select("l"=$extract(n,2):"local",1:"global")
+	quit "from a "_from_" variable into a "_into_" variable"
+
+err()	; $ZSTATUS from its error message on, less the source file and line that a SYSCALL error names, which change with the code
+	new z
+	set z=$piece($zstatus,",",3,$length($zstatus,","))
+	quit:z'[" -- called from module " z
+	quit $piece(z," -- called from module ")_","_$piece($piece(z," at line ",2),",",2,$length(z,","))
 
 str(c,len)	; A string of len copies of the character c
 	quit $translate($justify("",len)," ",c)

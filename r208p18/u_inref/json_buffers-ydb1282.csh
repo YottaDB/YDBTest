@@ -11,9 +11,9 @@
 #								#
 #################################################################
 
-echo "#-----------------------------------------------------------------------------------------------#"
-echo '# [YDB#1282] ZYENCODE of JSON, subscripts, and values around the sizes where their buffers grow #'
-echo "#-----------------------------------------------------------------------------------------------#"
+echo "#------------------------------------------------------------------------------------------------------------#"
+echo '# [YDB#1282] ZYENCODE and ZYDECODE of JSON, subscripts, and values around the sizes where their buffers grow #'
+echo "#------------------------------------------------------------------------------------------------------------#"
 echo
 echo '# ZYENCODE and ydb_encode_s() write the JSON into one buffer that at least doubles when it is full, and read subscripts'
 echo '# and values into buffers that grow only when one is too short and stay for the next encode, in place of buffers as long'
@@ -22,8 +22,9 @@ echo '# its subscripts where they are, in place of copies in a pool of 31 buffer
 echo '#'
 echo '# Stages 1 and 3 to 7 run stage<N>^ydb1282buf, which encodes variables whose JSON, subscripts, or values are around the'
 echo '# sizes where a buffer has to grow, and checks that decoding the JSON gives back the variable, or that the JSON or the'
-echo '# error is the one expected. Stage 2 runs ydb1282dec, a C program that calls ydb_decode_s() with long subscripts, and'
-echo '# stage 8 encodes global variables whose parts map to regions with different key sizes and record sizes.'
+echo '# error is the one expected. Stage 2 runs ydb1282dec, a C program that calls ydb_decode_s() with long subscripts,'
+echo '# stage 8 encodes global variables whose parts map to regions with different key sizes and record sizes, and stage 9, in'
+echo '# Debug builds, makes system_realloc() fail with white-box case 427.'
 echo
 
 # The subtest runs in M mode, where $char(255) is a byte that is not valid UTF-8, as stage 6 needs. ZYENCODE and
@@ -159,6 +160,29 @@ if ($status) then
 	cat integ.out
 endif
 cd ..
+
+if ("dbg" == "$tst_image") then
+	echo
+	echo '# Stage 9 : with white-box case 427, system_realloc() fails:'
+	echo '#           - at a count of 2, every second call, for ZYDECODE of JSON in 2 chunks from and into local and global'
+	echo '#             variables, 11 times each, as it grows its buffer to twice the length of the JSON for the last chunk'
+	echo '#           - at a count of 1, every call, for ZYENCODE of a local variable with a 10,000-byte value and with a'
+	echo '#             10,000-byte subscript, as it grows the buffer of the JSON, and with a 100-byte value, as it cuts that'
+	echo '#             buffer to the length of the JSON'
+	echo '# Before the fix : white-box case 427 did not exist, so each ZYDECODE stored its value, and each ZYENCODE its JSON'
+	echo '# With the fix   : expect SYSCALL for realloc(), with ENO12, after ZYDECODEINCOMPL, with $ZUSEDSTOR the same after each'
+	echo '#                  10 more, and after ZYENCODEINCOMPL for each case but the last, which stores its JSON'
+	# $ZUSEDSTOR counts only the memory of the YottaDB memory manager, so gtmdbglvl must not select the system
+	# malloc(), as the test system can in ASAN builds.
+	source $gtm_tst/com/set_gtmdbglvl_to_use_yottadb_malloc_free.csh
+	setenv ydb_white_box_test_case_enable 1
+	setenv ydb_white_box_test_case_number 427
+	echo '# Command : env ydb_white_box_test_case_count=2 $ydb_dist/yottadb -run wbdecode^ydb1282buf'
+	env ydb_white_box_test_case_count=2 $ydb_dist/yottadb -run wbdecode^ydb1282buf
+	echo '# Command : env ydb_white_box_test_case_count=1 $ydb_dist/yottadb -run wbencode^ydb1282buf'
+	env ydb_white_box_test_case_count=1 $ydb_dist/yottadb -run wbencode^ydb1282buf
+	unsetenv ydb_white_box_test_case_enable ydb_white_box_test_case_number
+endif
 
 $gtm_tst/com/dbcheck.csh >& dbcheck.out
 if ($status) then

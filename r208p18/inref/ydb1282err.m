@@ -27,6 +27,20 @@ tree(t)	; The local variable that zyenc and ydb1282leak encode: a node whose val
 	set t($$str("a",200),$$str("b",300),"ok")=1,t($$str("a",200),$$str("b",300),$$str("c",150))=$char(255)
 	quit
 
+zydec(n)	; A call-in for ydb1282heap: ZYDECODE of JSON in 2 chunks, from a local variable if the first letter of n is "l", or
+		; from a global variable if it is "g", into one with subscripts that the second letter names in the same way. $ETRAP
+		; handles the error, counts it in ^errs, and puts the names of the errors in ^errs(1), for ydb1282heap to report.
+	new s,t,$etrap
+	set $etrap="set ^errs=$get(^errs)+1,^errs(1)=$$names($zstatus),$ecode="""" quit"
+	set s=2,s(1)="{""a"":""",s(2)=$$str("x",100)_"""}"
+	kill ^s,^t
+	merge:"g"=$extract(n) ^s=s
+	if "ll"=n zydecode t(1)=s
+	if "lg"=n zydecode ^t(1)=s
+	if "gl"=n zydecode t(1)=^s
+	if "gg"=n zydecode ^t(1)=^s
+	quit
+
 noreg	; ZYENCODE of ^g(4), whose walk, after its last node, looks for the next node in ^g(5:), which the global directory maps to
 	; a region whose database file does not exist, so a SimpleAPI call that ZYENCODE makes returns an error. Then ZYENCODE of
 	; ^g(4,1), which shows that the error left no tree behind for the next ZYENCODE. It writes only the names of the errors,

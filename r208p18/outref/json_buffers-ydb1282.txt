@@ -1,6 +1,6 @@
-#-----------------------------------------------------------------------------------------------#
-# [YDB#1282] ZYENCODE of JSON, subscripts, and values around the sizes where their buffers grow #
-#-----------------------------------------------------------------------------------------------#
+#------------------------------------------------------------------------------------------------------------#
+# [YDB#1282] ZYENCODE and ZYDECODE of JSON, subscripts, and values around the sizes where their buffers grow #
+#------------------------------------------------------------------------------------------------------------#
 
 # ZYENCODE and ydb_encode_s() write the JSON into one buffer that at least doubles when it is full, and read subscripts
 # and values into buffers that grow only when one is too short and stay for the next encode, in place of buffers as long
@@ -9,8 +9,9 @@
 #
 # Stages 1 and 3 to 7 run stage<N>^ydb1282buf, which encodes variables whose JSON, subscripts, or values are around the
 # sizes where a buffer has to grow, and checks that decoding the JSON gives back the variable, or that the JSON or the
-# error is the one expected. Stage 2 runs ydb1282dec, a C program that calls ydb_decode_s() with long subscripts, and
-# stage 8 encodes global variables whose parts map to regions with different key sizes and record sizes.
+# error is the one expected. Stage 2 runs ydb1282dec, a C program that calls ydb_decode_s() with long subscripts,
+# stage 8 encodes global variables whose parts map to regions with different key sizes and record sizes, and stage 9, in
+# Debug builds, makes system_realloc() fail with white-box case 427.
 
 # Stage 1 : ZYENCODE of local variables whose JSON is 4,095, 4,096, 4,097, and 1,000,000 bytes long. ZYENCODE writes the
 #           JSON, with a NUL after it, into a buffer that starts with 4,096 bytes, so the JSON of 4,095 bytes fits, that
@@ -190,3 +191,24 @@ global variable, no value of its own, nodes 0 and 1: ["a", "b"]
 # Command : env ydb_gbldir=span.gld $ydb_dist/yottadb -run span^ydb1282buf (in span)
 ^x, with a 300-byte subscript under ^x(2): 322-byte JSON string, ZYDECODE gives back the variable
 ^y, with a 1000-byte value at ^y(2): 1017-byte JSON string, ZYDECODE gives back the variable
+##SUSPEND_OUTPUT PRO
+
+# Stage 9 : with white-box case 427, system_realloc() fails:
+#           - at a count of 2, every second call, for ZYDECODE of JSON in 2 chunks from and into local and global
+#             variables, 11 times each, as it grows its buffer to twice the length of the JSON for the last chunk
+#           - at a count of 1, every call, for ZYENCODE of a local variable with a 10,000-byte value and with a
+#             10,000-byte subscript, as it grows the buffer of the JSON, and with a 100-byte value, as it cuts that
+#             buffer to the length of the JSON
+# Before the fix : white-box case 427 did not exist, so each ZYDECODE stored its value, and each ZYENCODE its JSON
+# With the fix   : expect SYSCALL for realloc(), with ENO12, after ZYDECODEINCOMPL, with $ZUSEDSTOR the same after each
+#                  10 more, and after ZYENCODEINCOMPL for each case but the last, which stores its JSON
+# Command : env ydb_white_box_test_case_count=2 $ydb_dist/yottadb -run wbdecode^ydb1282buf
+from a local variable into a local variable: %YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-SYSCALL, Error received from system call realloc(): Cannot allocate memory while allocating 10016 bytes,%SYSTEM-E-ENO12, Cannot allocate memory, and after 10 more, $ZUSEDSTOR is the same
+from a local variable into a global variable: %YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-SYSCALL, Error received from system call realloc(): Cannot allocate memory while allocating 10016 bytes,%SYSTEM-E-ENO12, Cannot allocate memory, and after 10 more, $ZUSEDSTOR is the same
+from a global variable into a local variable: %YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-SYSCALL, Error received from system call realloc(): Cannot allocate memory while allocating 10016 bytes,%SYSTEM-E-ENO12, Cannot allocate memory, and after 10 more, $ZUSEDSTOR is the same
+from a global variable into a global variable: %YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-SYSCALL, Error received from system call realloc(): Cannot allocate memory while allocating 10016 bytes,%SYSTEM-E-ENO12, Cannot allocate memory, and after 10 more, $ZUSEDSTOR is the same
+# Command : env ydb_white_box_test_case_count=1 $ydb_dist/yottadb -run wbencode^ydb1282buf
+10000-byte value: %YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-SYSCALL, Error received from system call realloc(): Cannot allocate memory while allocating 14103 bytes,%SYSTEM-E-ENO12, Cannot allocate memory
+10000-byte subscript: %YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-SYSCALL, Error received from system call realloc(): Cannot allocate memory while allocating 14098 bytes,%SYSTEM-E-ENO12, Cannot allocate memory
+100-byte value: ZYENCODE stored a JSON string of 109 bytes
+##ALLOW_OUTPUT PRO

@@ -26,7 +26,7 @@
 # updproc_trigfail_priorver-ydb1477	[nars]	Test the update process stops with UPDTRIGFAIL and applies nothing for trigger definitions from r2.06 or older that this release rejects
 # updproc_trigfail_suppl-ydb1477	[nars]	Test the update process of a supplementary instance stops with UPDTRIGFAIL and applies nothing for a trigger whose name it already uses
 # zyencode_ztimeout-ydb1483		[nars]	Test a $ZTIMEOUT or MUPIP INTRPT during ZYENCODE or ZYDECODE acts after the command, which runs once
-# json_buffers-ydb1282			[david]	Test ZYENCODE of JSON, subscripts, and values around the sizes where their buffers grow, and ydb_decode_s() with long subscripts
+# json_buffers-ydb1282			[david]	Test ZYENCODE and ZYDECODE of JSON, subscripts, and values around the sizes where their buffers grow, and ydb_decode_s() with long subscripts
 # json_error_free-ydb1282		[david]	Test ZYENCODE, ydb_encode_s(), and ZYDECODE free what they allocate after an error
 #----------------------------------------------------------------------------------------------------------------------------------
 
