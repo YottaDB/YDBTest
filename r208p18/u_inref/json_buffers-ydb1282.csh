@@ -11,22 +11,27 @@
 #								#
 #################################################################
 
-echo "#---------------------------------------------------------------------#"
-echo '# [YDB#1282] ZYENCODE of JSON around the sizes where its buffer grows #'
-echo "#---------------------------------------------------------------------#"
+echo "#-----------------------------------------------------------------------------------------------#"
+echo '# [YDB#1282] ZYENCODE of JSON, subscripts, and values around the sizes where their buffers grow #'
+echo "#-----------------------------------------------------------------------------------------------#"
 echo
-echo '# ZYENCODE and ydb_encode_s() write the JSON into one buffer that at least doubles when it is full. ZYDECODE and'
-echo '# ydb_decode_s() set each node with its subscripts where they are, in place of copies in a pool of 31 buffers as long as'
-echo '# the longest key.'
+echo '# ZYENCODE and ydb_encode_s() write the JSON into one buffer that at least doubles when it is full, and read subscripts'
+echo '# and values into buffers that grow only when one is too short and stay for the next encode, in place of buffers as long'
+echo '# as the longest key and the longest value for every object and array. ZYDECODE and ydb_decode_s() set each node with'
+echo '# its subscripts where they are, in place of copies in a pool of 31 buffers as long as the longest key.'
 echo '#'
-echo '# Stage 1 runs stage1^ydb1282buf, which encodes local variables whose JSON is around the sizes where the buffer has to'
-echo '# grow, and checks that decoding the JSON gives back the variable. Stage 2 runs ydb1282dec, a C program that calls'
-echo '# ydb_decode_s() with long subscripts.'
+echo '# Stages 1 and 3 to 7 run stage<N>^ydb1282buf, which encodes variables whose JSON, subscripts, or values are around the'
+echo '# sizes where a buffer has to grow, and checks that decoding the JSON gives back the variable, or that the JSON or the'
+echo '# error is the one expected. Stage 2 runs ydb1282dec, a C program that calls ydb_decode_s() with long subscripts, and'
+echo '# stage 8 encodes global variables whose parts map to regions with different key sizes and record sizes.'
 echo
 
-# A key size of 1,019 bytes, the largest, lets a global variable have long subscripts, and a block size of 4,096 bytes
-# holds keys that long.
-$gtm_tst/com/dbcreate.csh mumps 1 -key_size=1019 -block_size=4096 >& dbcreate.out
+# The subtest runs in M mode, where $char(255) is a byte that is not valid UTF-8, as stage 6 needs. ZYENCODE and
+# ZYDECODE run the same code in either mode. A key size of 1,019 bytes, the largest, lets a global variable have long
+# subscripts, and a block size of 4,096 bytes holds keys that long. A record size of 1 MiB, the largest, lets it have
+# the longest values. Stage 5 needs "" subscripts, with GT.M null collation.
+$switch_chset M >& switch_chset.out
+$gtm_tst/com/dbcreate.csh mumps 1 -key_size=1019 -record_size=1048576 -block_size=4096 -null_subscripts=TRUE -nostdnull >& dbcreate.out
 if ($status) then
 	echo "# dbcreate.csh failed. Output follows."
 	cat dbcreate.out
@@ -62,6 +67,98 @@ foreach args ("31 1100 {}" "2 1100" "1 40000" "1 1048577" "30 10")
 end
 echo '# Command : $ydb_dist/yottadb -run %XCMD '"'"'zwrite ^d'"'"
 $ydb_dist/yottadb -run %XCMD 'zwrite ^d'
+echo
+
+echo '# Stage 3 : ZYENCODE, in one process, of:'
+echo '#             - l(1), with subscripts of 3,000 and 7,000 bytes under it, longer than the 2,046 bytes that ZYENCODE keeps'
+echo '#               for the next encode'
+echo '#             - local variables, and global variables as deep as the key size allows, whose subscripts are 63 to 1,000'
+echo '#               bytes long, at depths of 1, 2, and 31, around the 64 bytes that the buffer of each subscript starts with'
+echo '#           and then, in a process of its own, of:'
+echo '#             - variables with subscripts of 100, 500, and 1,000 bytes at one level, for each of which the buffer grows'
+echo '#             - twice, a local variable with subscripts of 600, 700, and 1,300 bytes under l(1), for which doubling the'
+echo '#               buffer would pass 2,046 bytes, so that it gets 2,046 bytes and stays for the next encode'
+echo '# Before the fix : the same results as with the fix. This stage tests the new code, not a bug that the fix removes.'
+echo '# With the fix   : expect ZYDECODE of each JSON to give back the node or variable, and $ZSTATUS to stay empty'
+foreach part (1 2)
+	echo '# Command : $ydb_dist/yottadb -run %XCMD '"'"'do stage3^ydb1282buf('$part')'"'"
+	$ydb_dist/yottadb -run %XCMD 'do stage3^ydb1282buf('$part')'
+end
+echo
+
+echo '# Stage 4 : ZYENCODE of a local variable, and then in a process of its own of a global variable, with values of 1,023'
+echo '#           bytes to 1 MiB, around the 1,024 bytes that the buffer for values starts with, and each value comes after'
+echo '#           one half as long'
+echo '# Before the fix : the same results as with the fix. This stage tests the new code, not a bug that the fix removes.'
+echo '# With the fix   : expect ZYDECODE of each JSON to give back the variable, and $ZSTATUS to stay empty'
+foreach g (0 1)
+	echo '# Command : $ydb_dist/yottadb -run %XCMD '"'"'do stage4^ydb1282buf('$g')'"'"
+	$ydb_dist/yottadb -run %XCMD 'do stage4^ydb1282buf('$g')'
+end
+echo
+
+echo '# Stage 5 : ZYENCODE, with GT.M null collation, of local and global variables whose subscripts at one level are 0, 1,'
+echo '#           and a string of 10 to 1,000 bytes, without and then with a "" subscript, each in a process of its own.'
+echo '#           ZYENCODE reads the long subscript with ydb_subscript_next_s() when there is no "" subscript, and with'
+echo '#           ydb_subscript_previous_s() when there is one'
+echo '# Before the fix : the same results as with the fix. This stage tests the new code, not a bug that the fix removes.'
+echo '# With the fix   : expect the JSON that holds each subscript, in collation order, and $ZSTATUS to stay empty'
+foreach e (0 1)
+	echo '# Command : env ydb_lct_stdnull=0 $ydb_dist/yottadb -run %XCMD '"'"'do stage5^ydb1282buf('$e')'"'"
+	env ydb_lct_stdnull=0 $ydb_dist/yottadb -run %XCMD 'do stage5^ydb1282buf('$e')'
+end
+echo
+
+echo '# Stage 6 : ZYENCODE of a local variable with a value that is not valid UTF-8 under 10 levels of 200-byte subscripts,'
+echo '#           and then of the same variable without that value'
+echo '# Before the fix : the same results as with the fix. This stage tests the new code, not a bug that the fix removes.'
+echo '# With the fix   : expect JANSSONENCODEERROR, and then ZYDECODE of the JSON to give back the variable'
+echo '# Command : $ydb_dist/yottadb -run stage6^ydb1282buf'
+$ydb_dist/yottadb -run stage6^ydb1282buf
+echo
+
+echo '# Stage 7 : ZYENCODE of local and global variables whose own value, $char(0)_"[]", makes them an empty array, with and'
+echo '#           without nodes 0 and 1 under them, and then with nodes 0 and 1 and no value of their own'
+echo '# Before the fix : the same results as with the fix. This stage tests the new code, not a bug that the fix removes.'
+echo '# With the fix   : expect [] for the variables with no nodes under them, and ["a", "b"] for those with nodes 0 and 1,'
+echo '#                  with that value or without it'
+echo '# Command : $ydb_dist/yottadb -run stage7^ydb1282buf'
+$ydb_dist/yottadb -run stage7^ydb1282buf
+echo
+
+echo '# Stage 8 : ZYENCODE of ^x and ^y, with a global directory that maps ^x(2) and ^y(2) to a region with a key size of'
+echo '#           1,019 bytes and a record size of 4,080 bytes, and the rest of each to one with a key size of 64 bytes and a'
+echo '#           record size of 256 bytes, with a subscript of 300 bytes under ^x(2) and a value of 1,000 bytes at ^y(2)'
+echo '# Before the fix : INVSTRLEN after ZYENCODEINCOMPL for each, as the buffers of the subscripts were as long as the key'
+echo '#                  size, and the buffer for values as the record size, of the region of the root'
+echo '# With the fix   : expect ZYDECODE of each JSON to give back the variable'
+# The global directory of stage 8 maps ^x(2) and ^y(2) to BIG, which has a larger key size and record size than DEFAULT,
+# so ^x and ^y span DEFAULT and BIG, and GDE requires standard null collation in each region that a global variable
+# spans.
+mkdir span
+cd span
+env ydb_gbldir=span.gld $GDE >& gde.out << GDE_EOF
+change -segment DEFAULT -file_name=span.dat
+change -region DEFAULT -key_size=64 -record_size=256 -stdnullcoll
+add -segment BIG -file_name=big.dat
+add -region BIG -dynamic_segment=BIG -key_size=1019 -record_size=4080 -stdnullcoll
+add -name x(2) -region=BIG
+add -name y(2) -region=BIG
+exit
+GDE_EOF
+env ydb_gbldir=span.gld $MUPIP create >& create.out
+if ($status) then
+	echo "# GDE or MUPIP CREATE failed. Output follows."
+	cat gde.out create.out
+endif
+echo '# Command : env ydb_gbldir=span.gld $ydb_dist/yottadb -run span^ydb1282buf (in span)'
+env ydb_gbldir=span.gld $ydb_dist/yottadb -run span^ydb1282buf
+env ydb_gbldir=span.gld $MUPIP integ -region "*" >& integ.out
+if ($status) then
+	echo "# MUPIP INTEG failed. Output follows."
+	cat integ.out
+endif
+cd ..
 
 $gtm_tst/com/dbcheck.csh >& dbcheck.out
 if ($status) then

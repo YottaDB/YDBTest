@@ -1,14 +1,16 @@
-#---------------------------------------------------------------------#
-# [YDB#1282] ZYENCODE of JSON around the sizes where its buffer grows #
-#---------------------------------------------------------------------#
+#-----------------------------------------------------------------------------------------------#
+# [YDB#1282] ZYENCODE of JSON, subscripts, and values around the sizes where their buffers grow #
+#-----------------------------------------------------------------------------------------------#
 
-# ZYENCODE and ydb_encode_s() write the JSON into one buffer that at least doubles when it is full. ZYDECODE and
-# ydb_decode_s() set each node with its subscripts where they are, in place of copies in a pool of 31 buffers as long as
-# the longest key.
+# ZYENCODE and ydb_encode_s() write the JSON into one buffer that at least doubles when it is full, and read subscripts
+# and values into buffers that grow only when one is too short and stay for the next encode, in place of buffers as long
+# as the longest key and the longest value for every object and array. ZYDECODE and ydb_decode_s() set each node with
+# its subscripts where they are, in place of copies in a pool of 31 buffers as long as the longest key.
 #
-# Stage 1 runs stage1^ydb1282buf, which encodes local variables whose JSON is around the sizes where the buffer has to
-# grow, and checks that decoding the JSON gives back the variable. Stage 2 runs ydb1282dec, a C program that calls
-# ydb_decode_s() with long subscripts.
+# Stages 1 and 3 to 7 run stage<N>^ydb1282buf, which encodes variables whose JSON, subscripts, or values are around the
+# sizes where a buffer has to grow, and checks that decoding the JSON gives back the variable, or that the JSON or the
+# error is the one expected. Stage 2 runs ydb1282dec, a C program that calls ydb_decode_s() with long subscripts, and
+# stage 8 encodes global variables whose parts map to regions with different key sizes and record sizes.
 
 # Stage 1 : ZYENCODE of local variables whose JSON is 4,095, 4,096, 4,097, and 1,000,000 bytes long. ZYENCODE writes the
 #           JSON, with a NUL after it, into a buffer that starts with 4,096 bytes, so the JSON of 4,095 bytes fits, that
@@ -50,3 +52,141 @@ $ZSTATUS : 150375522,(SimpleAPI),%YDB-E-INVSTRLEN, Invalid string length 1048577
 ydb_decode_s() of {"k":1} into ^d with 30 subscripts, the last 10 bytes long, returned 0
 # Command : $ydb_dist/yottadb -run %XCMD 'zwrite ^d'
 ^d(1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,"xxxxxxxxxx","k")=1
+
+# Stage 3 : ZYENCODE, in one process, of:
+#             - l(1), with subscripts of 3,000 and 7,000 bytes under it, longer than the 2,046 bytes that ZYENCODE keeps
+#               for the next encode
+#             - local variables, and global variables as deep as the key size allows, whose subscripts are 63 to 1,000
+#               bytes long, at depths of 1, 2, and 31, around the 64 bytes that the buffer of each subscript starts with
+#           and then, in a process of its own, of:
+#             - variables with subscripts of 100, 500, and 1,000 bytes at one level, for each of which the buffer grows
+#             - twice, a local variable with subscripts of 600, 700, and 1,300 bytes under l(1), for which doubling the
+#               buffer would pass 2,046 bytes, so that it gets 2,046 bytes and stays for the next encode
+# Before the fix : the same results as with the fix. This stage tests the new code, not a bug that the fix removes.
+# With the fix   : expect ZYDECODE of each JSON to give back the node or variable, and $ZSTATUS to stay empty
+# Command : $ydb_dist/yottadb -run %XCMD 'do stage3^ydb1282buf(1)'
+l(1), subscripts of 3000 and 7000 bytes under it: 10014-byte JSON string, ZYDECODE gives back the node
+local variable, subscripts of 63 bytes at depth 1: 140-byte JSON string, ZYDECODE gives back the variable
+global variable, subscripts of 63 bytes at depth 1: 140-byte JSON string, ZYDECODE gives back the variable
+local variable, subscripts of 63 bytes at depth 2: 209-byte JSON string, ZYDECODE gives back the variable
+global variable, subscripts of 63 bytes at depth 2: 209-byte JSON string, ZYDECODE gives back the variable
+local variable, subscripts of 63 bytes at depth 31: 2210-byte JSON string, ZYDECODE gives back the variable
+local variable, subscripts of 64 bytes at depth 1: 142-byte JSON string, ZYDECODE gives back the variable
+global variable, subscripts of 64 bytes at depth 1: 142-byte JSON string, ZYDECODE gives back the variable
+local variable, subscripts of 64 bytes at depth 2: 212-byte JSON string, ZYDECODE gives back the variable
+global variable, subscripts of 64 bytes at depth 2: 212-byte JSON string, ZYDECODE gives back the variable
+local variable, subscripts of 64 bytes at depth 31: 2242-byte JSON string, ZYDECODE gives back the variable
+local variable, subscripts of 65 bytes at depth 1: 144-byte JSON string, ZYDECODE gives back the variable
+global variable, subscripts of 65 bytes at depth 1: 144-byte JSON string, ZYDECODE gives back the variable
+local variable, subscripts of 65 bytes at depth 2: 215-byte JSON string, ZYDECODE gives back the variable
+global variable, subscripts of 65 bytes at depth 2: 215-byte JSON string, ZYDECODE gives back the variable
+local variable, subscripts of 65 bytes at depth 31: 2274-byte JSON string, ZYDECODE gives back the variable
+local variable, subscripts of 127 bytes at depth 1: 268-byte JSON string, ZYDECODE gives back the variable
+global variable, subscripts of 127 bytes at depth 1: 268-byte JSON string, ZYDECODE gives back the variable
+local variable, subscripts of 127 bytes at depth 2: 401-byte JSON string, ZYDECODE gives back the variable
+global variable, subscripts of 127 bytes at depth 2: 401-byte JSON string, ZYDECODE gives back the variable
+local variable, subscripts of 127 bytes at depth 31: 4258-byte JSON string, ZYDECODE gives back the variable
+local variable, subscripts of 128 bytes at depth 1: 270-byte JSON string, ZYDECODE gives back the variable
+global variable, subscripts of 128 bytes at depth 1: 270-byte JSON string, ZYDECODE gives back the variable
+local variable, subscripts of 128 bytes at depth 2: 404-byte JSON string, ZYDECODE gives back the variable
+global variable, subscripts of 128 bytes at depth 2: 404-byte JSON string, ZYDECODE gives back the variable
+local variable, subscripts of 128 bytes at depth 31: 4290-byte JSON string, ZYDECODE gives back the variable
+local variable, subscripts of 1000 bytes at depth 1: 2014-byte JSON string, ZYDECODE gives back the variable
+global variable, subscripts of 1000 bytes at depth 1: 2014-byte JSON string, ZYDECODE gives back the variable
+local variable, subscripts of 1000 bytes at depth 2: 3020-byte JSON string, ZYDECODE gives back the variable
+local variable, subscripts of 1000 bytes at depth 31: 32194-byte JSON string, ZYDECODE gives back the variable
+$ZSTATUS is ""
+# Command : $ydb_dist/yottadb -run %XCMD 'do stage3^ydb1282buf(2)'
+local variable, subscripts of 100, 500, and 1000 bytes at one level: 1621-byte JSON string, ZYDECODE gives back the variable
+global variable, subscripts of 100, 500, and 1000 bytes at one level: 1621-byte JSON string, ZYDECODE gives back the variable
+local variable, subscripts of 600, 700, and 1300 bytes under l(1): 2628-byte JSON string, ZYDECODE gives back the variable
+the same local variable again: 2628-byte JSON string, ZYDECODE gives back the variable
+$ZSTATUS is ""
+
+# Stage 4 : ZYENCODE of a local variable, and then in a process of its own of a global variable, with values of 1,023
+#           bytes to 1 MiB, around the 1,024 bytes that the buffer for values starts with, and each value comes after
+#           one half as long
+# Before the fix : the same results as with the fix. This stage tests the new code, not a bug that the fix removes.
+# With the fix   : expect ZYDECODE of each JSON to give back the variable, and $ZSTATUS to stay empty
+# Command : $ydb_dist/yottadb -run %XCMD 'do stage4^ydb1282buf(0)'
+local variable, values of 1023 bytes: 1563-byte JSON string, ZYDECODE gives back the variable
+local variable, values of 1024 bytes: 1565-byte JSON string, ZYDECODE gives back the variable
+local variable, values of 1025 bytes: 1566-byte JSON string, ZYDECODE gives back the variable
+local variable, values of 100000 bytes: 150031-byte JSON string, ZYDECODE gives back the variable
+local variable, values of 1000000 bytes: 1500032-byte JSON string, ZYDECODE gives back the variable
+local variable, values of 1048576 bytes: 1572896-byte JSON string, ZYDECODE gives back the variable
+$ZSTATUS is ""
+# Command : $ydb_dist/yottadb -run %XCMD 'do stage4^ydb1282buf(1)'
+global variable, values of 1023 bytes: 1563-byte JSON string, ZYDECODE gives back the variable
+global variable, values of 1024 bytes: 1565-byte JSON string, ZYDECODE gives back the variable
+global variable, values of 1025 bytes: 1566-byte JSON string, ZYDECODE gives back the variable
+global variable, values of 100000 bytes: 150031-byte JSON string, ZYDECODE gives back the variable
+global variable, values of 1000000 bytes: 1500032-byte JSON string, ZYDECODE gives back the variable
+global variable, values of 1048576 bytes: 1572896-byte JSON string, ZYDECODE gives back the variable
+$ZSTATUS is ""
+
+# Stage 5 : ZYENCODE, with GT.M null collation, of local and global variables whose subscripts at one level are 0, 1,
+#           and a string of 10 to 1,000 bytes, without and then with a "" subscript, each in a process of its own.
+#           ZYENCODE reads the long subscript with ydb_subscript_next_s() when there is no "" subscript, and with
+#           ydb_subscript_previous_s() when there is one
+# Before the fix : the same results as with the fix. This stage tests the new code, not a bug that the fix removes.
+# With the fix   : expect the JSON that holds each subscript, in collation order, and $ZSTATUS to stay empty
+# Command : env ydb_lct_stdnull=0 $ydb_dist/yottadb -run %XCMD 'do stage5^ydb1282buf(0)'
+local variable, without "", a last subscript of 10 bytes: the expected JSON
+global variable, without "", a last subscript of 10 bytes: the expected JSON
+local variable, without "", a last subscript of 63 bytes: the expected JSON
+global variable, without "", a last subscript of 63 bytes: the expected JSON
+local variable, without "", a last subscript of 64 bytes: the expected JSON
+global variable, without "", a last subscript of 64 bytes: the expected JSON
+local variable, without "", a last subscript of 65 bytes: the expected JSON
+global variable, without "", a last subscript of 65 bytes: the expected JSON
+local variable, without "", a last subscript of 100 bytes: the expected JSON
+global variable, without "", a last subscript of 100 bytes: the expected JSON
+local variable, without "", a last subscript of 1000 bytes: the expected JSON
+global variable, without "", a last subscript of 1000 bytes: the expected JSON
+$ZSTATUS is ""
+# Command : env ydb_lct_stdnull=0 $ydb_dist/yottadb -run %XCMD 'do stage5^ydb1282buf(1)'
+local variable, with "", a last subscript of 10 bytes: the expected JSON
+global variable, with "", a last subscript of 10 bytes: the expected JSON
+local variable, with "", a last subscript of 63 bytes: the expected JSON
+global variable, with "", a last subscript of 63 bytes: the expected JSON
+local variable, with "", a last subscript of 64 bytes: the expected JSON
+global variable, with "", a last subscript of 64 bytes: the expected JSON
+local variable, with "", a last subscript of 65 bytes: the expected JSON
+global variable, with "", a last subscript of 65 bytes: the expected JSON
+local variable, with "", a last subscript of 100 bytes: the expected JSON
+global variable, with "", a last subscript of 100 bytes: the expected JSON
+local variable, with "", a last subscript of 1000 bytes: the expected JSON
+global variable, with "", a last subscript of 1000 bytes: the expected JSON
+$ZSTATUS is ""
+
+# Stage 6 : ZYENCODE of a local variable with a value that is not valid UTF-8 under 10 levels of 200-byte subscripts,
+#           and then of the same variable without that value
+# Before the fix : the same results as with the fix. This stage tests the new code, not a bug that the fix removes.
+# With the fix   : expect JANSSONENCODEERROR, and then ZYDECODE of the JSON to give back the variable
+# Command : $ydb_dist/yottadb -run stage6^ydb1282buf
+the first ZYENCODE got %YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-JANSSONENCODEERROR, JSON encoding error: variable = l : subscript = 2 : data = $C(255) - in ydb_encode_s() call
+the same local variable without that value: 2073-byte JSON string, ZYDECODE gives back the variable
+
+# Stage 7 : ZYENCODE of local and global variables whose own value, $char(0)_"[]", makes them an empty array, with and
+#           without nodes 0 and 1 under them, and then with nodes 0 and 1 and no value of their own
+# Before the fix : the same results as with the fix. This stage tests the new code, not a bug that the fix removes.
+# With the fix   : expect [] for the variables with no nodes under them, and ["a", "b"] for those with nodes 0 and 1,
+#                  with that value or without it
+# Command : $ydb_dist/yottadb -run stage7^ydb1282buf
+local variable, no nodes under it: []
+global variable, no nodes under it: []
+local variable, nodes 0 and 1: ["a", "b"]
+global variable, nodes 0 and 1: ["a", "b"]
+local variable, no value of its own, nodes 0 and 1: ["a", "b"]
+global variable, no value of its own, nodes 0 and 1: ["a", "b"]
+
+# Stage 8 : ZYENCODE of ^x and ^y, with a global directory that maps ^x(2) and ^y(2) to a region with a key size of
+#           1,019 bytes and a record size of 4,080 bytes, and the rest of each to one with a key size of 64 bytes and a
+#           record size of 256 bytes, with a subscript of 300 bytes under ^x(2) and a value of 1,000 bytes at ^y(2)
+# Before the fix : INVSTRLEN after ZYENCODEINCOMPL for each, as the buffers of the subscripts were as long as the key
+#                  size, and the buffer for values as the record size, of the region of the root
+# With the fix   : expect ZYDECODE of each JSON to give back the variable
+# Command : env ydb_gbldir=span.gld $ydb_dist/yottadb -run span^ydb1282buf (in span)
+^x, with a 300-byte subscript under ^x(2): 322-byte JSON string, ZYDECODE gives back the variable
+^y, with a 1000-byte value at ^y(2): 1017-byte JSON string, ZYDECODE gives back the variable
