@@ -155,7 +155,7 @@ span	; ZYENCODE of ^x, with a 300-byte subscript under ^x(2), and of ^y, with a 
 	quit
 
 wbdecode	; With white-box case 427 at a count of 2, every second system_realloc() fails, so each ZYDECODE of JSON in 2 chunks
-		; reads the first chunk into a new buffer, and then fails as it grows that buffer, to twice the length of the JSON,
+		; reads the first chunk into a new buffer, and then fails as it grows that buffer, to just the length of the JSON,
 		; for the last chunk, from a local and a global variable, into a local and a global variable with subscripts. Each
 		; case then runs 10 more times, and writes whether $ZUSEDSTOR stayed the same, which shows that the failed ZYDECODE
 		; left nothing allocated with gtm_malloc(), such as the copies of the subscripts of a local variable that it decodes
@@ -203,6 +203,28 @@ wbencode	; With white-box case 427 at a count of 1, every system_realloc() fails
 	. write what,": ZYENCODE stored a JSON string of ",$length(o(1))," bytes",!
 	quit
 
+stage10	; ZYDECODE of the same JSON string, held in 1, 2, 3, 7, and 10 chunks, from a local variable and from a global variable,
+	; into a local variable and into a global variable, both with the subscripts 1, 1.2345, and "x", compared with what a
+	; ZYDECODE from 1 chunk gives. ZYDECODE copies the subscripts of a local variable from its nodes, which hold an integer such
+	; as 1 in another form than a number such as 1.2345. Then ZYENCODE of the last local and global variable, whose arrays and
+	; objects are nested in others and followed by more at the same level, with a node that has a value and nodes under it.
+	new json,k,ref,s,t,n
+	set json=$$json()
+	set s=1,s(1)=json kill ref zydecode ref(1,1.2345,"x")=s
+	for k=1,2,3,7,10 do
+	. do chunks(json,k,.s) kill ^s merge ^s=s
+	. for n="ll","lg","gl","gg" do
+	. . kill t,^t
+	. . if "ll"=n zydecode t(1,1.2345,"x")=s
+	. . if "lg"=n zydecode ^t(1,1.2345,"x")=s
+	. . if "gl"=n zydecode t(1,1.2345,"x")=^s
+	. . if "gg"=n zydecode ^t(1,1.2345,"x")=^s
+	. . write k," chunk",$select(k>1:"s",1:""),", ",$$name(n),": "
+	. . write $select($$same("ref",$select("l"=$extract(n,2):"t",1:"^t")):"the same tree",1:"NOT the same tree"),!
+	kill t merge t=^t
+	do round("t","local variable from the JSON string"),round("^t","global variable from the JSON string")
+	quit
+
 round(x,label)	; ZYENCODE the variable named x, ZYDECODE the JSON into a local variable, and write whether that gives back x
 	new o,y,len,i
 	zyencode o=@x
@@ -230,6 +252,19 @@ tree(x,len,depth)	; Set two nodes in the variable named x, at the given depth, w
 	set sub="" for i=1:1:depth-1 set sub=sub_""""_$$str(i#10,len)_""","
 	set @(x_"("_sub_""""_$$str("a",len)_""")")=1,@(x_"("_sub_""""_$$str("b",len)_""")")=2
 	quit
+
+chunks(json,k,s)	; Split json into k chunks in s, all but the last of the same length
+	new size,i
+	kill s
+	set size=$length(json)+k-1\k,s=k
+	for i=1:1:k set s(i)=$extract(json,i-1*size+1,i*size)
+	quit
+
+json()	; A JSON string of about 2,000 bytes, with strings, numbers, objects in an array, arrays in an array, and a "" key
+	new j,i
+	set j="{""name"":"""_$$str("n",300)_""",""list"":["
+	for i=1:1:50 set j=j_$select(i>1:",",1:"")_"{""i"":"_i_",""s"":"""_$$str("s",20)_"""}"
+	quit j_"],""m"":[[1,2],[3,[4]]],""n"":-12.5,""v"":{"""":""value"",""w"":1}}"
 
 name(n)	; "from a local variable into a global variable" for n="lg", where the first letter of n is the source and the second the
 	; target, "l" for a local variable and "g" for a global variable

@@ -18,13 +18,15 @@ echo
 echo '# ZYENCODE and ydb_encode_s() write the JSON into one buffer that at least doubles when it is full, and read subscripts'
 echo '# and values into buffers that grow only when one is too short and stay for the next encode, in place of buffers as long'
 echo '# as the longest key and the longest value for every object and array. ZYDECODE and ydb_decode_s() set each node with'
-echo '# its subscripts where they are, in place of copies in a pool of 31 buffers as long as the longest key.'
+echo '# its subscripts where they are, in place of copies in a pool of 31 buffers as long as the longest key, and for the last'
+echo '# chunk of the JSON, ZYDECODE makes the buffer that it joins the chunks in only as long as the JSON, in place of twice'
+echo '# as long as the JSON.'
 echo '#'
-echo '# Stages 1 and 3 to 7 run stage<N>^ydb1282buf, which encodes variables whose JSON, subscripts, or values are around the'
-echo '# sizes where a buffer has to grow, and checks that decoding the JSON gives back the variable, or that the JSON or the'
-echo '# error is the one expected. Stage 2 runs ydb1282dec, a C program that calls ydb_decode_s() with long subscripts,'
-echo '# stage 8 encodes global variables whose parts map to regions with different key sizes and record sizes, and stage 9, in'
-echo '# Debug builds, makes system_realloc() fail with white-box case 427.'
+echo '# Stages 1, 3 to 7, and 10 run stage<N>^ydb1282buf, which encodes or decodes variables whose JSON, subscripts, or values'
+echo '# are around the sizes where a buffer has to grow, and checks that decoding the JSON gives back the variable, or that'
+echo '# the JSON or the error is the one expected. Stage 2 runs ydb1282dec, a C program that calls ydb_decode_s() with long'
+echo '# subscripts, stage 8 encodes global variables whose parts map to regions with different key sizes and record sizes, and'
+echo '# stage 9, in Debug builds, makes system_realloc() fail with white-box case 427.'
 echo
 
 # The subtest runs in M mode, where $char(255) is a byte that is not valid UTF-8, as stage 6 needs. ZYENCODE and
@@ -165,7 +167,7 @@ if ("dbg" == "$tst_image") then
 	echo
 	echo '# Stage 9 : with white-box case 427, system_realloc() fails:'
 	echo '#           - at a count of 2, every second call, for ZYDECODE of JSON in 2 chunks from and into local and global'
-	echo '#             variables, 11 times each, as it grows its buffer to twice the length of the JSON for the last chunk'
+	echo '#             variables, 11 times each, as it grows its buffer to just the length of the JSON for the last chunk'
 	echo '#           - at a count of 1, every call, for ZYENCODE of a local variable with a 10,000-byte value and with a'
 	echo '#             10,000-byte subscript, as it grows the buffer of the JSON, and with a 100-byte value, as it cuts that'
 	echo '#             buffer to the length of the JSON'
@@ -183,6 +185,15 @@ if ("dbg" == "$tst_image") then
 	env ydb_white_box_test_case_count=1 $ydb_dist/yottadb -run wbencode^ydb1282buf
 	unsetenv ydb_white_box_test_case_enable ydb_white_box_test_case_number
 endif
+
+echo
+echo '# Stage 10 : ZYDECODE of JSON in 1, 2, 3, 7, and 10 chunks, from and into local and global variables with subscripts,'
+echo '#            and then ZYENCODE of the last variables, whose arrays and objects are nested'
+echo '# Before the fix : the same results as with the fix. This stage tests the new code, not a bug that the fix removes.'
+echo '# With the fix   : expect each ZYDECODE to give the same tree as one from 1 chunk, and ZYDECODE of each JSON that'
+echo '#                  ZYENCODE writes to give back the variable that it encoded'
+echo '# Command : $ydb_dist/yottadb -run stage10^ydb1282buf'
+$ydb_dist/yottadb -run stage10^ydb1282buf
 
 $gtm_tst/com/dbcheck.csh >& dbcheck.out
 if ($status) then
