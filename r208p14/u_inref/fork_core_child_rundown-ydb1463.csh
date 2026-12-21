@@ -30,6 +30,8 @@ echo "# step 3 prints FAIL for REQRUNDOWN or REQRECOV."
 echo
 
 setenv gtm_test_use_V6_DBs 0
+# White box case 425 is in gtm_free() of the YottaDB memory manager, so gtmdbglvl must not select the system free()
+source $gtm_tst/com/set_gtmdbglvl_to_use_yottadb_malloc_free.csh
 setenv test_encryption ENCRYPT
 source $gtm_tst/com/set_encrypt_env.csh $tst_general_dir $tst_ver $tst_image $tst_src >>! $tst_general_dir/set_encrypt_env.log
 setenv acc_meth BG		# MM and encryption is not supported
