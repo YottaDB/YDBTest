@@ -3,6 +3,9 @@
 #								#
 #	Copyright 2013 Fidelity Information Services, Inc	#
 #								#
+# Copyright (c) 2026 YottaDB LLC and/or its subsidiaries.	#
+# All rights reserved.						#
+#								#
 #	This source code contains the intellectual property	#
 #	of its copyright holder(s), and is made available	#
 #	under a license.  If you do not know the terms of	#
@@ -114,6 +117,11 @@ while ($process_count < $num_of_processes)
 	$gtm_tst/com/wait_for_proc_to_die.csh $pid 210
 	@ process_count = $process_count + 1
 end
+
+# The test framework sets gtm_procstuckexec, so a process that waits long enough on a semaphore (60 seconds) or on crit
+# (32 seconds) invokes %YDBPROCSTUCKEXEC, whose backgrounded DSE would otherwise still have mumps.dat open after this
+# subtest ends (TEST-E-LSOF)
+$gtm_tst/com/wait_for_ydbprocstuckexec_jobbed_pids.csh
 
 # To avoid failures, extract the expected FORCEDHALT messages out of the log file.
 $gtm_tst/com/check_error_exist.csh mumps-wb.out FORCEDHALT
