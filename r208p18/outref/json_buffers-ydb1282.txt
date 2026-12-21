@@ -2,10 +2,13 @@
 # [YDB#1282] ZYENCODE of JSON around the sizes where its buffer grows #
 #---------------------------------------------------------------------#
 
-# ZYENCODE and ydb_encode_s() write the JSON into one buffer that at least doubles when it is full.
+# ZYENCODE and ydb_encode_s() write the JSON into one buffer that at least doubles when it is full. ZYDECODE and
+# ydb_decode_s() set each node with its subscripts where they are, in place of copies in a pool of 31 buffers as long as
+# the longest key.
 #
 # Stage 1 runs stage1^ydb1282buf, which encodes local variables whose JSON is around the sizes where the buffer has to
-# grow, and checks that decoding the JSON gives back the variable.
+# grow, and checks that decoding the JSON gives back the variable. Stage 2 runs ydb1282dec, a C program that calls
+# ydb_decode_s() with long subscripts.
 
 # Stage 1 : ZYENCODE of local variables whose JSON is 4,095, 4,096, 4,097, and 1,000,000 bytes long. ZYENCODE writes the
 #           JSON, with a NUL after it, into a buffer that starts with 4,096 bytes, so the JSON of 4,095 bytes fits, that
@@ -18,3 +21,32 @@ l(1), a value of 4086 bytes: 4095-byte JSON string, ZYDECODE gives back the vari
 l(1), a value of 4087 bytes: 4096-byte JSON string, ZYDECODE gives back the variable
 l(1), a value of 4088 bytes: 4097-byte JSON string, ZYDECODE gives back the variable
 l(1), a value of 999991 bytes: 1000000-byte JSON string, ZYDECODE gives back the variable
+
+# Stage 2 : ydb_decode_s() into ^d with subscripts that the caller passes, of {} with 31 subscripts, as the key "k" of
+#           {"k":1} would be a 32nd, and of {"k":1} with the others:
+#           - 31 subscripts, the last of 1,100 bytes, longer than the key size allows
+#           - 2 subscripts, the last of 1,100 bytes, longer than the key size allows
+#           - 1 subscript of 40,000 bytes, longer than the key size allows
+#           - 1 subscript of 1,048,577 bytes, longer than the longest string
+#           - 30 subscripts, the last of 10 bytes (a control)
+# Before the fix : with 31 subscripts and with 1 of 40,000 bytes, the copy of the last subscript ran past the end of the
+#                  pool of subscript buffers, and glibc aborted the process. With 2 subscripts, PARAMINVALID, and with 1
+#                  of 1,048,577 bytes, the process died with a SIG-11.
+# With the fix   : expect GVSUBOFLOW for each subscript too long for the key size, INVSTRLEN for the one longer than the
+#                  longest string, and the control to set its node
+# Command : ./ydb1282dec 31 1100 {}
+ydb_decode_s() of {} into ^d with 31 subscripts, the last 1100 bytes long, returned -150372986
+$ZSTATUS : 150372986,(SimpleAPI),%YDB-E-GVSUBOFLOW, The combined length of subscripts (1195) is greater than maximum (1052) for region: DEFAULT
+# Command : ./ydb1282dec 2 1100
+ydb_decode_s() of {"k":1} into ^d with 2 subscripts, the last 1100 bytes long, returned -150372986
+$ZSTATUS : 150372986,(SimpleAPI),%YDB-E-GVSUBOFLOW, The combined length of subscripts (1108) is greater than maximum (1052) for region: DEFAULT
+# Command : ./ydb1282dec 1 40000
+ydb_decode_s() of {"k":1} into ^d with 1 subscript, the last 40000 bytes long, returned -150372986
+$ZSTATUS : 150372986,(SimpleAPI),%YDB-E-GVSUBOFLOW, The combined length of subscripts (40005) is greater than maximum (1052) for region: DEFAULT
+# Command : ./ydb1282dec 1 1048577
+ydb_decode_s() of {"k":1} into ^d with 1 subscript, the last 1048577 bytes long, returned -150375522
+$ZSTATUS : 150375522,(SimpleAPI),%YDB-E-INVSTRLEN, Invalid string length 1048577: max 1048576
+# Command : ./ydb1282dec 30 10
+ydb_decode_s() of {"k":1} into ^d with 30 subscripts, the last 10 bytes long, returned 0
+# Command : $ydb_dist/yottadb -run %XCMD 'zwrite ^d'
+^d(1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,"xxxxxxxxxx","k")=1
