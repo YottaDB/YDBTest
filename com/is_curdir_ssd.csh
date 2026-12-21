@@ -1,7 +1,7 @@
 #!/usr/local/bin/tcsh -f
 #################################################################
 #								#
-# Copyright (c) 2018-2023 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2018-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -21,7 +21,7 @@
 
 set dir = "$1"
 if ("$dir" == "") then
-	dir = "."
+	set dir = "."
 endif
 
 set filesystem = `df $dir | tail -1 | $tst_awk '{print $1}'`

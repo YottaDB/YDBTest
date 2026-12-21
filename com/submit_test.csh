@@ -749,7 +749,7 @@ if ($?test_replic) then
 			echo "vercheck: $vercheck" >> $tst_general_dir/diff.log
 			$gtm_test_com_individual/clean_and_exit.csh
 			source $gtm_tst/com/create_resolution.csh
-			stat = 40
+			set stat = 40
 			goto failed
 		endif
 	endif
