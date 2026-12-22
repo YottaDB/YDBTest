@@ -1,0 +1,14 @@
+#---------------------------------------------------------------------------------------------------------------------#
+# [YDB#1492] Test the time to create subtrees, alias containers and nodes does not grow with their number             #
+# The routine creates 4 million nodes a(i,1), each of which needs a subtree, then 2 million alias containers, and     #
+# then 4 million nodes a(i) without subtrees, in groups of 100,000, and compares the time of the last groups with     #
+# that of the first groups.                                                                                           #
+# Before the fix : the last groups of subtrees and of alias containers take more than 2.5 times as long as the first  #
+#                  groups, and those of nodes less                                                                    #
+# With the fix   : the last groups of each take less than 2.5 times as long as the first groups                       #
+#---------------------------------------------------------------------------------------------------------------------#
+
+# Command : $gtm_dist/mumps -run ydb1492
+PASS: the last groups of 100,000 subtrees took less than 2.5 times as long as the first groups
+PASS: the last groups of 100,000 alias containers took less than 2.5 times as long as the first groups
+PASS: the last groups of 100,000 nodes took less than 2.5 times as long as the first groups
