@@ -1,8 +1,11 @@
 #!/usr/local/bin/tcsh -f
 #################################################################
 #								#
-# Copyright (c) 2006-2015 Fidelity National Information 	#
-# Services, Inc. and/or its subsidiaries. All rights reserved.	#
+# Copyright (c) 2026 YottaDB LLC and/or its subsidiaries.	#
+# All rights reserved.						#
+#								#
+# Portions Copyright (c) Fidelity National			#
+# Information Services, Inc. and/or its subsidiaries.		#
 #								#
 #	This source code contains the intellectual property	#
 #	of its copyright holder(s), and is made available	#
@@ -76,7 +79,9 @@ foreach rmt_ins ($rmt_ins_list)
 		# let's make use of sec_shell prepared by msr scripts in such cases.
 		set rmt_shell="$sec_shell"
 	endif
-	echo "$rmt_shell 'rm /tmp/$rm_portfile.txt'"					>>&! $rmportsfile
+	# Remove the reservation file only if this subtest still holds the reservation (see com/portno_rm_reservation.csh).
+	# The removal runs at the end of the subtest, and by then another subtest can have reserved the port again.
+	echo "$rmt_shell '$gtm_tst/com/portno_rm_reservation.csh $1 "'"'"$gtm_tst_out"'"'" "'"'"$test_subtest_name"'"'"'"	>>&! $rmportsfile
 	echo 'echo "`date` # portno : '$1' released @ '$rmt_shell' (from $HOST:r:r:r)"' >>&! $rmportsfile
 end
 #
