@@ -1,0 +1,84 @@
+#---------------------------------------------------------------------------------------------------------------------#
+# [YDB#1493] Test references to subscripted local variables with 1 to 5 subscripts                                    #
+# The compiler generates calls to functions for 1, 2 and 3 subscripts (e.g. op_getindx2()) in place of calls to the   #
+# functions for any number of subscripts (e.g. op_getindx()), and the lookup of a subscript in a small array uses     #
+# code that is different from the lookup in a large array.                                                            #
+#---------------------------------------------------------------------------------------------------------------------#
+
+# Stage 1 : Check that the compiler generates xf_getindx1, xf_getindx2 and xf_getindx3 for references with 1, 2 and 3
+# subscripts, xf_getindx for 4 subscripts, and the same for xf_putindx and xf_srchindx.
+# Before YDB#1493, the compiler generated xf_getindx, xf_putindx and xf_srchindx for every reference.
+# Command : $gtm_dist/mumps -run opcodes^ydb1493 ; $gtm_dist/mumps -machine -list=ydb1493a.lis ydb1493a.m
+PASS : the listing has the expected calls
+
+# Stage 2 : SET, $GET, $DATA and $INCREMENT with 1 to 5 subscripts of various types
+# Command : $gtm_dist/mumps -run values^ydb1493
+PASS : literal integer subscripts
+PASS : subscripts in variables, set through indirection
+PASS : literal string subscripts
+PASS : string subscripts in variables
+PASS : string subscripts computed at run time
+PASS : numeric and numeric-looking subscripts
+PASS : integer subscripts in a tree with numbers that are not stored as integers
+PASS : $GET of nodes that do not exist
+PASS : $DATA of nodes that exist
+PASS : $DATA of nodes that do not exist
+PASS : $INCREMENT
+
+# Stage 3 : LVUNDEF and LVNULLSUBS errors, VIEW "NOUNDEF" and the 3 null subscript modes with 1 to 5 subscripts
+# Command : $gtm_dist/mumps -run errors^ydb1493
+PASS : LVUNDEF for x(9)
+PASS : LVUNDEF for x(1,9)
+PASS : LVUNDEF for x(1,2,9)
+PASS : LVUNDEF for x(1,2,3,9)
+PASS : LVUNDEF for x(1,2,3,4,9)
+PASS : LVUNDEF for x(9,9,9)
+PASS : LVUNDEF for y(1)
+PASS : LVUNDEF for y(1,2)
+PASS : LVUNDEF for y(1,2,3)
+PASS : LVUNDEF for x("s","t","u")
+PASS : NOUNDEF
+PASS : LVNULLSUBS mode : $DATA(x(""))
+PASS : LVNULLSUBS mode : LVUNDEF for x("")
+PASS : LVNULLSUBS mode : SET x("")
+PASS : LVNULLSUBS mode : $DATA(x(1,""))
+PASS : LVNULLSUBS mode : LVUNDEF for x(1,"")
+PASS : LVNULLSUBS mode : SET x(1,"")
+PASS : LVNULLSUBS mode : $DATA(x(1,2,""))
+PASS : LVNULLSUBS mode : LVUNDEF for x(1,2,"")
+PASS : LVNULLSUBS mode : SET x(1,2,"")
+PASS : LVNULLSUBS mode : $DATA(x(1,2,3,""))
+PASS : LVNULLSUBS mode : LVUNDEF for x(1,2,3,"")
+PASS : LVNULLSUBS mode : SET x(1,2,3,"")
+PASS : LVNULLSUBS mode : values
+PASS : NOLVNULLSUBS mode : $DATA(x(""))
+PASS : NOLVNULLSUBS mode : SET x("")
+PASS : NOLVNULLSUBS mode : $DATA(x(1,""))
+PASS : NOLVNULLSUBS mode : SET x(1,"")
+PASS : NOLVNULLSUBS mode : $DATA(x(1,2,""))
+PASS : NOLVNULLSUBS mode : SET x(1,2,"")
+PASS : NOLVNULLSUBS mode : $DATA(x(1,2,3,""))
+PASS : NOLVNULLSUBS mode : SET x(1,2,3,"")
+PASS : NEVERLVNULLSUBS mode : $DATA(x(""))
+PASS : NEVERLVNULLSUBS mode : x("")
+PASS : NEVERLVNULLSUBS mode : SET x("")
+PASS : NEVERLVNULLSUBS mode : $DATA(x(1,""))
+PASS : NEVERLVNULLSUBS mode : x(1,"")
+PASS : NEVERLVNULLSUBS mode : SET x(1,"")
+PASS : NEVERLVNULLSUBS mode : $DATA(x(1,2,""))
+PASS : NEVERLVNULLSUBS mode : x(1,2,"")
+PASS : NEVERLVNULLSUBS mode : SET x(1,2,"")
+PASS : NEVERLVNULLSUBS mode : $DATA(x(1,2,3,""))
+PASS : NEVERLVNULLSUBS mode : x(1,2,3,"")
+PASS : NEVERLVNULLSUBS mode : SET x(1,2,3,"")
+
+# Stage 4 : TRESTART, TCOMMIT and alias containers with 1 to 3 subscripts
+# Command : $gtm_dist/mumps -run tpalias^ydb1493
+PASS : TRESTART restores nodes with 1 to 3 subscripts
+PASS : TCOMMIT keeps nodes with 1 to 3 subscripts
+PASS : alias containers with 1 to 3 subscripts
+PASS : SET of a node that is an alias container
+
+# Stage 5 : Random SET, KILL, ZKILL, $GET and $DATA with 1 to 3 subscripts, checked against a second array
+# Command : $gtm_dist/mumps -run random^ydb1493
+PASS : 60,000 random operations in 3 passes with 3, 6 and 17 distinct subscripts at a level

@@ -20,6 +20,7 @@
 # ztimeout_vector_gcol-ydb1498		[nars]	Test $ZTIMEOUT with a vector works when a SET or an expiry garbage collects the string pool
 # termread_eio_hangup-ydb1499		[nars]	Test a READ from a terminal handles a read() that fails with EIO as a hangup, not as an ENO5 error
 # rundown_intrpt_recov-ydb1500		[nars]	Test a MUPIP JOURNAL RECOVER or ROLLBACK that follows an interrupted one leaves no integrity errors
+# lvn_1to3_subscripts-ydb1493		[nars]	Test references to subscripted local variables with 1 to 5 subscripts
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208p19 test starts..."
@@ -33,6 +34,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic zyencode_event_after_er
 setenv subtest_list_non_replic	"$subtest_list_non_replic ztimeout_vector_gcol-ydb1498"
 setenv subtest_list_non_replic	"$subtest_list_non_replic termread_eio_hangup-ydb1499"
 setenv subtest_list_non_replic	"$subtest_list_non_replic rundown_intrpt_recov-ydb1500"
+setenv subtest_list_non_replic	"$subtest_list_non_replic lvn_1to3_subscripts-ydb1493"
 setenv subtest_list_replic	""
 
 if ($?test_replic == 1) then
