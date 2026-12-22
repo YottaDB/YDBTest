@@ -1,0 +1,76 @@
+#----------------------------------------------------------------------------------------------------------------#
+# [YDB#1488] ZYENCODE and ZYDECODE issue an error of a database operation with all of the arguments of the error #
+#----------------------------------------------------------------------------------------------------------------#
+
+# ZYENCODE and ZYDECODE issue an error that ydb_encode_s() or ydb_decode_s() returns after ZYENCODEINCOMPL or
+# ZYDECODEINCOMPL, with arguments that they find in the text of $ZSTATUS. They issued DBFILERR, REC2BIG, NULSUBSC and
+# DBPRIVERR, which had no case of their own, without arguments and without the errors after them, and GVSUBOFLOW
+# without lengths and a region, and with "Global variable: " twice in the GVIS after the GVSUBOFLOW. Each stage
+# compares the errors after ZYENCODEINCOMPL or ZYDECODEINCOMPL with those of a SET of the same node.
+
+# Stage 1 : ZYENCODE of ^g(4), which looks in ^g(5:) for the node after the last node of ^g(4), and ZYDECODE of
+#           {"5": 1} into ^g, with ^g(5:) mapped to a region whose database file does not exist
+# Before the fix : expect DBFILERR with no file name and without the ENO2 after the DBFILERR
+# With the fix   : expect the DBFILERR and ENO2 of a SET of ^g(5)
+# Command : env ydb_gbldir=noreg.gld $ydb_dist/yottadb -run dbfilerr^ydb1488
+SET      : "%YDB-E-DBFILERR, Error with database file ##TEST_PATH##/noreg.dat,%SYSTEM-E-ENO2, No such file or directory"
+ZY*CODE  : "%YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-DBFILERR, Error with database file ##TEST_PATH##/noreg.dat,%SYSTEM-E-ENO2, No such file or directory"
+PASS : zyencode o=^g(4) issued the errors of set ^g(5)=1... after %YDB-W-ZYENCODEINCOMPL
+SET      : "%YDB-E-DBFILERR, Error with database file ##TEST_PATH##/noreg.dat,%SYSTEM-E-ENO2, No such file or directory"
+ZY*CODE  : "%YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-DBFILERR, Error with database file ##TEST_PATH##/noreg.dat,%SYSTEM-E-ENO2, No such file or directory"
+PASS : zydecode ^g=j issued the errors of set ^g(5)=1... after %YDB-W-ZYDECODEINCOMPL
+
+# Stage 2 : ZYDECODE into ^y of a key under "2" whose node is too long for the key size of SMALL
+# Before the fix : expect GVSUBOFLOW with lengths of 0 and no region, and "Global variable: " twice in the GVIS after
+#                  the GVSUBOFLOW
+# With the fix   : expect the GVSUBOFLOW and GVIS of a SET of the node
+# Command : $ydb_dist/yottadb -run gvsuboflow^ydb1488
+SET      : "%YDB-E-GVSUBOFLOW, The combined length of subscripts (90) is greater than maximum (64) for region: SMALL,%YDB-I-GVIS, "_$C(9,9)_"Global variable: ^y(2,""ssssssssssssssssssssssssssssssssssssssss"",""ssssssssssssssssssssssssssssssssssssssss"")"
+ZY*CODE  : "%YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-GVSUBOFLOW, The combined length of subscripts (90) is greater than maximum (64) for region: SMALL,%YDB-I-GVIS, "_$C(9,9)_"Global variable: ^y(2,""ssssssssssssssssssssssssssssssssssssssss"",""ssssssssssssssssssssssssssssssssssssssss"")"
+PASS : zydecode ^y=j issued the errors of set ^y(2,"s... after %YDB-W-ZYDECODEINCOMPL
+
+# Stage 3 : ZYDECODE into ^y of a value under "2" that is too long for the record size of SMALL
+# Before the fix : expect REC2BIG with no sizes and no region, and without the GVIS after the REC2BIG
+# With the fix   : expect the REC2BIG and GVIS of a SET of the node
+# Command : $ydb_dist/yottadb -run rec2big^ydb1488
+SET      : "%YDB-E-REC2BIG, Record size (300) is greater than maximum (256) for region: SMALL,%YDB-I-GVIS, "_$C(9,9)_"Global variable: ^y(2,""a"")"
+ZY*CODE  : "%YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-REC2BIG, Record size (300) is greater than maximum (256) for region: SMALL,%YDB-I-GVIS, "_$C(9,9)_"Global variable: ^y(2,""a"")"
+PASS : zydecode ^y=j issued the errors of set ^y(2,"a... after %YDB-W-ZYDECODEINCOMPL
+
+# Stage 4 : ZYDECODE into ^w of a key of 1,018 bytes, which is too long for the key size of DEFAULT, so that the GVIS of
+#           the GVSUBOFLOW makes the $ZSTATUS of the ydb_decode_s() call longer than the 1,183 bytes that ZYDECODE read
+# Before the fix : expect the errors of stage 2, with the GVIS cut short
+# With the fix   : expect the GVSUBOFLOW and GVIS of a SET of the node, with all of the global variable
+# Command : $ydb_dist/yottadb -run longkey^ydb1488
+The errors of the SET are 1167 bytes long, and end with "kkkk"")"
+PASS : zydecode ^w=j issued the errors of set ^w("kkk... after %YDB-W-ZYDECODEINCOMPL
+
+# Stage 5 : ZYDECODE into ^y of a node under "2" with a null subscript, which SMALL does not allow
+# Before the fix : expect NULSUBSC with no operation and no file name, and without the GVIS after the NULSUBSC
+# With the fix   : expect the NULSUBSC and GVIS of a SET of the node
+# Command : $ydb_dist/yottadb -run nulsubsc^ydb1488
+SET      : "%YDB-E-NULSUBSC, Access or update failed because Null subscripts are not allowed for database file: ##TEST_PATH##/small.dat,%YDB-I-GVIS, "_$C(9,9)_"Global variable: ^y(2,"""",""b"")"
+ZY*CODE  : "%YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-NULSUBSC, Access or update failed because Null subscripts are not allowed for database file: ##TEST_PATH##/small.dat,%YDB-I-GVIS, "_$C(9,9)_"Global variable: ^y(2,"""",""b"")"
+PASS : zydecode ^y=j issued the errors of set ^y(2,""... after %YDB-W-ZYDECODEINCOMPL
+
+# Stage 6 : ZYDECODE into ^r, which maps to the read-only database of RDONLY
+# Before the fix : expect DBPRIVERR with no file name
+# With the fix   : expect the DBPRIVERR of a SET of the node
+# Command : $ydb_dist/yottadb -run dbpriverr^ydb1488
+SET      : "%YDB-E-DBPRIVERR, No privilege for attempted update operation for file: ##TEST_PATH##/rdonly.dat"
+ZY*CODE  : "%YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-DBPRIVERR, No privilege for attempted update operation for file: ##TEST_PATH##/rdonly.dat"
+PASS : zydecode ^r=j issued the errors of set ^r(1)=1... after %YDB-W-ZYDECODEINCOMPL
+##SUSPEND_OUTPUT PRO
+
+# Stage 7 : ZYDECODE into ^y of a node under "2", with white box test case 44 (WBTEST_FAIL_ON_SHMGET) making the
+#           second database shmget() of a process fail. ZYDECODE opens DEFAULT for ^y, and then SMALL for
+#           ^y(2,"a"), whose shmget() fails. The SET and the ZYDECODE each run in a process of their own, as the
+#           count of the white box test case is per process. Statistics databases are turned off, as opening one
+#           also calls shmget(). White box test cases need a Debug build.
+# Before the fix : expect DBFILERR with no file name, and without the TEXT and the ENO22 after the DBFILERR
+# With the fix   : expect the DBFILERR, TEXT and ENO22 of a SET of ^y(1) and then ^y(2,"a")
+# Command : $ydb_dist/yottadb -run settext^ydb1488, and then $ydb_dist/yottadb -run dbfilerrtext^ydb1488
+SET      : "%YDB-E-DBFILERR, Error with database file ##TEST_PATH##/small.dat,%YDB-I-TEXT, Error with database shmget,%SYSTEM-E-ENO22, Invalid argument"
+ZY*CODE  : "%YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-DBFILERR, Error with database file ##TEST_PATH##/small.dat,%YDB-I-TEXT, Error with database shmget,%SYSTEM-E-ENO22, Invalid argument"
+PASS : zydecode ^y=j issued the errors of set ^y(1)=0... after %YDB-W-ZYDECODEINCOMPL
+##ALLOW_OUTPUT PRO

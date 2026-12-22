@@ -31,6 +31,7 @@
 # jansson_dlerror-ydb1282		[david]	Test the text of JANSSONDLERROR is the dlerror() message, or its first 1,023 characters if it is longer
 # zyencode_spanreg-ydb1469		[nars]	Test ZYENCODE and ZYDECODE use the correct region for each chunk of the JSON string in a global that spans regions
 # zyencode_leak-ydb1482			[nars]	Test ZYENCODE does not leak memory when an error stops it
+# zyencode_error_args-ydb1488		[nars]	Test ZYENCODE and ZYDECODE issue DBFILERR, GVSUBOFLOW, REC2BIG, NULSUBSC and DBPRIVERR with the arguments of a SET
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208p18 test starts..."
@@ -55,6 +56,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic json_error_free-ydb1282
 setenv subtest_list_non_replic	"$subtest_list_non_replic jansson_dlerror-ydb1282"
 setenv subtest_list_non_replic	"$subtest_list_non_replic zyencode_spanreg-ydb1469"
 setenv subtest_list_non_replic	"$subtest_list_non_replic zyencode_leak-ydb1482"
+setenv subtest_list_non_replic	"$subtest_list_non_replic zyencode_error_args-ydb1488"
 setenv subtest_list_replic	""
 
 if ($?test_replic == 1) then

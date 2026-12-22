@@ -29,10 +29,10 @@ During 1000 more call-ins that run ZYENCODE of the same tree, Jansson made alloc
 # Stage 2 : ZYENCODE of ^g(4), which gets an error when it looks in ^g(5:) for the node after its last one, and then
 #           ZYENCODE of ^g(4,1) in the same process
 # Before the fix : the same results as with the fix, as no assert checked that the first ZYENCODE left no tree
-# With the fix   : expect DBFILERR after ZYENCODEINCOMPL, and then the JSON of ^g(4,1), for which a Debug build
+# With the fix   : expect DBFILERR and ENO2 after ZYENCODEINCOMPL, and then the JSON of ^g(4,1), for which a Debug build
 #                  asserts that the first ZYENCODE left no tree
 # Command : env ydb_gbldir=noreg.gld $ydb_dist/yottadb -run noreg^ydb1282err
-ZYENCODE of ^g(4) got %YDB-W-ZYENCODEINCOMPL, %YDB-E-DBFILERR
+ZYENCODE of ^g(4) got %YDB-W-ZYENCODEINCOMPL, %YDB-E-DBFILERR, %SYSTEM-E-ENO2
 ZYENCODE of ^g(4,1) stored {"": 1}
 
 # Stage 3 : ZYDECODE into a(1,"two"), 1,000 times from each of these sources, which make it fail as it reads the JSON:

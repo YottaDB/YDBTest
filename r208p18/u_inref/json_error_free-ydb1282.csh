@@ -71,7 +71,7 @@ echo
 echo '# Stage 2 : ZYENCODE of ^g(4), which gets an error when it looks in ^g(5:) for the node after its last one, and then'
 echo '#           ZYENCODE of ^g(4,1) in the same process'
 echo '# Before the fix : the same results as with the fix, as no assert checked that the first ZYENCODE left no tree'
-echo '# With the fix   : expect DBFILERR after ZYENCODEINCOMPL, and then the JSON of ^g(4,1), for which a Debug build'
+echo '# With the fix   : expect DBFILERR and ENO2 after ZYENCODEINCOMPL, and then the JSON of ^g(4,1), for which a Debug build'
 echo '#                  asserts that the first ZYENCODE left no tree'
 echo '# Command : env ydb_gbldir=noreg.gld $ydb_dist/yottadb -run noreg^ydb1282err'
 env ydb_gbldir=noreg.gld $ydb_dist/yottadb -run noreg^ydb1282err

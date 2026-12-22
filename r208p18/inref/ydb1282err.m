@@ -44,8 +44,7 @@ zydec(n)	; A call-in for ydb1282heap: ZYDECODE of JSON in 2 chunks, from a local
 noreg	; ZYENCODE of ^g(4), whose walk, after its last node, looks for the next node in ^g(5:), which the global directory maps to
 	; a region whose database file does not exist, so a SimpleAPI call that ZYENCODE makes returns an error. Then ZYENCODE of
 	; ^g(4,1), which shows that the error left no tree behind for the next ZYENCODE. It writes only the names of the errors,
-	; as the arguments of DBFILERR, such as the path of the database file, change from run to run, and ZYENCODE issues
-	; DBFILERR again after ZYENCODEINCOMPL without them.
+	; as the arguments of DBFILERR, such as the path of the database file, change from run to run.
 	new o
 	set ^g(4,1)=1,^g(4,2)=2
 	do
