@@ -1,0 +1,35 @@
+#---------------------------------------------------------------------------------------------#
+# [YDB#1489] ZYDECODE into a global variable stores a node that the region of the node allows #
+#---------------------------------------------------------------------------------------------#
+
+# ZYDECODE into a global variable checked the length of each JSON key against the key size, and of each JSON string
+# value against the record size, of the region that the root of the global variable maps to, and issued PARAMINVALID
+# for a key or value over them, though the global directory can map the node to a region that allows the key or value.
+# ZYDECODE now checks keys and values against the largest key size and string length, as ydb_decode_s() does, and the
+# SET of each node checks the node against the region of the node.
+
+# Stage 1 : ZYDECODE into ^y of {"1": 1, "2": {<key of 300 bytes>: 2}}, and of {"1": 1, "2": {"a": <value of 1,000
+#           bytes>}}, with ^y in DEFAULT (key size 64, record size 256) and ^y(2) in BIG (key size 1019, record size 4080)
+# Before the fix : expect PARAMINVALID for the key and for the value, which are over the limits of DEFAULT
+# With the fix   : expect ZYDECODE to store each node
+# Command : $ydb_dist/yottadb -run fits^ydb1489
+PASS : ZYDECODE stored ^y(1)=1 and ^y(2,<300 bytes>)=2
+PASS : ZYDECODE stored ^y(1)=1 and ^y(2,"a")=<1,000 bytes>
+
+# Stage 2 : ZYDECODE into ^y of a key under "2" that is too long for BIG, of a value under "2" that is too long for BIG,
+#           and of a value under "1" that is too long for DEFAULT
+# Before the fix : expect PARAMINVALID for each
+# With the fix   : expect the GVSUBOFLOW or REC2BIG, and the GVIS, that a SET of the node gets
+# Command : $ydb_dist/yottadb -run toobig^ydb1489
+The errors of the SET are 1165 bytes long, and start with "%YDB-E-GVSUBOFLOW, The combined length of subscripts (1026) is greater than maximum (1019) for regio"
+PASS : ZYDECODE issued the errors of set ^y(2,"k... after ZYDECODEINCOMPL
+SET      : "%YDB-E-REC2BIG, Record size (5000) is greater than maximum (4080) for region: BIG,%YDB-I-GVIS, "_$C(9,9)_"Global variable: ^y(2,""a"")"
+PASS : ZYDECODE issued the errors of set ^y(2,"a... after ZYDECODEINCOMPL
+SET      : "%YDB-E-REC2BIG, Record size (300) is greater than maximum (256) for region: DEFAULT,%YDB-I-GVIS, "_$C(9,9)_"Global variable: ^y(1)"
+PASS : ZYDECODE issued the errors of set ^y(1)=w... after ZYDECODEINCOMPL
+
+# Stage 3 : ZYENCODE of ^y with the nodes of stage 1, KILL of ^y, ZYDECODE of the JSON into ^y, and ZYENCODE of ^y again
+# Before the fix : expect PARAMINVALID from the ZYDECODE, so the JSON that ZYENCODE wrote could not be stored back
+# With the fix   : expect ZYDECODE to store the nodes, and the second ZYENCODE to write the same JSON
+# Command : $ydb_dist/yottadb -run roundtrip^ydb1489
+PASS : ZYDECODE stored the nodes that ZYENCODE read

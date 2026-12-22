@@ -32,6 +32,7 @@
 # zyencode_spanreg-ydb1469		[nars]	Test ZYENCODE and ZYDECODE use the correct region for each chunk of the JSON string in a global that spans regions
 # zyencode_leak-ydb1482			[nars]	Test ZYENCODE does not leak memory when an error stops it
 # zyencode_error_args-ydb1488		[nars]	Test ZYENCODE and ZYDECODE issue DBFILERR, GVSUBOFLOW, REC2BIG, NULSUBSC and DBPRIVERR with the arguments of a SET
+# zydecode_region_limits-ydb1489	[nars]	Test ZYDECODE into a global variable stores a node that the region of the node allows
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208p18 test starts..."
@@ -57,6 +58,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic jansson_dlerror-ydb1282
 setenv subtest_list_non_replic	"$subtest_list_non_replic zyencode_spanreg-ydb1469"
 setenv subtest_list_non_replic	"$subtest_list_non_replic zyencode_leak-ydb1482"
 setenv subtest_list_non_replic	"$subtest_list_non_replic zyencode_error_args-ydb1488"
+setenv subtest_list_non_replic	"$subtest_list_non_replic zydecode_region_limits-ydb1489"
 setenv subtest_list_replic	""
 
 if ($?test_replic == 1) then

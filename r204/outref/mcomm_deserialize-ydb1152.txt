@@ -227,11 +227,11 @@ ZSTATUS=T0b+106^ydb1152,%YDB-E-LVUNDEF, Undefined local variable: src(2)
 ### Test 1: Test canonical numbers encoded as strings in JSON
 # Run [T1^ydb1152] routine
 
-### Test 1a: Canonical numbers encoded as strings in JSON, and are longer than the record_size, produce a PARAMINVALID error when decoded
+### Test 1a: Canonical numbers encoded as strings in JSON, and are longer than the record_size, produce a REC2BIG error when decoded
 # Run [set json(1)="[""1234567890123456""]",json=1]
-# Expect a PARAMINVALID to be generated
+# Expect a REC2BIG to be generated
 # Run [zydecode ^marray=json]
-ZSTATUS=T1+7^ydb1152,%YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-PARAMINVALID, Size for string value is > max string size in JSON input parameter specified in ydb_decode_s() call
+ZSTATUS=T1+7^ydb1152,%YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-REC2BIG, Record size (17) is greater than maximum (15) for region: DEFAULT,%YDB-I-GVIS, 		Global variable: ^marray(0)
 
 ### Test 1b: Integers with more than 16 digits keep all their digits in ZYDECODE
 # Run [set json(1)="[12345678901234567]"]
@@ -450,7 +450,7 @@ ZSTATUS=T3+166^ydb1152,%YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE
 # Run [zyencode y=x]
 # Run [zyencode ^z=y]
 # Expect '%YDB-W-ZYDECODEINCOMPL' to be emitted with $ZSTATUS=%YDB-E-GVSUBOFLOW
-ZSTATUS=T3+174^ydb1152,%YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-PARAMINVALID, buf_addr is too small for at least 1 key in JSON input parameter specified in ydb_decode_s() call
+ZSTATUS=T3+174^ydb1152,%YDB-W-ZYDECODEINCOMPL, Error encountered during ZYDECODE; operation may be incomplete,%YDB-E-GVSUBOFLOW, The combined length of subscripts (262) is greater than maximum (256) for region: DEFAULT,%YDB-I-GVIS, 		Global variable: ^z("                                                                                                                                                                                                                                                                1")
 # Run [set x($justify(1,65),$justify(1,64),$justify(1,64),$justify(1,64))=1]
 # Run [zyencode y=x]
 # Run [zyencode ^z=y]

@@ -204,11 +204,11 @@ T0b ;
 	quit
 
 T1 ;
-	write "### Test 1a: Canonical numbers encoded as strings in JSON, and are longer than the record_size, produce a PARAMINVALID error when decoded",!
+	write "### Test 1a: Canonical numbers encoded as strings in JSON, and are longer than the record_size, produce a REC2BIG error when decoded",!
 	set $etrap="set $ecode="""" do incrtrap^incrtrap"	; Needed to transfer control to next M line after error (instead of stopping execution)
 	write "# Run [set json(1)=""[""""1234567890123456""""]"",json=1]",!
 	set json(1)="[""1234567890123456""]",json=1
-	write "# Expect a PARAMINVALID to be generated",!
+	write "# Expect a REC2BIG to be generated",!
 	write "# Run [zydecode ^marray=json]",!
 	zydecode ^marray=json
 	write !
