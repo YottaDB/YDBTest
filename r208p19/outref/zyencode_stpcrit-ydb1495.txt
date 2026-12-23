@@ -1,0 +1,31 @@
+#-------------------------------------------------------------------------------------------------------#
+# [YDB#1495] Test ZYENCODE into a local variable leaves no node pointing to freed memory after an error #
+#-------------------------------------------------------------------------------------------------------#
+
+# ZYENCODE into a local variable x stores the JSON in chunks of up to 1 MiB, in the nodes x(1), x(2), and so on. It set
+# each node to point to its chunk in the JSON buffer, and then copied the chunk to the string pool. So when the copy got
+# an error, such as STPCRIT, the node was left pointing to the JSON buffer, which the error handling then freed. Code
+# that read the node after the error, such as an error trap, read freed memory. By then that memory could hold other
+# data, or no longer be mapped, in which case the read ended the process with a SIG-11.
+#
+# Each stage runs, with $ZSTRPLLIM at its minimum, a ZYENCODE that gets STPCRIT as it copies the first chunk of a JSON
+# of 1,058,893 bytes, and checks in the error trap that x is undefined.
+
+# Create a database, and set ^s(1) to ^s(5000) to 200 spaces
+
+# Stage 1 : ZYENCODE x=^s, from a global variable
+# Before the fix : a FAIL line, as x(1) was defined and pointed to freed memory
+# With the fix   : expect STPCRIT, and a PASS line
+# Command : $ydb_dist/yottadb -run gbl^ydb1495
+%YDB-E-STPCRIT, String pool space critical
+PASS: x is undefined
+
+# Stage 2 : ZYENCODE x=s, from a local variable copy of ^s
+# Before the fix : a FAIL line, as x(1) was defined and pointed to freed memory
+# With the fix   : expect STPCRIT, and a PASS line
+# Command : $ydb_dist/yottadb -run lcl^ydb1495
+%YDB-E-STPCRIT, String pool space critical
+PASS: x is undefined
+
+# Check the database
+PASS: dbcheck.csh found no errors
