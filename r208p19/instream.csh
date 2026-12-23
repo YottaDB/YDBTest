@@ -16,6 +16,7 @@
 #----------------------------------------------------------------------------------------------------------------------------------
 # lvtree_many_subtrees-ydb1492		[nars]	Test creating local variable subtrees does not get slower as the number of subtrees grows
 # zyencode_stpcrit-ydb1495		[david]	Test ZYENCODE into a local variable leaves no node pointing to freed memory after an error
+# zyencode_event_after_error-ydb1496	[david]	Test ZYENCODE or ZYDECODE that fails with an event pending issues its error, then acts on the event
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208p19 test starts..."
@@ -25,6 +26,7 @@ setenv subtest_list_common	""
 setenv subtest_list_non_replic	""
 setenv subtest_list_non_replic	"$subtest_list_non_replic lvtree_many_subtrees-ydb1492"
 setenv subtest_list_non_replic	"$subtest_list_non_replic zyencode_stpcrit-ydb1495"
+setenv subtest_list_non_replic	"$subtest_list_non_replic zyencode_event_after_error-ydb1496"
 setenv subtest_list_replic	""
 
 if ($?test_replic == 1) then

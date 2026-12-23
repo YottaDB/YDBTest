@@ -1,0 +1,75 @@
+#----------------------------------------------------------------------------------------------------------------#
+# [YDB#1496] Test ZYENCODE or ZYDECODE that fails with an event pending issues its error, then acts on the event #
+#----------------------------------------------------------------------------------------------------------------#
+
+# When ZYENCODE or ZYDECODE failed in the encode or decode while a $ZTIMEOUT, MUPIP INTRPT, or SIGWINCH was pending, it
+# acted on the event before it issued the error. That restarted the command, which ran again from its start after the
+# $ZTIMEOUT vector, $ZINTERRUPT, or the SIGWINCH handler, and the error of the first run was never issued. A ZYDECODE
+# then set the nodes from the first run again, and an error that is issued only once, such as STPCRIT, was lost, so the
+# second run got the fatal STPOFLOW.
+#
+# Each stage makes the event pending as the command starts, with a $ZTIMEOUT of 0, a MUPIP INTRPT that a ZSYSTEM runs on
+# the same line, or a SIGWINCH that $ZSIGPROC() sends on the same line, and checks that the error goes to the error
+# trap, and that the event is acted on after it.
+
+# Create a database, and set the sources of the stages
+
+# Stage 1 : each of the 8 forms of ZYENCODE and ZYDECODE, with a global or local source and destination, failing in the
+#           encode or decode with a $ZTIMEOUT pending
+# Before the fix : the $ZTIMEOUT vector, then the error, from the second run of the command
+# With the fix   : expect the error, then the $ZTIMEOUT vector
+# Command : $ydb_dist/yottadb -run ztimeout^ydb1496
+zyencode ^e=^s: ZYENCODEINCOMPL, $ZTIMEOUT vector
+zyencode x=^s: ZYENCODEINCOMPL, $ZTIMEOUT vector
+zyencode ^e=s: ZYENCODEINCOMPL, $ZTIMEOUT vector
+zyencode x=s: ZYENCODEINCOMPL, $ZTIMEOUT vector
+zydecode ^d=^j: ZYDECODEINCOMPL, $ZTIMEOUT vector
+zydecode x=^j: ZYDECODEINCOMPL, $ZTIMEOUT vector
+zydecode ^d=j: ZYDECODEINCOMPL, $ZTIMEOUT vector
+zydecode x=j: ZYDECODEINCOMPL, $ZTIMEOUT vector
+
+# Stage 2 : the same 8 forms, with a MUPIP INTRPT pending
+# Before the fix : $ZINTERRUPT, then the error, from the second run of the command
+# With the fix   : expect the error, then $ZINTERRUPT
+# Command : $ydb_dist/yottadb -run intrpt^ydb1496
+zyencode ^e=^s: ZYENCODEINCOMPL, $ZINTERRUPT
+zyencode x=^s: ZYENCODEINCOMPL, $ZINTERRUPT
+zyencode ^e=s: ZYENCODEINCOMPL, $ZINTERRUPT
+zyencode x=s: ZYENCODEINCOMPL, $ZINTERRUPT
+zydecode ^d=^j: ZYDECODEINCOMPL, $ZINTERRUPT
+zydecode x=^j: ZYDECODEINCOMPL, $ZINTERRUPT
+zydecode ^d=j: ZYDECODEINCOMPL, $ZINTERRUPT
+zydecode x=j: ZYDECODEINCOMPL, $ZINTERRUPT
+
+# Stage 3 : ZYDECODE ^d=j, which fails at its last node, whose key is too long for ^d, with a $ZTIMEOUT vector that sets
+#           ^d(1) to "vector"
+# Before the fix : the vector ran first, and the second run set ^d(1) back to 1
+# With the fix   : expect ZYDECODEINCOMPL and GVSUBOFLOW, then the vector, and ^d(1) still "vector" after the command
+# Command : $ydb_dist/yottadb -run nodes^ydb1496
+$ETRAP: %YDB-W-ZYDECODEINCOMPL %YDB-E-GVSUBOFLOW, ^d(1)=1
+$ZTIMEOUT vector: ^d(1)=1, now vector
+After the command: ^d(1)=vector
+
+# Stage 4 : ZYENCODE x=^b, which fails with STPCRIT in the encode, with a $ZTIMEOUT pending
+# Before the fix : the vector ran, and then the second run got STPOFLOW
+# With the fix   : expect ZYENCODEINCOMPL and STPCRIT, then the vector
+# Command : $ydb_dist/yottadb -run stpcrit^ydb1496
+$ETRAP: %YDB-W-ZYENCODEINCOMPL, Error encountered during ZYENCODE; operation may be incomplete,%YDB-E-STPCRIT, String pool space critical
+$ZTIMEOUT vector ran
+After the command
+
+# Stage 5 : the same 8 forms, with a SIGWINCH pending, and a SIGWINCH device parameter with code to run
+# Before the fix : the SIGWINCH handler, then the error, from the second run of the command
+# With the fix   : expect the error, then the SIGWINCH handler
+# Command : expect zyencode_event_after_error-ydb1496.exp, which runs $ydb_dist/yottadb -run sigwinch^ydb1496 on a pty
+zyencode ^e=^s: ZYENCODEINCOMPL, SIGWINCH handler
+zyencode x=^s: ZYENCODEINCOMPL, SIGWINCH handler
+zyencode ^e=s: ZYENCODEINCOMPL, SIGWINCH handler
+zyencode x=s: ZYENCODEINCOMPL, SIGWINCH handler
+zydecode ^d=^j: ZYDECODEINCOMPL, SIGWINCH handler
+zydecode x=^j: ZYDECODEINCOMPL, SIGWINCH handler
+zydecode ^d=j: ZYDECODEINCOMPL, SIGWINCH handler
+zydecode x=j: ZYDECODEINCOMPL, SIGWINCH handler
+
+# Check the database
+PASS: dbcheck.csh found no errors

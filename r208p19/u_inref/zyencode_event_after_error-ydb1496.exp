@@ -1,0 +1,21 @@
+#################################################################
+#								#
+# Copyright (c) 2026 YottaDB LLC and/or its subsidiaries.	#
+# All rights reserved.						#
+#								#
+#	This source code contains the intellectual property	#
+#	of its copyright holder(s), and is made available	#
+#	under a license.  If you do not know the terms of	#
+#	the license, please stop and do not read further.	#
+#								#
+#################################################################
+# Run sigwinch^ydb1496 on a pty, as the SIGWINCH device parameter needs a terminal as the principal device.
+# See the subtest script for the test flow.
+set timeout 60
+spawn $env(ydb_dist)/yottadb -run sigwinch^ydb1496
+expect {
+	timeout { puts "TEST-E-FAIL : the process did not end in 60 seconds" }
+	eof {}
+}
+catch {close}
+catch {wait}

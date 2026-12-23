@@ -48,12 +48,19 @@ encztim	; Stage 4: ZYENCODE x=s(1,...,10) of 5001 nodes fails with JANSSONENCODE
 run(cmd,n,err)	; Run cmd n times, each time in a frame whose $ETRAP counts the error, then check the errors and $ZUSEDSTOR
 	new i,s0,errs,other,last,grow
 	set (errs,other)=0,last=""
+	do sortbuf
 	for i=1:1:n do once(cmd) set:1=i s0=$zusedstor
 	set grow=$zusedstor-s0
 	if (errs=n)&(0=other) write "PASS: all ",n," runs failed with ",err,!
 	else  write "FAIL: ",errs," of ",n," runs failed with ",err,", ",other," failed with another error, the last was: ",last,!
 	if grow<(n-1) write "PASS: $ZUSEDSTOR grew by less than 1 byte per failure after the first",!
 	else  write "FAIL: $ZUSEDSTOR grew by ",grow," bytes over ",n-1," failures",!
+	quit
+sortbuf	; The first garbage collection of the string pool that sorts 64 or more strings allocates a buffer that the process
+	; keeps. Run one now, with 100 strings in the pool, as with a $ZTIMEOUT pending, the first can come after the first run.
+	new i,t
+	for i=1:1:100 set t(i)=$justify(i,10)
+	view "STP_GCOL"
 	quit
 once(cmd)	; $ETRAP code ends with a QUIT from the XECUTE frame, so execution goes on after the XECUTE after an error too
 	new $etrap,trapped
