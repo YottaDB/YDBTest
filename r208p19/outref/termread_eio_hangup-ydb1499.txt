@@ -1,0 +1,40 @@
+#--------------------------------------------------------------------------------------------------------------#
+# [YDB#1499] Test a READ from a terminal handles a read() that fails with EIO as a hangup, not as an ENO5 error #
+#--------------------------------------------------------------------------------------------------------------#
+
+# When a terminal hangs up, read() of the terminal returns 0, but while the kernel is still hanging up the terminal,
+# read() can instead fail with EIO. READ *x, READ x and Direct Mode input handled a read() that returns 0 as a dropped
+# connection, but issued EIO as a %SYSTEM-E-ENO5 error.
+#
+# White-box case 428 (WBTEST_TERM_READ_EIO) makes every read of the terminal fail with EIO. Each stage runs one form
+# of READ in a terminal with that white-box case, types "a" and Return, and checks that the process ends, with no
+# ENO5 error. A READ x that finds a dropped connection issues an IOEOF error, and Direct Mode input does too, so those
+# stages also check for IOEOF. A READ *x that finds a dropped connection issues no error.
+#
+# Before the fix : ENO5, and the process loops issuing ENO5, as Direct Mode, after the error, reads the terminal again
+# With the fix   : the process ends, with no ENO5
+
+# Stage 1 : READ *x (label rdone of ydb1499.m)
+# Command : expect termread_eio_hangup-ydb1499.exp rdone   (runs $gtm_dist/mumps -run rdone^ydb1499)
+PASS : the process ended
+PASS : no ENO5 error
+PASS : no IOEOF error, as for a dropped connection
+
+# Stage 2 : READ x (label readfl of ydb1499.m)
+# Command : expect termread_eio_hangup-ydb1499.exp readfl   (runs $gtm_dist/mumps -run readfl^ydb1499)
+PASS : the process ended
+PASS : no ENO5 error
+PASS : IOEOF error, as for a dropped connection
+
+# Stage 3 : READ x:5 (label readflt of ydb1499.m)
+# Command : expect termread_eio_hangup-ydb1499.exp readflt   (runs $gtm_dist/mumps -run readflt^ydb1499)
+PASS : the process ended
+PASS : no ENO5 error
+PASS : IOEOF error, as for a dropped connection
+
+# Stage 4 : Direct Mode input
+# Command : expect termread_eio_hangup-ydb1499.exp direct   (runs $gtm_dist/mumps -direct)
+PASS : the process ended
+PASS : no ENO5 error
+PASS : IOEOF error, as for a dropped connection
+

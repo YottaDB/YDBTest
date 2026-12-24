@@ -1,0 +1,50 @@
+#################################################################
+#								#
+# Copyright (c) 2026 YottaDB LLC and/or its subsidiaries.	#
+# All rights reserved.						#
+#								#
+#	This source code contains the intellectual property	#
+#	of its copyright holder(s), and is made available	#
+#	under a license.  If you do not know the terms of	#
+#	the license, please stop and do not read further.	#
+#								#
+#################################################################
+# Run sigwinch^ydb1496 on a pty, as the SIGWINCH device parameter needs a terminal as the principal device.
+# usage: expect termread_eio_hangup-ydb1499.exp <label of ydb1499.m, or "direct" for Direct Mode>
+# Runs the label (or Direct Mode) in a pty, types "a" and Return, and prints what the process printed, then
+# "EXIT <status>" when the process ends. A process still running after 60 seconds, or that prints more than 2000
+# bytes (it loops issuing errors), is killed and reported with TEST-E-FAIL.
+set stty_init "rows 50 cols 132"	;# terminal size of spawned processes, independent of the terminal the test runs from
+set timeout 60
+set label [lindex $argv 0]
+if {"direct" == $label} {
+	spawn -noecho $env(gtm_dist)/mumps -direct
+} else {
+	spawn -noecho $env(gtm_dist)/mumps -run $label^ydb1499
+}
+set pid [exp_pid]
+send -- "a\r"
+set out ""
+expect {
+	-re ".+" {
+		append out $expect_out(buffer)
+		if {2000 < [string length $out]} {
+			exec kill -9 $pid
+			puts $out
+			puts "TEST-E-FAIL : the process printed more than 2000 bytes (it loops), so it was killed"
+			exit
+		}
+		exp_continue
+	}
+	timeout {
+		exec kill -9 $pid
+		puts $out
+		puts "TEST-E-FAIL : the process did not end in 60 seconds, so it was killed"
+		exit
+	}
+	eof {
+		puts $out
+		catch wait result
+		puts "EXIT [lindex $result 3]"
+	}
+}
