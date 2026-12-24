@@ -4,7 +4,7 @@
 # Copyright (c) 2015 Fidelity National Information 		#
 # Services, Inc. and/or its subsidiaries. All rights reserved.	#
 #                                                               #
-# Copyright (c) 2017-2022 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2017-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -24,6 +24,7 @@ echo "Case 1."
 
 expect > case1.expect.outx <<eof
 set timeout 120
+set stty_init "rows 50 cols 132"
 spawn /usr/local/bin/tcsh -f
 source \$::env(gtm_tst)/com/expectinit.exp
 send -- "$GTM\r"
@@ -45,9 +46,9 @@ echo "Case 2."
 
 cat > case2.m <<eof
 case2
- write "hello"
- write 1/0
- quit
+	write "hello"
+	write 1/0
+	quit
 eof
 
 ($gtm_dist/mumps -run case2 > case2.mumps.out) >&! case2.mumps.err
@@ -55,6 +56,7 @@ $gtm_dist/mumps -run case2 >&! case2.mumps.out+err
 
 expect > case2.expect.outx <<eof
 set timeout 120
+set stty_init "rows 50 cols 132"
 spawn /usr/local/bin/tcsh -f
 source \$::env(gtm_tst)/com/expectinit.exp
 send -- "$gtm_dist/mumps -run case2\r"
@@ -88,16 +90,17 @@ echo "Case 3."
 
 cat > case3.m <<eof
 case3
- set \$etrap="write ""world"",!"
- write "hello"
- set x=1/0
- quit
+	set \$etrap="write ""world"",!"
+	write "hello"
+	set x=1/0
+	quit
 eof
 
 ($gtm_dist/mumps -run case3 > case3.mumps.out) >&! case3.mumps.err
 $gtm_dist/mumps -run case3 >&! case3.mumps.out+err
 expect > case3.expect.outx <<eof
 set timeout 120
+set stty_init "rows 50 cols 132"
 spawn /usr/local/bin/tcsh -f
 source \$::env(gtm_tst)/com/expectinit.exp
 send -- "$gtm_dist/mumps -run case3\r"
@@ -139,10 +142,10 @@ echo "Case 5."
 
 cat > case5.m <<eof
 case5
- write "hello"
- zsystem "touch cba"
- write " world"
- quit
+	write "hello"
+	zsystem "touch cba"
+	write " world"
+	quit
 eof
 
 $gtm_dist/mumps -run case5 >&! case5.mumps.out+err
@@ -157,6 +160,7 @@ echo "Case 6."
 
 expect > case6.expect.outx <<eof
 set timeout 120
+set stty_init "rows 50 cols 132"
 spawn /usr/local/bin/tcsh -f
 source \$::env(gtm_tst)/com/expectinit.exp
 send -- "$GTM\r"
@@ -174,9 +178,9 @@ echo
 
 cat > case6.m <<eof
 case6
- write "hello"
- set x=1/0
- quit
+	write "hello"
+	set x=1/0
+	quit
 eof
 
 $gtm_dist/mumps -run case6 >&! case6.mumps.out+err <<eof
@@ -197,6 +201,7 @@ echo "Case 7."
 
 expect > case7.expect.outx <<eof
 set timeout 120
+set stty_init "rows 50 cols 132"
 spawn /usr/local/bin/tcsh -f
 source \$::env(gtm_tst)/com/expectinit.exp
 send -- "$gtm_dist/mumps -run case7^gtm8239\r"
@@ -233,6 +238,7 @@ echo "Case 10."
 
 expect > case10.expect.outx <<eof
 set timeout 120
+set stty_init "rows 50 cols 132"
 spawn /usr/local/bin/tcsh -f
 source \$::env(gtm_tst)/com/expectinit.exp
 send -- "$gtm_dist/mumps -run case10^gtm8239\r"
@@ -274,6 +280,7 @@ setenv gtm_linktmpdir .
 
 expect > case13.expect.outx <<eof
 set timeout 120
+set stty_init "rows 50 cols 132"
 spawn /usr/local/bin/tcsh -f
 source \$::env(gtm_tst)/com/expectinit.exp
 send -- "stty cols 240 rows 54\r"
@@ -294,6 +301,7 @@ echo "Case 14."
 
 expect > case14.expect.outx <<eof
 set timeout 120
+set stty_init "rows 50 cols 132"
 spawn /usr/local/bin/tcsh -f
 source \$::env(gtm_tst)/com/expectinit.exp
 send -- "$gtm_dist/mumps -run case14^gtm8239\r"
@@ -331,6 +339,7 @@ echo "Case 17."
 
 expect > case17.expect.outx <<eof
 set timeout 120
+set stty_init "rows 50 cols 132"
 spawn /usr/local/bin/tcsh -f
 source \$::env(gtm_tst)/com/expectinit.exp
 send -- "$gtm_dist/mumps -run case17^gtm8239\r"

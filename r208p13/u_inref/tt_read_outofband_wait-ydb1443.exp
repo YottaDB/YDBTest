@@ -14,6 +14,7 @@
 # causes an out-of-band event while white-box case 416 holds the READ just before its wait for input. The spawned
 # session is kept quiet (log_user 0); only the stage descriptions and the PASS/FAIL lines below are written.
 
+set stty_init "rows 50 cols 132"	;# terminal size of spawned processes, independent of the terminal the test runs from
 set timeout 60
 log_user 0
 

@@ -1,6 +1,6 @@
 #################################################################
 #								#
-# Copyright (c) 2018-2020 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2018-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -12,6 +12,7 @@
 #
 # The timeout is set to 120 seconds because we've had some test failures on ARM machines
 # due to the test timing out after 60 seconds.
+set stty_init "rows 50 cols 132"	;# terminal size of spawned processes, independent of the terminal the test runs from
 set timeout 120
 set promptList {LKE DSE MUPIP}
 spawn /usr/local/bin/tcsh -f

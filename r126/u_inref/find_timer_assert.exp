@@ -14,6 +14,7 @@
 # The timeout for the expect is set to 300 to ensure that the expect won't timeout
 # after 10 seconds. This was added in February 2021 after this script timed out on
 # an armv7l machine while waiting for the second Ctrl-C.
+set stty_init "rows 50 cols 132"	;# terminal size of spawned processes, independent of the terminal the test runs from
 set timeout 300
 spawn /usr/local/bin/tcsh -f
 source $::env(gtm_tst)/com/expectinit.exp

@@ -4,6 +4,9 @@
 # Copyright (c) 2012-2016 Fidelity National Information		#
 # Services, Inc. and/or its subsidiaries. All rights reserved.	#
 #								#
+# Copyright (c) 2026 YottaDB LLC and/or its subsidiaries.	#
+# All rights reserved.						#
+#								#
 #	This source code contains the intellectual property	#
 #	of its copyright holder(s), and is made available	#
 #	under a license.  If you do not know the terms of	#
@@ -11,6 +14,7 @@
 #								#
 #################################################################
 
+set stty_init "rows 50 cols 132"	;# terminal size of spawned processes, independent of the terminal the test runs from
 set timeout 10
 match_max 100000
 spawn env PS1=rx0% /bin/sh

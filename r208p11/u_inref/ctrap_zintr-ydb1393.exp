@@ -9,6 +9,7 @@
 #	the license, please stop and do not read further.	#
 #								#
 #################################################################
+set stty_init "rows 50 cols 132"	;# terminal size of spawned processes, independent of the terminal the test runs from
 set timeout 30
 # -noecho since the spawn line would otherwise be the one line of session output in the reference file
 spawn -noecho /usr/local/bin/tcsh -f

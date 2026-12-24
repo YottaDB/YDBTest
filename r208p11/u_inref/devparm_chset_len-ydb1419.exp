@@ -10,6 +10,7 @@
 #								#
 #################################################################
 # Runs term^ydb1419chset with a terminal as the principal device. The routine writes its results to term.txt.
+set stty_init "rows 50 cols 132"	;# terminal size of spawned processes, independent of the terminal the test runs from
 set timeout 60
 spawn -noecho /usr/local/bin/tcsh -f
 log_user 1

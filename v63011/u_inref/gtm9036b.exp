@@ -1,6 +1,6 @@
 #################################################################
 #								#
-# Copyright (c) 2022-2023 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2022-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -12,6 +12,7 @@
 #
 # This is for the second invocation of gtm9036 where we expect the first part of the test to fail because
 # ydb_hupenable is TRUE so we DO get an interrupt but gtm9036 doesn't want that. We expect this to fail.
+set stty_init "rows 50 cols 132"	;# terminal size of spawned processes, independent of the terminal the test runs from
 set timeout 60
 
 spawn /usr/local/bin/tcsh -f

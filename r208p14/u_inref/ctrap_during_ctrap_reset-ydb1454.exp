@@ -10,6 +10,7 @@
 #								#
 #################################################################
 # Type <CTRL-C> once the process has set the CTRAP character, then wait for the process to end
+set stty_init "rows 50 cols 132"	;# terminal size of spawned processes, independent of the terminal the test runs from
 set timeout 60
 spawn $env(gtm_dist)/mumps -run target^ydb1454
 set n 0

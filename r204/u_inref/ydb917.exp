@@ -13,6 +13,7 @@
 # Test mupip dumpfhead with terminal input
 # and output and file output.
 # Timeout 60 seconds
+set stty_init "rows 50 cols 132"	;# terminal size of spawned processes, independent of the terminal the test runs from
 set timeout 60
 spawn $env(SHELL) -f
 source $::env(gtm_tst)/com/expectinit.exp

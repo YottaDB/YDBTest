@@ -10,6 +10,7 @@
 #								#
 #################################################################
 # Allow more than enough time for wait_for_log.csh call below
+set stty_init "rows 50 cols 132"	;# terminal size of spawned processes, independent of the terminal the test runs from
 set timeout 120
 spawn /usr/local/bin/tcsh -f
 set p1 $spawn_id

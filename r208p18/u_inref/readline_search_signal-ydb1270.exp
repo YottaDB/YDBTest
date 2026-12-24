@@ -13,6 +13,7 @@
 # See readline_search_signal-ydb1270.csh for what this script tests. The spawned session is kept quiet (log_user 0);
 # only the stage descriptions and the PASS/FAIL lines below are written.
 
+set stty_init "rows 50 cols 132"	;# terminal size of spawned processes, independent of the terminal the test runs from
 log_user 0
 set stage 0
 

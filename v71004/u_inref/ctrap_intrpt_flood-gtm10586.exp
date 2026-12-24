@@ -12,6 +12,7 @@
 #################################################################
 # Helper script of the v71004/ctrap_intrpt_flood-gtm10586 subtest. See the subtest script for the test flow.
 
+set stty_init "rows 50 cols 132"	;# terminal size of spawned processes, independent of the terminal the test runs from
 set timeout 60
 spawn $env(gtm_dist)/mumps -run target^gtm10586
 # The process writes its pid to pid.txt and then creates pid.done, once CTRAP, $ETRAP and $ZINTERRUPT are set up

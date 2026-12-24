@@ -11,6 +11,7 @@
 #################################################################
 # Run sigwinch^ydb1496 on a pty, as the SIGWINCH device parameter needs a terminal as the principal device.
 # See the subtest script for the test flow.
+set stty_init "rows 50 cols 132"	;# terminal size of spawned processes, independent of the terminal the test runs from
 set timeout 60
 spawn $env(ydb_dist)/yottadb -run sigwinch^ydb1496
 expect {

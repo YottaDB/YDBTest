@@ -16,6 +16,7 @@
 # enough on a slow system: the first block waits for bash to run "echo $0" after being spawned, and
 # a loaded machine has been seen to echo the command back and still not have run it 10 seconds
 # later. 60 is the value a437d5b1 used for the same class of failure in encryption/exp_test.
+set stty_init "rows 50 cols 132"	;# terminal size of spawned processes, independent of the terminal the test runs from
 set timeout 60
 spawn bash
 

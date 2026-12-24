@@ -12,6 +12,7 @@
 # This module is derived from FIS GT.M.
 #################################################################
 
+set stty_init "rows 50 cols 132"	;# terminal size of spawned processes, independent of the terminal the test runs from
 set timeout 10
 set gtm_dist [lrange $argv 0 0]
 

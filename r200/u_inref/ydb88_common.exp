@@ -1,6 +1,6 @@
 #################################################################
 #								#
-# Copyright (c) 2023-2024 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2023-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -9,6 +9,7 @@
 #	the license, please stop and do not read further.	#
 #								#
 #################################################################
+set stty_init "rows 50 cols 132"	;# terminal size of spawned processes, independent of the terminal the test runs from
 global spawn_id
 set ::env(HOME) "$::env(PWD)/ydb88_home"
 # Now that HOME env var has been reset (in previous line), make sure INPUTRC env var is also unset (it is set to /dev/null

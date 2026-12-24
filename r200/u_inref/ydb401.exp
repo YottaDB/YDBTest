@@ -12,6 +12,7 @@
 #################################################################
 # Every expect below that times out fails the test (see expect_after in spawn_ydb), so a large timeout only matters on a
 # loaded system, where a 2 second timeout was not enough.
+set stty_init "rows 50 cols 132"	;# terminal size of spawned processes, independent of the terminal the test runs from
 set timeout 60
 
 proc write_file {filename text} {

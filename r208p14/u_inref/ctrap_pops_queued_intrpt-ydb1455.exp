@@ -10,6 +10,7 @@
 #								#
 #################################################################
 # The case (1 or 2) is the first argument. See the subtest script for the test flow.
+set stty_init "rows 50 cols 132"	;# terminal size of spawned processes, independent of the terminal the test runs from
 set case [lindex $argv 0]
 # The ZCOMPILE of big.m takes about 2 minutes in a Debug build on a loaded system, so wait up to 600 seconds for each step
 set timeout 600

@@ -14,6 +14,7 @@
 # Starts a Direct Mode process, interrupts that process <count> times with SIGUSR1 and then <count> times with
 # <CTRL-C> while the process waits at the Direct Mode prompt, and has the process write result.txt at the end.
 
+set stty_init "rows 50 cols 132"	;# terminal size of spawned processes, independent of the terminal the test runs from
 set timeout 120
 set count [lindex $argv 0]
 set prompt "(YDB|GTM)>"

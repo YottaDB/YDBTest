@@ -1,7 +1,7 @@
 #!/usr/bin/env expect
 #################################################################
 #								#
-# Copyright (c) 2023-2024 YottaDB LLC and/or its subsidiaries.	#
+# Copyright (c) 2023-2026 YottaDB LLC and/or its subsidiaries.	#
 # All rights reserved.						#
 #								#
 #	This source code contains the intellectual property	#
@@ -10,6 +10,7 @@
 #	the license, please stop and do not read further.	#
 #								#
 #################################################################
+set stty_init "rows 50 cols 132"	;# terminal size of spawned processes, independent of the terminal the test runs from
 source $::env(gtm_tst)/r200/u_inref/ydb88_common.exp
 
 subtest "\$HOME: LKE/DSE/MUPIP ERR_READLINELONGLINE test"
