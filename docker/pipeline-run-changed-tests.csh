@@ -292,7 +292,7 @@ foreach file ($filelist)
 		set seen_subtests = "$seen_subtests $test/$subtest"
 
 		# Regular tests
-		if ( " $subtest_list_non_replic " =~ " *$subtest* " || " $subtest_list_common " =~ " *$subtest* " || ( " $subtest_list " =~ " *$subtest* " && $is_regular_test ) ) then
+		if ( " $subtest_list_non_replic " =~ "* $subtest *" || " $subtest_list_common " =~ "* $subtest *" || ( " $subtest_list " =~ "* $subtest *" && $is_regular_test ) ) then
 			# If test was invoked as a suite from instream, don't add it to the invoke list
 			if ( "$instream_invokelist_regular" !~ " *-t $test* " && "$instream_invokelist_reorg" !~ " *-t $test* " && "$instream_invokelist_replic" !~ " *-t $test* " && "$instream_invokelist_reorg_replic" !~ " *-t $test* " ) then
 				echo -n "# Running $test/$subtest ${reorg_flag}: "
@@ -306,7 +306,7 @@ foreach file ($filelist)
 				echo " "
 			endif
 		# Replic tests
-		else if ( " $subtest_list_replic " =~ " *$subtest* " || " $subtest_list_common " =~ " *$subtest* " || ( " $subtest_list " =~ " *$subtest* " && $is_replic_test ) ) then
+		else if ( " $subtest_list_replic " =~ "* $subtest *" || " $subtest_list_common " =~ "* $subtest *" || ( " $subtest_list " =~ "* $subtest *" && $is_replic_test ) ) then
 			# If test was invoked as a suite from instream, don't add it to the invoke list
 			if ( "$instream_invokelist_regular" !~ " *-t $test* " && "$instream_invokelist_reorg" !~ " *-t $test* " && "$instream_invokelist_replic" !~ " *-t $test* " && "$instream_invokelist_reorg_replic" !~ " *-t $test* " ) then
 				echo -n "# Running $test/$subtest -replic ${reorg_flag}: "
