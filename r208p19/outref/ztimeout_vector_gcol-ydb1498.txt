@@ -1,0 +1,19 @@
+#---------------------------------------------------------------------------------------------------------------------#
+# [YDB#1498] Test $ZTIMEOUT with a vector works when a SET or an expiry garbage collects the string pool              #
+# The routine does SETs of $ZTIMEOUT to a timeout and a vector while the live strings in the string pool grow, first  #
+# with the same long vector in each SET and then with a new vector in each SET, and checks the timeout after each.    #
+# Then the expiry label, with an indirection cache of one entry, lets a $ZTIMEOUT with a new vector expire in each    #
+# iteration, so that each expiry compiles the vector again, and checks that the vector ran.                           #
+# Before the fix : the process is killed by a SIG-11 (a Debug build can fail an assert in cache_put.c instead)        #
+# With the fix   : $ZTIMEOUT has the timeout that was set after each SET, and the vector runs after each expiry       #
+#---------------------------------------------------------------------------------------------------------------------#
+
+# Command : $gtm_dist/mumps -run ydb1498
+PASS: $ZTIMEOUT has the timeout that was set, in each of the 3000 SETs with the same vector
+PASS: the string pool was expanded during at least one of those SETs
+PASS: $ZTIMEOUT has the timeout that was set, in each of the 20000 SETs with a new vector
+PASS: the string pool was expanded during at least one of those SETs
+
+# Command : $gtm_dist/mumps -run expiry^ydb1498 with gtm_max_indrcache_count=1
+PASS: the $ZTIMEOUT vector ran after each of the 20000 expiries
+PASS: the string pool was expanded while waiting for at least one of those expiries
