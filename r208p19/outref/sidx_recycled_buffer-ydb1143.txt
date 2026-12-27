@@ -1,0 +1,24 @@
+#---------------------------------------------------------------------------------------------------------------------#
+# [YDB#1143] Test the search index slot of a block is not built from a cache record that holds another block or a     #
+# block that is still being read                                                                                      #
+# Two processes run under gdb on an encrypted database where ^x and ^y have root blocks of the same layout. The       #
+# holder reads ^y(5), and gdb holds the holder where its search of the root of ^y builds the search index slot of     #
+# that block from the cache record that holds the block. gdb makes the reader read the root of ^x and then the root   #
+# of ^y into that same cache record, and stops the reader when its read of the root of ^y has copied the block header #
+# into the buffer and is about to decrypt the block body. So the buffer has the header of the root of ^y and the      #
+# body of the root of ^x. Then the holder builds the slot.                                                            #
+# Before the fix : the holder builds the slot of the root of ^y from the body of the root of ^x and stamps the slot   #
+#                  with the header of the root of ^y, and searches with the slot then fail the check of a Debug build #
+#                  that compares the search index with a plain walk of the block (an assert in gvcst_blk_sidx.c)      #
+# With the fix   : the holder does not build the slot from that cache record, and both processes read the right       #
+#                  values                                                                                             #
+#---------------------------------------------------------------------------------------------------------------------#
+
+# Command : $gtm_dist/mumps -run %XCMD 'for i=1:1:40 set ^x(i)=$justify(i,100)'
+# Command : $gtm_dist/mumps -run %XCMD 'for i=1:1:40 set ^y(i)=$justify(i,100)'
+# Run the holder and the reader under gdb (the output of gdb goes to holder.outx and reader.outx)
+PASS : the holder read ^y(5)
+PASS : the reader read ^x(5) and ^y(5)
+PASS : the reader read every node of ^x and ^y (0 wrong)
+PASS : gdb stopped the reader in the decryption of the root of ^y into the cache record of the holder
+PASS : the holder did not build the slot of the root of ^y from that cache record

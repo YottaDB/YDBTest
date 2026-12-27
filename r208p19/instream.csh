@@ -21,6 +21,7 @@
 # termread_eio_hangup-ydb1499		[nars]	Test a READ from a terminal handles a read() that fails with EIO as a hangup, not as an ENO5 error
 # rundown_intrpt_recov-ydb1500		[nars]	Test a MUPIP JOURNAL RECOVER or ROLLBACK that follows an interrupted one leaves no integrity errors
 # lvn_1to3_subscripts-ydb1493		[nars]	Test references to subscripted local variables with 1 to 5 subscripts
+# sidx_recycled_buffer-ydb1143		[nars]	Test the search index slot of a block is not built from a cache record that holds another block
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208p19 test starts..."
@@ -35,6 +36,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic ztimeout_vector_gcol-yd
 setenv subtest_list_non_replic	"$subtest_list_non_replic termread_eio_hangup-ydb1499"
 setenv subtest_list_non_replic	"$subtest_list_non_replic rundown_intrpt_recov-ydb1500"
 setenv subtest_list_non_replic	"$subtest_list_non_replic lvn_1to3_subscripts-ydb1493"
+setenv subtest_list_non_replic	"$subtest_list_non_replic sidx_recycled_buffer-ydb1143"
 setenv subtest_list_replic	""
 
 if ($?test_replic == 1) then
@@ -49,6 +51,12 @@ setenv subtest_exclude_list ""
 if ("pro" == "$tst_image") then
 	# termread_eio_hangup-ydb1499 needs white-box case 428, which only Debug builds have
 	setenv subtest_exclude_list "$subtest_exclude_list termread_eio_hangup-ydb1499"
+	# sidx_recycled_buffer-ydb1143 uses gdb on variables of YottaDB, and a Release build has no debug information
+	setenv subtest_exclude_list "$subtest_exclude_list sidx_recycled_buffer-ydb1143"
+endif
+if ("ENCRYPT" != $test_encryption) then
+	# sidx_recycled_buffer-ydb1143 needs an encrypted database, so it runs only when the test runs with encryption
+	setenv subtest_exclude_list "$subtest_exclude_list sidx_recycled_buffer-ydb1143"
 endif
 
 # Submit the list of subtests
