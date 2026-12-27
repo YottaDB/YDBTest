@@ -1,0 +1,105 @@
+#-----------------------------------------------------------------------------------------------------------------------#
+# Test the object file of a routine carries the timeout literal of a command without a timeout                          #
+# A READ, LOCK, OPEN, JOB, ZALLOCATE or ZDEALLOCATE without a timeout compiles a literal for "no timeout"               #
+# (literal_notimeout in sr_port/mtables.c), whose string is a constant of YottaDB, outside the stringpool of the        #
+# compile. The object file has the text of each literal whose string is in that stringpool, and an offset into that     #
+# text for each literal. The number of the literal is 922337.203, and the compile makes one literal of the timeout      #
+# literal and a literal of the routine with an equal number (up to the fourth literal of a Debug build, or the 32nd of  #
+# a Release build), or with an equal string (from then on).                                                             #
+# The subtest compiles a routine for each of those commands, one with a READ without a timeout among 40 other literals  #
+# and then the literal "685477580922337203", and one with an OPEN without a timeout and then the literal 922337.203,    #
+# with -dynamic_literals and with -nodynamic_literals, checks that the object file has the string of the timeout        #
+# literal (922337.203) once, and runs the routine, which checks the strings and numbers of those two literals.          #
+# Before the fix : the object file does not have the string of the timeout literal, and the literal has an offset that  #
+#                  points outside the text of the literals (a stringpool garbage collection during the command could    #
+#                  then fail an assert in stp_gcol_src.h in a Debug build). The string of the timeout literal is        #
+#                  685477580922337203, so the literal 922337.203 gets a string of 18 bytes at that offset (a WRITE of   #
+#                  the literal fails with ENO14 or writes arbitrary bytes in a Release build), and the literal          #
+#                  "685477580922337203" gets the number 922337.203                                                      #
+# With the fix   : the object file has the string 922337.203 once, each routine runs, and the two literals have their   #
+#                  own strings and numbers                                                                              #
+#-----------------------------------------------------------------------------------------------------------------------#
+
+# Command : $gtm_dist/mumps -run gen^notimeoutlit
+
+# Command : $gtm_dist/mumps -dynamic_literals nrread.m
+PASS : nrread.o has the string of the timeout literal once
+# Command : $gtm_dist/mumps -run nrread
+PASS : READ without a timeout of /dev/null returned an empty string: []
+
+# Command : $gtm_dist/mumps -dynamic_literals nrlock.m
+PASS : nrlock.o has the string of the timeout literal once
+# Command : $gtm_dist/mumps -run nrlock
+PASS : LOCK without a timeout locked ^a
+
+# Command : $gtm_dist/mumps -dynamic_literals nropen.m
+PASS : nropen.o has the string of the timeout literal once
+# Command : $gtm_dist/mumps -run nropen
+PASS : OPEN without a timeout opened nropen.txt
+
+# Command : $gtm_dist/mumps -dynamic_literals nrjob.m
+PASS : nrjob.o has the string of the timeout literal once
+# Command : $gtm_dist/mumps -run nrjob
+PASS : JOB without a timeout started a process that ran and ended
+
+# Command : $gtm_dist/mumps -dynamic_literals nrzalloc.m
+PASS : nrzalloc.o has the string of the timeout literal once
+# Command : $gtm_dist/mumps -run nrzalloc
+PASS : ZALLOCATE without a timeout allocated ^b
+
+# Command : $gtm_dist/mumps -dynamic_literals nrzdealloc.m
+PASS : nrzdealloc.o has the string of the timeout literal once
+# Command : $gtm_dist/mumps -run nrzdealloc
+PASS : ZDEALLOCATE without a timeout deallocated ^c
+
+# Command : $gtm_dist/mumps -dynamic_literals nrmanylit.m
+PASS : nrmanylit.o has the string of the timeout literal once
+# Command : $gtm_dist/mumps -run nrmanylit
+PASS : READ without a timeout among 40 other literals returned, and the 40 literals are intact
+PASS : the number of the literal "685477580922337203" is 685477580922337203
+
+# Command : $gtm_dist/mumps -dynamic_literals nrmerge.m
+PASS : nrmerge.o has the string of the timeout literal once
+# Command : $gtm_dist/mumps -run nrmerge
+PASS : the literal 922337.203 after an OPEN without a timeout has the string 922337.203
+
+# Command : $gtm_dist/mumps -nodynamic_literals nrread.m
+PASS : nrread.o has the string of the timeout literal once
+# Command : $gtm_dist/mumps -run nrread
+PASS : READ without a timeout of /dev/null returned an empty string: []
+
+# Command : $gtm_dist/mumps -nodynamic_literals nrlock.m
+PASS : nrlock.o has the string of the timeout literal once
+# Command : $gtm_dist/mumps -run nrlock
+PASS : LOCK without a timeout locked ^a
+
+# Command : $gtm_dist/mumps -nodynamic_literals nropen.m
+PASS : nropen.o has the string of the timeout literal once
+# Command : $gtm_dist/mumps -run nropen
+PASS : OPEN without a timeout opened nropen.txt
+
+# Command : $gtm_dist/mumps -nodynamic_literals nrjob.m
+PASS : nrjob.o has the string of the timeout literal once
+# Command : $gtm_dist/mumps -run nrjob
+PASS : JOB without a timeout started a process that ran and ended
+
+# Command : $gtm_dist/mumps -nodynamic_literals nrzalloc.m
+PASS : nrzalloc.o has the string of the timeout literal once
+# Command : $gtm_dist/mumps -run nrzalloc
+PASS : ZALLOCATE without a timeout allocated ^b
+
+# Command : $gtm_dist/mumps -nodynamic_literals nrzdealloc.m
+PASS : nrzdealloc.o has the string of the timeout literal once
+# Command : $gtm_dist/mumps -run nrzdealloc
+PASS : ZDEALLOCATE without a timeout deallocated ^c
+
+# Command : $gtm_dist/mumps -nodynamic_literals nrmanylit.m
+PASS : nrmanylit.o has the string of the timeout literal once
+# Command : $gtm_dist/mumps -run nrmanylit
+PASS : READ without a timeout among 40 other literals returned, and the 40 literals are intact
+PASS : the number of the literal "685477580922337203" is 685477580922337203
+
+# Command : $gtm_dist/mumps -nodynamic_literals nrmerge.m
+PASS : nrmerge.o has the string of the timeout literal once
+# Command : $gtm_dist/mumps -run nrmerge
+PASS : the literal 922337.203 after an OPEN without a timeout has the string 922337.203

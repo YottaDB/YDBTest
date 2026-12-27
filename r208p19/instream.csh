@@ -22,6 +22,7 @@
 # rundown_intrpt_recov-ydb1500		[nars]	Test a MUPIP JOURNAL RECOVER or ROLLBACK that follows an interrupted one leaves no integrity errors
 # lvn_1to3_subscripts-ydb1493		[nars]	Test references to subscripted local variables with 1 to 5 subscripts
 # sidx_recycled_buffer-ydb1143		[nars]	Test the search index slot of a block is not built from a cache record that holds another block
+# notimeout_literal			[nars]	Test the object file of a routine has the string of the timeout literal of a command without a timeout
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208p19 test starts..."
@@ -37,6 +38,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic termread_eio_hangup-ydb
 setenv subtest_list_non_replic	"$subtest_list_non_replic rundown_intrpt_recov-ydb1500"
 setenv subtest_list_non_replic	"$subtest_list_non_replic lvn_1to3_subscripts-ydb1493"
 setenv subtest_list_non_replic	"$subtest_list_non_replic sidx_recycled_buffer-ydb1143"
+setenv subtest_list_non_replic	"$subtest_list_non_replic notimeout_literal"
 setenv subtest_list_replic	""
 
 if ($?test_replic == 1) then
