@@ -1,0 +1,13 @@
+#---------------------------------------------------------------------------------------------------------------------#
+# [YDB#1501] Test a $ZTIMEOUT taken off the queue just before a job interrupt arrives still takes effect              #
+# The routine sends itself SIGUSR1. The $ZINTERRUPT sets a 1 second $ZTIMEOUT and hangs for 2 seconds, so the         #
+# $ZTIMEOUT expires while the $ZINTERRUPT runs and is queued. White-box case 429 adds a job interrupt right after the #
+# $ZTIMEOUT is taken off the queue at the end of the $ZINTERRUPT, so the $ZINTERRUPT runs a second time.             #
+# Before the fix : the $ZTIMEOUT is discarded, and the vector does not run within 30 seconds                         #
+# With the fix   : the $ZTIMEOUT is put back on the queue, and the vector runs after the second $ZINTERRUPT ends     #
+#---------------------------------------------------------------------------------------------------------------------#
+
+# Enable white-box case 429 (WBTEST_POPPED_EVENT_JOBINTERRUPT)
+# Command : $gtm_dist/mumps -run requeue^ydb1501
+PASS: the $ZTIMEOUT vector ran
+PASS: the $ZINTERRUPT ran twice, for the SIGUSR1 and for the job interrupt of white-box case 429

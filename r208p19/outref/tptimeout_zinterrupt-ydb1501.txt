@@ -1,0 +1,21 @@
+#---------------------------------------------------------------------------------------------------------------------#
+# [YDB#1501] Test a TP timeout that expires while a $ZINTERRUPT runs takes effect once the $ZINTERRUPT ends           #
+# The routine sets $ZMAXTPTIME to 1 and a $ZINTERRUPT that hangs for 2 seconds, starts a TP transaction, and sends    #
+# itself SIGUSR1, so that the TP timeout expires while the $ZINTERRUPT runs. Then the routine waits up to 30 seconds  #
+# in the transaction for the TP timeout. A second transaction has no $ZINTERRUPT, and in a third transaction the      #
+# $ZINTERRUPT also sets $ZTIMEOUT after the TP timeout expired.                                                       #
+# Before the fix : the first and third transactions commit after 30 seconds, without TPTIMEOUT (r2.06 has only the    #
+#                  failure of the third transaction)                                                                  #
+# With the fix   : each transaction ends with TPTIMEOUT, after the $ZINTERRUPT ends if there is one                   #
+#---------------------------------------------------------------------------------------------------------------------#
+
+# Command : $gtm_dist/mumps -run ydb1501
+PASS: TP 1: the $ZINTERRUPT ran
+PASS: TP 1: the transaction ended with TPTIMEOUT
+PASS: TP 1: the TPTIMEOUT came after the $ZINTERRUPT ended
+# A later TP transaction without a $ZINTERRUPT also gets TPTIMEOUT
+PASS: TP 2: the transaction ended with TPTIMEOUT
+# A TP timeout is not lost if the $ZINTERRUPT sets $ZTIMEOUT after the TP timeout expired
+PASS: TP 3: the $ZINTERRUPT ran
+PASS: TP 3: the transaction ended with TPTIMEOUT
+PASS: TP 3: the TPTIMEOUT came after the $ZINTERRUPT ended
