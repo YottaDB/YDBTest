@@ -1,0 +1,29 @@
+#---------------------------------------------------------------------------------------------------------------------#
+# [YDB#1503] Test a process that uses the SimpleAPI gets TP timeouts after a SIGUSR1 (MUPIP INTRPT)                   #
+# A C program sets $ZMAXTPTIME to 1 and runs two transactions with ydb_tp_s(), each of which calls ydb_set_s() until  #
+# ydb_set_s() returns an error, for at most 30 seconds.                                                               #
+#---------------------------------------------------------------------------------------------------------------------#
+
+# Stage 1 : no SIGUSR1 (control)
+# Command : ./ydb1503_sapi none
+PASS : transaction 1 returned YDB_ERR_TPTIMEOUT
+PASS : transaction 2 returned YDB_ERR_TPTIMEOUT
+PASS : $ZININTERRUPT is 0
+
+# Stage 2 : a SIGUSR1 arrives while ydb_lock_incr_s() waits for ^x, which another process holds
+# Before the fix : both transactions commit after 30 seconds, and $ZININTERRUPT is 1
+# With the fix   : both transactions return YDB_ERR_TPTIMEOUT, and $ZININTERRUPT is 0
+# Command : ./ydb1503_sapi lock
+PASS : ydb_lock_incr_s() of ^x returned YDB_LOCK_TIMEOUT
+PASS : transaction 1 returned YDB_ERR_TPTIMEOUT
+PASS : transaction 2 returned YDB_ERR_TPTIMEOUT
+PASS : $ZININTERRUPT is 0
+
+# Stage 3 : a SIGUSR1 arrives in transaction 1, and the TP timeout expires before the next SimpleAPI call
+# Before the fix : transaction 1 commits after 30 seconds (r2.06 does not have this failure)
+# With the fix   : both transactions return YDB_ERR_TPTIMEOUT
+# Command : ./ydb1503_sapi tp
+PASS : transaction 1 returned YDB_ERR_TPTIMEOUT
+PASS : transaction 2 returned YDB_ERR_TPTIMEOUT
+PASS : $ZININTERRUPT is 0
+

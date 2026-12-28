@@ -25,6 +25,7 @@
 # notimeout_literal			[nars]	Test the object file of a routine has the string of the timeout literal of a command without a timeout
 # tptimeout_zinterrupt-ydb1501		[nars]	Test a TP timeout that expires while a $ZINTERRUPT runs takes effect once the $ZINTERRUPT ends
 # ztimeout_requeue-ydb1501		[nars]	Test a $ZTIMEOUT taken off the queue just before a job interrupt arrives still takes effect
+# simpleapi_intrpt_tptimeout-ydb1503	[nars]	Test a process that uses the SimpleAPI gets TP timeouts after a SIGUSR1 (MUPIP INTRPT)
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208p19 test starts..."
@@ -43,6 +44,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic sidx_recycled_buffer-yd
 setenv subtest_list_non_replic	"$subtest_list_non_replic notimeout_literal"
 setenv subtest_list_non_replic	"$subtest_list_non_replic tptimeout_zinterrupt-ydb1501"
 setenv subtest_list_non_replic	"$subtest_list_non_replic ztimeout_requeue-ydb1501"
+setenv subtest_list_non_replic	"$subtest_list_non_replic simpleapi_intrpt_tptimeout-ydb1503"
 setenv subtest_list_replic	""
 
 if ($?test_replic == 1) then
