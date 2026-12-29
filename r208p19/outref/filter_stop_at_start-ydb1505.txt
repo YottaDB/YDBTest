@@ -1,0 +1,40 @@
+#----------------------------------------------------------------------------------------------------------------#
+# [YDB#1505] Test a replication server does not exit if its filter is stopped while the server starts the filter #
+#----------------------------------------------------------------------------------------------------------------#
+
+# MUPIP REPLICATE -STOPRECEIVERFILTER and -STOPSOURCEFILTER clear the filter command in shared memory. A server that was
+# starting the filter at that time could read the command as empty after it had already decided to start the filter.
+#
+# White-box case 430 (WBTEST_FILTER_STOP_AT_START) makes a server that is about to start the filter wait until the filter
+# command in shared memory is cleared. Each stage starts a server with a filter and that white-box case, stops the filter,
+# and checks that the server stops the filter and stays alive.
+#
+# Before the fix : the server issues a REPLFILTER error (Null filter command specified) and exits
+# With the fix   : the server starts the filter, stops the filter, and continues without a filter
+
+# Set up replication
+# Command : $MUPIP replicate -instance_create -name=INSTA
+# Command : $MUPIP set -replication=on -region DEFAULT
+PASS : the instance file was created and replication is on
+
+# Stage 1 : stop the filter of a receiver server while the receiver server starts the filter
+# Command : $MUPIP replicate -source -start -passive -instsecondary=INSTB -log=passive.log
+# Command : $MUPIP replicate -receiver -start -listenport=<port> -log=receiver.log -filter="$gtm_dist/mumps -run ^extfilter"
+PASS : the receiver server started
+# Command : $MUPIP replicate -receiver -stopreceiverfilter
+PASS : the command reported Stop filter initiated
+PASS : the receiver server stopped the filter
+PASS : the receiver server issued no REPLFILTER error
+# Command : $MUPIP replicate -receiver -checkhealth
+PASS : the receiver server is alive
+
+# Stage 2 : stop the filter of a source server while the source server starts the filter
+# Command : $MUPIP replicate -source -start -secondary=<host>:<port> -instsecondary=INSTC -log=source.log -filter="$gtm_dist/mumps -run ^extfilter"
+PASS : the source server started
+# Command : $MUPIP replicate -source -instsecondary=INSTC -stopsourcefilter
+PASS : the command reported Stop filter initiated
+PASS : the source server stopped the filter
+PASS : the source server issued no REPLFILTER error
+# Command : $MUPIP replicate -source -checkhealth
+PASS : the source server is alive
+
