@@ -1,0 +1,50 @@
+#----------------------------------------------------------------------------------------------------------------------#
+# [YDB#1507] Test a MUPIP JOURNAL RECOVER leaves a usable database if a child process still has shared memory attached #
+#----------------------------------------------------------------------------------------------------------------------#
+
+# A child process of a MUPIP JOURNAL RECOVER with the PARALLEL qualifier has the shared memory of the database attached,
+# and the attach can last for a short time after the child process exited. If RECOVER closed the database at that time,
+# RECOVER did not remove the shared memory.
+#
+# White-box case 432 (WBTEST_RECOVER_SHM_STILL_ATTACHED) makes RECOVER fork a child process that has the shared memory
+# attached for 3 seconds, right before RECOVER checks if another process has the shared memory attached.
+#
+# Before the fix : RECOVER -FORWARD reports success, but the shared memory still has a file header that says the database is
+#                  corrupt, so every update fails with a DBFLCORRP error (a Debug build fails an assert in RECOVER instead)
+# With the fix   : RECOVER removes the shared memory, and updates work
+#
+# A MUPIP JOURNAL ROLLBACK did the same with the shared memory of the Journal Pool, if instance freeze on error is configured
+# and a killed Source Server left the Journal Pool behind. The white-box case makes ROLLBACK fork a child process at that
+# point too.
+
+# Command : $MUPIP set -journal=enable,on,before -region DEFAULT
+# Save a copy of the database file, for RECOVER -FORWARD to start from, and then do 100 updates
+
+# Stage 1 : MUPIP JOURNAL RECOVER -forward
+# Command : $MUPIP journal -recover -forward
+PASS : RECOVER was successful
+PASS : no IPCNOTDEL message
+# Check the recovered updates, do an update, and check that a later process sees the update
+PASS : exactly the 100 recovered nodes of each global are there, and the update after RECOVER worked
+
+# Stage 2 : MUPIP JOURNAL RECOVER -backward
+# Command : $MUPIP journal -recover -backward
+PASS : RECOVER was successful
+PASS : no IPCNOTDEL message
+# Check the recovered updates, do an update, and check that a later process sees the update
+PASS : exactly the 200 recovered nodes of each global are there, and the update after RECOVER worked
+
+# Stage 3 : MUPIP JOURNAL ROLLBACK -backward -parallel=2 with a Journal Pool that a killed Source Server left behind
+# Set up a replication instance with 2 regions, instance freeze on error, and a passive Source Server. Then do 100 updates.
+PASS : the instance is set up and the Source Server is running
+# Command : kill -9 of the Source Server
+# Command : $MUPIP journal -rollback -backward -parallel=2 "*"
+PASS : ROLLBACK was successful
+PASS : no IPCNOTDEL message
+PASS : ROLLBACK removed the Journal Pool
+PASS : the replication instance file is not marked as crashed
+# Start the Source Server, check the updates, do an update, and check that a later process sees the update
+PASS : the Source Server started
+PASS : exactly the 100 nodes of each global are there, and the update after ROLLBACK worked
+PASS : no database integrity errors
+

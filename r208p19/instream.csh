@@ -28,6 +28,7 @@
 # simpleapi_intrpt_tptimeout-ydb1503	[nars]	Test a process that uses the SimpleAPI gets TP timeouts after a SIGUSR1 (MUPIP INTRPT)
 # event_in_handler-ydb1504		[nars]	Test events that arrive while the code of a $ZINTERRUPT or a $ZTIMEOUT vector runs
 # filter_stop_at_start-ydb1505		[nars]	Test a replication server does not exit if its filter is stopped while the server starts it
+# recover_shm_still_attached-ydb1507	[nars]	Test a MUPIP JOURNAL RECOVER leaves a usable database if a child process still has shared memory attached
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208p19 test starts..."
@@ -49,6 +50,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic ztimeout_requeue-ydb150
 setenv subtest_list_non_replic	"$subtest_list_non_replic simpleapi_intrpt_tptimeout-ydb1503"
 setenv subtest_list_non_replic	"$subtest_list_non_replic event_in_handler-ydb1504"
 setenv subtest_list_non_replic	"$subtest_list_non_replic filter_stop_at_start-ydb1505"
+setenv subtest_list_non_replic	"$subtest_list_non_replic recover_shm_still_attached-ydb1507"
 setenv subtest_list_replic	""
 
 if ($?test_replic == 1) then
@@ -69,6 +71,8 @@ if ("pro" == "$tst_image") then
 	setenv subtest_exclude_list "$subtest_exclude_list ztimeout_requeue-ydb1501"
 	# filter_stop_at_start-ydb1505 needs white-box case 430, which only Debug builds have
 	setenv subtest_exclude_list "$subtest_exclude_list filter_stop_at_start-ydb1505"
+	# recover_shm_still_attached-ydb1507 needs white-box case 432, which only Debug builds have
+	setenv subtest_exclude_list "$subtest_exclude_list recover_shm_still_attached-ydb1507"
 endif
 if ("ENCRYPT" != $test_encryption) then
 	# sidx_recycled_buffer-ydb1143 needs an encrypted database, so it runs only when the test runs with encryption
