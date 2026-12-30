@@ -29,6 +29,7 @@
 # event_in_handler-ydb1504		[nars]	Test events that arrive while the code of a $ZINTERRUPT or a $ZTIMEOUT vector runs
 # filter_stop_at_start-ydb1505		[nars]	Test a replication server does not exit if its filter is stopped while the server starts it
 # recover_shm_still_attached-ydb1507	[nars]	Test a MUPIP JOURNAL RECOVER leaves a usable database if a child process still has shared memory attached
+# mupip_stop_pid_zero-ydb1508		[nars]	Test MUPIP STOP and MUPIP INTRPT reject a process id that is empty, 0, or too big
 #----------------------------------------------------------------------------------------------------------------------------------
 
 echo "r208p19 test starts..."
@@ -51,6 +52,7 @@ setenv subtest_list_non_replic	"$subtest_list_non_replic simpleapi_intrpt_tptime
 setenv subtest_list_non_replic	"$subtest_list_non_replic event_in_handler-ydb1504"
 setenv subtest_list_non_replic	"$subtest_list_non_replic filter_stop_at_start-ydb1505"
 setenv subtest_list_non_replic	"$subtest_list_non_replic recover_shm_still_attached-ydb1507"
+setenv subtest_list_non_replic	"$subtest_list_non_replic mupip_stop_pid_zero-ydb1508"
 setenv subtest_list_replic	""
 
 if ($?test_replic == 1) then

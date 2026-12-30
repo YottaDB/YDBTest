@@ -1,0 +1,58 @@
+#------------------------------------------------------------------------------------------------------#
+# [YDB#1508] Test MUPIP STOP and MUPIP INTRPT reject a process id that is empty, 0, or too big         #
+#------------------------------------------------------------------------------------------------------#
+
+# MUPIP STOP and MUPIP INTRPT converted an empty reply to the "ID: " prompt, and a number such as 4294967296, to a process
+# id of 0, and then signaled every process in the process group of the caller, for example the script that ran the command.
+#
+# Before the fix : the script that runs the command is terminated by the signal
+# With the fix   : the command issues an error, and the script continues
+
+# Stage 1 : MUPIP stop with an empty reply to the ID prompt
+# Command : echo | $MUPIP stop
+PASS : the command issued the error
+PASS : the script continued after the command
+
+# Stage 2 : MUPIP stop 0
+# Command : $MUPIP stop 0
+PASS : the command issued the error
+PASS : the script continued after the command
+
+# Stage 3 : MUPIP stop 4294967296
+# Command : $MUPIP stop 4294967296
+PASS : the command issued the error
+PASS : the script continued after the command
+
+# Stage 4 : MUPIP intrpt with an empty reply to the ID prompt
+# Command : echo | $MUPIP intrpt
+PASS : the command issued the error
+PASS : the script continued after the command
+
+# Stage 5 : MUPIP intrpt 0
+# Command : $MUPIP intrpt 0
+PASS : the command issued the error
+PASS : the script continued after the command
+
+# Stage 6 : MUPIP intrpt 4294967296
+# Command : $MUPIP intrpt 4294967296
+PASS : the command issued the error
+PASS : the script continued after the command
+
+# Stage 7 : MUPIP stop with the process id of a running process plus 4294967296, with abc, and then with the process id
+# Command : $MUPIP stop <process id + 4294967296>
+PASS : the command issued the error
+# Command : $MUPIP stop abc
+PASS : the command issued the error for a process id that is not a number
+# Command : $MUPIP stop <process id>
+PASS : MUPIP stop issued the STOP to the process
+PASS : the process terminated
+
+# Stage 8 : MUPIP stop with process ids just below and above the biggest one that MUPIP accepts, and with 11 digits
+# Command : $MUPIP stop 2147483646
+PASS : the command issued the message [Error issuing STOP to process 2147483646: No such process]
+# Command : $MUPIP stop 2147483647
+PASS : the command issued the message [Error issuing STOP to process 2147483647: No such process]
+# Command : $MUPIP stop 2147483648
+PASS : the command issued the message [STOP needs a process id from 1 to 2147483647]
+# Command : $MUPIP stop 21474836470
+PASS : the command issued the message [STOP needs a process id from 1 to 2147483647]
